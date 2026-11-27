@@ -40,12 +40,12 @@ export function ShareCard({ m, unit, project, format, brand, svgRef }: {
   const titleLines = wrap(m.title, 60, CW, 2, 600);
   const devH = m.developer ? 34 : 0;
   const titleTop = 128 + 58;
-  const heroTop = titleTop + 22 + titleLines.length * 68 + devH;
+  const heroTop = titleTop + 36 + titleLines.length * 68 + devH;
 
   // ---- fixed blocks below the hero ----
-  const cellH = 98, gap = 14;
+  const cellH = 90, gap = 14;
   const factsH = cellH * 2 + gap;
-  const priceH = 116;
+  const priceH = 104;
   const hlLines = wrap(m.headline, story ? 28 : 26, CW, 2, 500);
   const vastuH = 34 + hlLines.length * (story ? 38 : 34);
   const nearbyH = story ? 132 : 0;
@@ -140,17 +140,17 @@ export function ShareCard({ m, unit, project, format, brand, svgRef }: {
         return (
           <g key={k}>
             <rect x={cx} y={cy} width={cw} height={cellH} rx={16} fill="var(--surface-sunken)" />
-            <Txt x={cx + 22} y={cy + 36} size={20} fill="var(--text-4)">{fit(k, 20, cw - 44)}</Txt>
-            <Txt x={cx + 22} y={cy + 76} size={30} weight={600}>{fit(val, 30, cw - 44, 600)}</Txt>
+            <Txt x={cx + 22} y={cy + 34} size={20} fill="var(--text-4)">{fit(k, 20, cw - 44)}</Txt>
+            <Txt x={cx + 22} y={cy + 72} size={30} weight={600}>{fit(val, 30, cw - 44, 600)}</Txt>
           </g>
         );
       })}
 
       {/* price + CTA */}
       <rect x={P} y={priceTop} width={CW} height={priceH} rx={22} fill="var(--text)" />
-      <Txt x={P + 32} y={priceTop + 62} size={52} weight={600} fill="#ffffff">{m.price}</Txt>
-      <Txt x={P + 32} y={priceTop + 96} size={20} fill="#ffffff" opacity={0.72}>{fit(`${t("card.indicative")} · ${m.rate}`, 20, CW - 420)}</Txt>
-      <g transform={`translate(${P + CW - 372} ${priceTop + 18})`}>
+      <Txt x={P + 32} y={priceTop + 56} size={50} weight={600} fill="#ffffff">{m.price}</Txt>
+      <Txt x={P + 32} y={priceTop + 88} size={20} fill="#ffffff" opacity={0.72}>{fit(`${t("card.indicative")} · ${m.rate}`, 20, CW - 420)}</Txt>
+      <g transform={`translate(${P + CW - 372} ${priceTop + 12})`}>
         <rect width={352} height={80} rx={18} fill={brand} />
         <Txt x={28} y={33} size={19} fill="#ffffff" opacity={0.9}>{fit(t("card.call"), 19, 300)}</Txt>
         <Txt x={28} y={64} size={26} weight={700} fill="#ffffff" mono>{fit(phone, 26, 300, 700, CARD_MONO)}</Txt>

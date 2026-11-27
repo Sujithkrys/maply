@@ -218,7 +218,7 @@ export function vastuFor(unit: Unit, project?: Project): VastuResult {
     return { room, zone: zoneOf(b).id, dir: toDir8(b) };
   });
   const pada = `${doorCard}${doorPada}`;
-  const goodDoor = EAST_NORTH.includes(doorDir);
+  const goodDoor = EAST_NORTH.includes(doorDir) || GOOD_PADAS.includes(doorPada);
   checks.push(goodDoor
     ? { id: "door", labelKey: "cl.door", status: "good", text: { key: "c.door.good", vars: { pada }, dirs: { dir: [doorDir] } } }
     : { id: "door", labelKey: "cl.door", status: "neutral", text: { key: "c.door.ok", vars: { pada }, dirs: { dir: [doorDir] } }, remedy: { key: "r.door" } });

@@ -29,7 +29,7 @@ function toEdge(w: number, h: number, a: number) {
 export function ZoneOverlay({ w, h, up, highlight = [], labelSize, opacity = 0.11 }: {
   w: number; h: number; up: number; highlight?: string[]; labelSize?: number; opacity?: number;
 }) {
-  const id = useId().replace(/:/g, "");
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const cx = w / 2, cy = h / 2, R = Math.hypot(w, h);
   const fs = labelSize ?? Math.max(7, Math.min(w, h) / 22);
   return (

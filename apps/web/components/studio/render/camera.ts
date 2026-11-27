@@ -45,37 +45,76 @@ function corners(s: Subject): Vec3[] {
   return out;
 }
 
+/** exterior hero eye height (m) for a subject of height h: a person on the far footpath / first-floor window, 5–8 m */
+export function heroEye(h: number) {
+  return Math.min(8, Math.max(5, 3.4 + h * 0.3));
+}
+
 /**
- * kind "iso": 3/4 hero from the front-right; exteriors sit at 6-12 m eye height, interiors
- * (dollhouse) look down at ~50 degrees. "front": long-lens elevation. "top": plan view.
+ * kind "iso": the hero 3/4 view. Exteriors stand across the street at a human 5–8 m eye height (spec §5),
+ * aiming so the house fills ~62% of the frame; interiors (dollhouse) look down at ~50 degrees.
+ * "front": long-lens elevation from across the road (eye ~ first-floor level). "top": plan view, for plots
+ * framed on the whole plot (house + setbacks + the footpath edge).
  */
 export function shotFor(kind: ShotKind, s: Subject, aspect: number, interior: boolean): Shot {
   const y0 = s.y0 ?? 0;
   if (kind === "top") {
     const fov = 30;
-    const look: Vec3 = [s.x, y0, s.z];
-    const d = fitDistance(corners({ ...s, h: 0.01 }), look, [0, 1, 0.0001], fov, aspect, 0.86);
-    return { pos: [s.x, y0 + d, s.z + 0.01], look, fov };
+    // exteriors: the subject is the house; widen to the plot (side setbacks + the front yard and gate)
+    const t: Subject = interior ? s : { ...s, w: s.w + 3.2, d: s.d + 6.5, z: s.z + 1.6 };
+    const look: Vec3 = [t.x, y0, t.z];
+    const d = fitDistance(corners({ ...t, h: 0.01 }), look, [0, 1, 0.0001], fov, aspect, interior ? 0.86 : 0.92);
+    return { pos: [t.x, y0 + d, t.z + 0.01], look, fov };
   }
   if (kind === "front") {
-    const fov = 20;
-    const look: Vec3 = [s.x, y0 + s.h * 0.45, s.z];
-    const el = (interior ? 32 : 4) * RAD;
+    if (interior) {
+      const fov = 20;
+      const look: Vec3 = [s.x, y0 + s.h * 0.45, s.z];
+      const el = 32 * RAD;
+      const dir: Vec3 = [0, Math.sin(el), Math.cos(el)];
+      const d = fitDistance(corners(s), look, dir, fov, aspect, 0.86);
+      return { pos: [look[0] + dir[0] * d, look[1] + dir[1] * d, look[2] + dir[2] * d], look, fov };
+    }
+    // a slightly lower, closer long lens: the elevation fills ~3/4 of the frame, horizon low, a touch of ground
+    const fov = 24;
+    const look: Vec3 = [s.x, y0 + s.h * 0.46, s.z];
+    let el = 5 * RAD, d = 0;
+    for (let i = 0; i < 3; i++) {
+      const dir: Vec3 = [0, Math.sin(el), Math.cos(el)];
+      d = fitDistance(corners(s), look, dir, fov, aspect, 0.76);
+      // eye at about the house's mid height + 2 m, never a steep look down
+      el = Math.asin(Math.min(Math.sin(9 * RAD), Math.max(Math.sin(2 * RAD), (y0 + s.h * 0.5 + 2 - look[1]) / d)));
+    }
     const dir: Vec3 = [0, Math.sin(el), Math.cos(el)];
-    const d = fitDistance(corners(s), look, dir, fov, aspect, interior ? 0.86 : 0.7);
+    d = fitDistance(corners(s), look, dir, fov, aspect, 0.76);
     return { pos: [look[0] + dir[0] * d, look[1] + dir[1] * d, look[2] + dir[2] * d], look, fov };
   }
-  // hero 3/4
-  const fov = 38;
-  // exteriors: a flatter 3/4 (26°) and a little higher, so a same-height neighbour on the camera side
-  // does not cut into the house
-  const az = (interior ? 36 : 26) * RAD * (s.side ?? 1);
-  // portrait frames look further down on a dollhouse so the plan fills the height too
-  const el = (interior ? (aspect < 1 ? 60 : 48) : 19) * RAD;
-  const dir: Vec3 = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
-  // aim a little above the middle so the subject sits on the lower thirds with sky above
-  const look: Vec3 = [s.x, y0 + s.h * (interior ? 0.1 : 0.4), s.z];
-  const d = fitDistance(corners(s), look, dir, fov, aspect, interior ? 0.94 : 0.64);
+  if (interior) {
+    const fov = 38;
+    const az = 36 * RAD * (s.side ?? 1);
+    // portrait frames look further down on a dollhouse so the plan fills the height too
+    const el = (aspect < 1 ? 60 : 48) * RAD;
+    const dir: Vec3 = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
+    const look: Vec3 = [s.x, y0 + s.h * 0.1, s.z];
+    const d = fitDistance(corners(s), look, dir, fov, aspect, 0.94);
+    return { pos: [look[0] + dir[0] * d, look[1] + dir[1] * d, look[2] + dir[2] * d], look, fov };
+  }
+  // exterior hero: 3/4 from the lower-neighbour side, eye height 5–8 m, solved with a couple of fixed-point steps
+  const fov = 36;
+  const az = 33 * RAD * (s.side ?? 1);
+  // aim at the facade's middle (a little forward of the box centre): the house sits on the lower-middle of the
+  // frame with sky above, and portrait phones keep a calm band of street below
+  const look: Vec3 = [s.x, y0 + s.h * (aspect < 1 ? 0.5 : 0.44), s.z + s.d * 0.08];
+  const fill = aspect < 1 ? 0.76 : 0.63;
+  const eye = y0 + heroEye(s.h);
+  let el = 10 * RAD, d = 0;
+  const dirOf = (e: number): Vec3 => [Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)];
+  for (let i = 0; i < 4; i++) {
+    d = fitDistance(corners(s), look, dirOf(el), fov, aspect, fill);
+    el = Math.asin(Math.min(Math.sin(22 * RAD), Math.max(Math.sin(3 * RAD), (eye - look[1]) / d)));
+  }
+  const dir = dirOf(el);
+  d = fitDistance(corners(s), look, dir, fov, aspect, fill);
   const pos: Vec3 = [look[0] + dir[0] * d, look[1] + dir[1] * d, look[2] + dir[2] * d];
   return { pos, look, fov };
 }

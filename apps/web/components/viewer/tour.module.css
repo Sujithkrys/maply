@@ -67,6 +67,8 @@
 .loader { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; background:
   radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--brand) 55%, #0E0D0C) 0%, #0E0D0C 70%); transition: opacity .9s ease .15s, visibility 0s 1.1s; }
 .loaderOut { opacity: 0; visibility: hidden; }
+.loaderImg { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(22px) saturate(1.1) brightness(.55); opacity: .75; }
+.loaderCard { position: relative; }
 .loaderCard { width: min(320px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
 .loaderMark { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font: 600 22px/1 var(--font-display, var(--font-ui)); box-shadow: 0 0 0 3px rgb(255 255 255 / .9), 0 10px 40px color-mix(in srgb, var(--brand) 60%, transparent); margin-bottom: 10px; }
 .loaderBy { font: 500 12px/1.3 var(--font-ui); color: rgb(255 255 255 / .72); letter-spacing: .02em; }

@@ -10,6 +10,7 @@ import { ComplianceStrip } from "@/components/compliance/ComplianceStrip";
 import { st, unitLabel, unitsLabel, waUrl } from "./text";
 import { WaIcon } from "./WaIcon";
 import { UnitViewer } from "@/components/viewer/UnitViewer";
+import type { TourBroker } from "@/components/viewer/TourViewer";
 import r from "./room.module.css";
 
 function useStoreReady() {
@@ -37,6 +38,7 @@ export function UnitRoom({ token }: { token: string }) {
   const viewTs = useRef<number | null>(null);
   const seenRef = useRef(new Set<string>());
   const [preview, setPreview] = useState(false);
+  const [tourFirst, setTourFirst] = useState(false);
 
   const L: Locale = link?.clientLocale ?? "en";
   const t = (k: string, v?: Record<string, string | number>) => st(L, k, v);
@@ -44,7 +46,12 @@ export function UnitRoom({ token }: { token: string }) {
   const broker = { ...MOCK_BROKER, ...(user ?? {}) };
   const phone = branding.whatsapp || broker.phone || "";
 
-  useEffect(() => { setPreview(new URLSearchParams(window.location.search).get("preview") === "1"); }, []);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setPreview(q.get("preview") === "1");
+    // ?tour=1 opens the first unit's 3D tour straight away (e.g. a "see it in 3D" link)
+    setTourFirst(q.get("tour") === "1");
+  }, []);
 
   // view tracking (mock: same browser store). Depends on hasLink, not link: recording a view
   // changes the link object and must not re-run this effect.
@@ -90,6 +97,7 @@ export function UnitRoom({ token }: { token: string }) {
   }
 
   const brokerInitials = branding.photo?.trim() || initials(broker.name);
+  const tourBroker: TourBroker = { name: broker.name, agency: broker.agency, color: branding.color || "#0F766E", mark: brokerInitials, phone };
   const waText = t("room.waText", { name: broker.name.split(" ")[0], units: unitsLabel(link.unitIds, L) });
 
   return (
@@ -112,9 +120,9 @@ export function UnitRoom({ token }: { token: string }) {
       </header>
 
       <main className={r.list}>
-        {units.map((u) => {
+        {units.map((u, i) => {
           const p = projectById(u.projectId);
-          return p ? <UnitCard key={u.id} unit={u} project={p} L={L} showDev={branding.showDeveloperName} agent={{ reraAgentNo: broker.reraAgentNo, name: broker.name }} /> : null;
+          return p ? <UnitCard key={u.id} unit={u} project={p} L={L} showDev={branding.showDeveloperName} agent={{ reraAgentNo: broker.reraAgentNo, name: broker.name }} broker={tourBroker} openTour={tourFirst && i === 0} /> : null;
         })}
         <p className={r.dpdp}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5z" /></svg>
@@ -134,7 +142,7 @@ export function UnitRoom({ token }: { token: string }) {
   );
 }
 
-function UnitCard({ unit, project, L, showDev, agent }: { unit: Unit; project: Project; L: Locale; showDev: boolean; agent: { reraAgentNo?: string; name: string } }) {
+function UnitCard({ unit, project, L, showDev, agent, broker, openTour }: { unit: Unit; project: Project; L: Locale; showDev: boolean; agent: { reraAgentNo?: string; name: string }; broker: TourBroker; openTour: boolean }) {
   const t = (k: string, v?: Record<string, string | number>) => st(L, k, v);
   const tc = (k: string) => translate(common, L, k);
   const n = (x: number) => formatNumber(x, L);
@@ -167,6 +175,8 @@ function UnitCard({ unit, project, L, showDev, agent }: { unit: Unit; project: P
         <span className="status" style={statusVar}>{tc(`status.${unit.status}`)}</span>
       </div>
 
+      <UnitViewer unit={unit} L={L} broker={broker} autoOpen={openTour} />
+
       <div className={r.visual} data-sec="layout">
         {unit.kind === "plot"
           ? <div className={r.layoutTheme}><LayoutSvg project={project} selectedId={unit.id} showLabels={false} /></div>
@@ -177,8 +187,6 @@ function UnitCard({ unit, project, L, showDev, agent }: { unit: Unit; project: P
             </div>
           )}
       </div>
-
-      <UnitViewer unit={unit} L={L} />
 
       <div className={r.price} data-sec="cost">
         <span className={r.k}>{t("room.price")}</span>

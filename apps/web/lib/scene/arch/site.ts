@@ -246,8 +246,8 @@ const MODEL_TRIM: Mref = { id: "paint.white", tint: "#E4DACA" };
 const MODEL_ROOF: Mref = { id: "paint.white", tint: "#E0D7C9" };
 const MODEL_PAVE: Mref = { id: "paver.grey", tint: "#F2E9DA" };
 const FOOT_PAVE: Mref = { id: "paver.grey", tint: "#F6EEE2" };
-const TREE: Mref[] = [{ id: "paint.white", tint: "#7F9C69" }, { id: "paint.white", tint: "#8EA877" }, { id: "paint.white", tint: "#9AB083" }];
-const TREE_FAR: Mref[] = [{ id: "paint.white", tint: "#9DB08E" }, { id: "paint.white", tint: "#A9BA99" }];
+const TREE: Mref[] = [{ id: "paint.white", tint: "#78985F" }, { id: "paint.white", tint: "#84A16B" }, { id: "paint.white", tint: "#8EA875" }];
+const TREE_FAR: Mref[] = [{ id: "paint.white", tint: "#93AE8C" }, { id: "paint.white", tint: "#9DB697" }, { id: "paint.white", tint: "#88A584" }];
 
 const BLOB_LO = new THREE.IcosahedronGeometry(1, 1);
 const BLOB_HI = new THREE.IcosahedronGeometry(1, 2);
@@ -255,17 +255,29 @@ const BLOB_HI = new THREE.IcosahedronGeometry(1, 2);
 /** a soft "model" tree: slim trunk + 3 overlapping canopy blobs (≈ 300 tris far, ≈ 1k near) */
 export function modelTree(k: Kit, x: number, z: number, h: number, r: () => number, tone: Mref, near = false, y = 0) {
   const geo = near ? BLOB_HI : BLOB_LO;
-  k.cyl("bark", [x, y, z], Math.max(0.08, h * 0.022), h * 0.5, { seg: 7, ratio: 0.7 });
-  const cr = h * (0.26 + r() * 0.05);
-  const cy = y + h - cr * 0.95;
+  k.cyl("bark", [x, y, z], Math.max(0.08, h * 0.022), h * 0.55, { seg: 7, ratio: 0.7 });
+  const cr = h * (0.25 + r() * 0.04);
+  const cy = y + h - cr * 0.9;
   const blob = (dx: number, dy: number, dz: number, s: number) => {
-    const T = new THREE.Matrix4().compose(new THREE.Vector3(x + dx, cy + dy, z + dz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6, 0)), new THREE.Vector3(s, s * 0.82, s));
+    const T = new THREE.Matrix4().compose(new THREE.Vector3(x + dx, cy + dy, z + dz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6, 0)), new THREE.Vector3(s, s * 0.78, s));
     k.geo(tone, geo, T);
   };
-  blob(0, 0, 0, cr);
-  const a = r() * Math.PI * 2;
-  blob(Math.cos(a) * cr * 0.55, -cr * 0.3, Math.sin(a) * cr * 0.55, cr * 0.72);
-  blob(Math.cos(a + 2.4) * cr * 0.5, -cr * 0.22, Math.sin(a + 2.4) * cr * 0.5, cr * 0.66);
+  // a cloud-like crown: a core and four lobes around and below it
+  blob(0, 0, 0, cr * 0.9);
+  const a = r() * Math.PI * 2, n = near ? 4 : 3;
+  for (let i = 0; i < n; i++) {
+    const t = a + (i / n) * Math.PI * 2 + r() * 0.5;
+    blob(Math.cos(t) * cr * 0.62, -cr * (0.18 + r() * 0.2), Math.sin(t) * cr * 0.62, cr * (0.55 + r() * 0.15));
+  }
+}
+
+/** a far tree mass: wide, low, overlapping canopy blobs sitting on the ground (no trunk), for the horizon band */
+function treeBand(k: Kit, x: number, z: number, h: number, r: () => number, tone: Mref) {
+  for (let i = 0; i < 3; i++) {
+    const s = h * (0.42 + r() * 0.18);
+    const T = new THREE.Matrix4().compose(new THREE.Vector3(x + (i - 1) * h * 0.45 + r(), h - s * 0.8 - (i === 1 ? 0 : h * 0.15), z + (r() - 0.5) * 2), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6, 0)), new THREE.Vector3(s * 1.15, s * 0.85, s));
+    k.geo(tone, BLOB_LO, T, { cast: false });
+  }
 }
 
 /** ground, street (footpaths, verges, trees), the park across the road, neighbours and a soft tree-line horizon */
@@ -325,25 +337,33 @@ export function context(k: Kit, S: ContextSpec) {
     for (const [x0, x1] of [[sa, s0], [s1, sb]]) for (const [z0, z1] of [[ma, c0], [c1, mb]]) k.span(FOOT_PAVE, [x0, -0.02, z0], [x1, 0.1, z1], { cast: false });
   }
 
-  // street trees on the plot-side verge: a regular rhythm that keeps the hero frontage clear (library neems),
-  // the far verge gets soft model trees outside the front-elevation corridor
+  // street trees on the plot-side verge, a regular rhythm that keeps the hero frontage clear: slender library
+  // ashokas flank the plot, library neems shade the next lots, soft model trees continue beyond
   const vz = ma + FOOTPATH + verge / 2;
   const clearOf = (x: number) => !sideRoad || x < sa - 1.5 || x > sb + 1.5;
-  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) {
-    const x = sx * (W / 2 + 3 + i * 9);
-    if (!clearOf(x)) continue;
-    k.prop(i % 2 ? "ashoka" : "neem", [x, 0.08, vz], tr() * 6, i === 0 ? 1 : 0.9 + tr() * 0.15);
+  // the hero camera stands on the side road's side (corner plots) or +x: no flank tree in its line of sight
+  const camSide = sideRoad || 1;
+  for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) {
+    const x = sx * (W / 2 + 2.4 + i * 8.5);
+    if (!clearOf(x) || (i === 0 && sx === camSide)) continue;
+    if (i === 0) k.prop("ashoka", [x, 0.08, vz], tr() * 6, 0.95 + tr() * 0.1);
+    else if (i === 1) k.prop("neem", [x, 0.08, vz], tr() * 6, 0.95 + tr() * 0.1);
+    else modelTree(k, x, vz, 6.5 + tr() * 1.5, tr, TREE[Math.floor(tr() * TREE.length)], i < 3, 0.08);
     k.treeSpots.push([x, 0.08, vz]);
   }
+  // the far verge: model trees, clear of the hero's foreground and the front-elevation corridor
   const vzFar = mb - FOOTPATH - verge / 2;
   for (let x = -EXT + 8 + tr() * 3; x < EXT - 8; x += 8 + tr() * 2) {
-    if (Math.abs(x) < W / 2 + 5 || !clearOf(x)) continue;
+    if (Math.abs(x) < W / 2 + 14 || !clearOf(x)) continue;
     modelTree(k, x, vzFar, 6 + tr() * 1.5, tr, TREE[Math.floor(tr() * TREE.length)], false, 0.08);
   }
   if (sideRoad) {
     // side-road verge trees (plot side), skipping the junction
     const vx = sa + (sideRoad > 0 ? FOOTPATH + verge / 2 : row - FOOTPATH - verge / 2);
-    for (let z = ma - 4; z > -EXT + 6; z -= 9) k.prop(z === ma - 4 ? "neem" : "ashoka", [vx, 0.08, z], tr() * 6, 0.95);
+    for (let z = ma - 4, i = 0; z > -EXT + 6; z -= 9, i++) {
+      if (i === 0) k.prop("neem", [vx, 0.08, z], tr() * 6, 0.95);
+      else modelTree(k, vx, z, 6.5 + tr() * 1.5, tr, TREE[Math.floor(tr() * TREE.length)], i < 2, 0.08);
+    }
   }
 
   // two parked two-wheelers at the kerb in front of the neighbours
@@ -363,7 +383,7 @@ export function context(k: Kit, S: ContextSpec) {
     hedge(k, [a + 0.2, 0, pz0 + 0.5], [b - 0.2, 0, pz0 + 1.2], 0.9);
     k.span(MODEL_PAVE, [a, -0.01, pz0 + 6], [b, 0.025, pz0 + 7.6], { cast: false });
     for (let x = a + 3; x < b - 3; x += 6 + pr() * 4) {
-      if (Math.abs(x) < W / 2 + 6) continue;
+      if (Math.abs(x) < W / 2 + 8) continue;
       const z = pz0 + 9 + pr() * 12;
       modelTree(k, x, z, 7 + pr() * 3, pr, TREE[Math.floor(pr() * TREE.length)]);
       if (pr() < 0.5) modelTree(k, x + 2.5, z + 3 + pr() * 2, 6 + pr() * 2, pr, TREE[Math.floor(pr() * TREE.length)]);
@@ -372,15 +392,15 @@ export function context(k: Kit, S: ContextSpec) {
   });
   // distant soft tree-line closing the horizon (beyond the park, behind the rear lots, past the street ends)
   const lineZ = (z: number, dz: number) => {
-    for (let x = -EXT + 4; x < EXT - 4; x += 6 + tr() * 4) modelTree(k, x, z + dz * tr(), 10 + tr() * 4, tr, TREE_FAR[Math.floor(tr() * TREE_FAR.length)]);
+    for (let x = -EXT - 4; x < EXT + 4; x += 7 + tr() * 4) treeBand(k, x, z + dz * tr(), 7 + tr() * 4, tr, TREE_FAR[Math.floor(tr() * TREE_FAR.length)]);
   };
-  lineZ(pz1 + 2, 6);
-  lineZ(-1.5 * D - 5, -6);
+  lineZ(pz1 + 4, 8);
+  lineZ(-1.5 * D - 14, -10);
   for (const sx of [-1, 1]) {
-    const x0 = sx * (2.5 * W + 4);
-    for (let z = -1.5 * D; z < ma - 1; z += 6 + tr() * 4) {
-      if (sideRoad && (x0 > sa - 2 && x0 < sb + 2)) continue;
-      modelTree(k, x0 + sx * tr() * 4, z, 8 + tr() * 4, tr, TREE_FAR[Math.floor(tr() * TREE_FAR.length)]);
+    const x0 = sx * (2.5 * W + 8);
+    for (let z = -1.5 * D - 6; z < ma - 1; z += 7 + tr() * 4) {
+      if (sideRoad && (x0 > sa - 4 && x0 < sb + 4)) continue;
+      treeBand(k, x0 + sx * tr() * 5, z, 6 + tr() * 4, tr, TREE_FAR[Math.floor(tr() * TREE_FAR.length)]);
     }
   }
 

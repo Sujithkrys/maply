@@ -26,9 +26,9 @@ export interface PipelineHandle {
 /* ------------------------------------------------------------------------------------------------
  * The look: tone operator + grade, shared verbatim by both tiers so Lite and Standard match.
  * Input: linear scene-referred colour (exposure applied). Output: linear display colour in [0, 1].
- * Operator (localStorage "maply.tm" = agx | aces | neutral for reviews): AgX with a mild "punchy"
- * look won the side-by-side — warm whites stay creamy instead of clipping grey, skies stay blue,
- * foliage keeps its saturation without going neon.
+ * Operator (localStorage "maply.tm" = agx | aces | neutral for reviews): Khronos PBR Neutral won
+ * the side-by-side (q/look/op): AgX greys warm whites and golden-hour amber, ACES drains the
+ * sunset oranges; Neutral keeps albedo hue and saturation and the grade supplies the filmic curve.
  * --------------------------------------------------------------------------------------------- */
 type Op = "agx" | "aces" | "neutral";
 function opChoice(): Op {
@@ -36,7 +36,7 @@ function opChoice(): Op {
     const v = localStorage.getItem("maply.tm");
     if (v === "aces" || v === "neutral" || v === "agx") return v;
   } catch { /* storage blocked */ }
-  return "agx";
+  return "neutral";
 }
 
 const LOOK_GLSL = (op: Op) => /* glsl */ `

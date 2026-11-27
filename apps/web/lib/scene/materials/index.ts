@@ -63,7 +63,7 @@ const W = "#FFFFFF";
  *   lawn ~0.22 rich green (red pulled down so it never reads olive), teak a warm mid-brown.
  */
 const DEFS: Record<MaterialId, Def> = {
-  "paint.white": { color: "#F2EBDF", rough: 0.88, map: "wallVar", nmap: "stipple", nScale: 0.6, group: "paint" },
+  "paint.white": { color: "#F2EDE4", rough: 0.88, map: "wallVar", nmap: "stipple", nScale: 0.6, group: "paint" },
   "paint.warmWhite": { color: "#EFE2CE", rough: 0.88, map: "wallVar", nmap: "stipple", nScale: 0.6, group: "paint" },
   "paint.greige": { color: "#CBC2B4", rough: 0.88, map: "wallVar", nmap: "stipple", nScale: 0.6, group: "paint" },
   "paint.terracotta": { color: "#B8664A", rough: 0.9, map: "wallVar", nmap: "stipple", nScale: 0.6, group: "paint" },
@@ -100,7 +100,7 @@ const DEFS: Record<MaterialId, Def> = {
   "roof.membrane": { color: "#BEB5A7", rough: 0.92, map: "membrane", group: "roof" },
   "paver.grey": { color: W, rough: 1, map: "paverGrey", group: "site" },
   "paver.terracotta": { color: W, rough: 1, map: "paverTerracotta", group: "site" },
-  "grass.lawn": { color: "#CCFFED", rough: 0.95, map: "grass", group: "site" },
+  "grass.lawn": { color: "#C4F0DA", rough: 0.95, map: "grass", group: "site" },
   soil: { color: W, rough: 1, map: "soil", group: "site" },
   asphalt: { color: W, rough: 1, map: "asphalt", group: "site" },
   kerb: { color: "#C6C1B6", rough: 0.88, map: "kerb", group: "site" },

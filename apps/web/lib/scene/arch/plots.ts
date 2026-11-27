@@ -4,7 +4,7 @@
  * World: plot centred at the origin, +z = road, ground y = 0, plinth top = 0.45.
  */
 import * as THREE from "three";
-import type { Kit } from "@/lib/scene/arch/kit";
+import type { Kit, Mref } from "@/lib/scene/arch/kit";
 import {
   DIM, boxFrame, cladPanel, column, fins, floorBand, gableRoof, hipRoof, jaali, leanTo, mumty, parapet, pergola, plinth, railing,
   slatPanel, solarHeater, steps, wallLight, type Rect, type RailOpts,
@@ -78,8 +78,39 @@ function frontGarden(c: Ctx, zHouse: number, driveX0: number, entry: { x: number
       bollard(k, from[0] + (entry.x - from[0]) * f - 0.65, from[1] + (entry.z - from[1]) * f);
     }
   }
-  // a few loose shrubs at the lawn corners
-  if (L.x1 - L.x0 > 1.6) { shrub(k, L.x0 + 0.45, 0.04, L.z0 + 0.4, 0.8, r); shrub(k, L.x1 - 0.35, 0.04, L.z0 + 0.35, 0.6, r); }
+  // flowering planter along the front wall: shrubs dotted with blooms (seen over the wall from the street)
+  for (const [a, b] of segs) if (b - a > 0.7) flowers(k, a + 0.2, b - 0.15, z1 - 0.5, z1 - 0.12, 0.5, r, 1.0);
+  // a bougainvillea at the lawn's street corner, spilling over the compound wall
+  if (L.x1 - L.x0 > 1.2) k.prop("bougainvillea", [x0 + 0.75, 0, z1 - 0.95], r() * 6, 0.85);
+  // a few loose shrubs at the lawn corners, by the house a flowering bed
+  if (L.x1 - L.x0 > 1.6) {
+    shrub(k, L.x0 + 0.45, 0.04, L.z0 + 0.4, 0.8, r);
+    shrub(k, L.x1 - 0.35, 0.04, L.z0 + 0.35, 0.6, r);
+    for (let x = L.x0 + 1.0; x < L.x1 - 0.7; x += 0.55) shrub(k, x, 0.04, L.z0 + 0.32, 0.5, r);
+    flowers(k, L.x0 + 0.85, L.x1 - 0.6, L.z0 + 0.15, L.z0 + 0.5, 0.1, r, 0.9);
+  }
+  // entrance: a pair of tall planters with clipped shrubs either side of the path
+  if (entry) {
+    for (const sx of [-1, 1]) {
+      const px = entry.x + sx * 0.85, pz = entry.z - 0.25;
+      k.cyl("paint.charcoal", [px, 0.03, pz], 0.24, 0.72, { seg: 16, ratio: 1.18 });
+      k.cyl("soil", [px, 0.72, pz], 0.25, 0.03, { seg: 16, cast: false });
+      k.prop("shrub", [px, 0.7, pz], r() * 6, 0.6);
+    }
+  }
+}
+
+/** flower clusters over a bed (x0..x1, z0..z1): small blooms in a seeded mix of pink, white and marigold */
+const BLOOM = new THREE.IcosahedronGeometry(1, 0);
+const BLOOMS: Mref[] = [{ id: "paint.white", tint: "#E2668C" }, { id: "paint.white", tint: "#F6F1E6" }, { id: "paint.white", tint: "#F0B53E" }, { id: "paint.white", tint: "#C8487A" }];
+function flowers(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number, r: () => number, density = 1) {
+  const n = Math.max(3, Math.round(((x1 - x0) * (z1 - z0) * 26 + (x1 - x0) * 4) * density));
+  const tone = BLOOMS[Math.floor(r() * BLOOMS.length)], alt = BLOOMS[Math.floor(r() * BLOOMS.length)];
+  for (let i = 0; i < n; i++) {
+    const s = 0.05 + r() * 0.04;
+    const T = new THREE.Matrix4().compose(new THREE.Vector3(x0 + r() * (x1 - x0), y + 0.18 + r() * 0.22, z0 + r() * (z1 - z0)), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, 0)), new THREE.Vector3(s, s * 0.8, s));
+    k.geo(r() < 0.75 ? tone : alt, BLOOM, T, { cast: false });
+  }
 }
 
 /** a terrace planter row along a parapet edge */

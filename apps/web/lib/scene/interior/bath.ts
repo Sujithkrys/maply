@@ -155,13 +155,15 @@ function vanityUnit(c: Ctx, room: Room, f: WallFrame, u: number) {
     f.rect(u - 0.012, u + 0.012, 0.06, 0.2, 1.07, 1.095, CHROME, { round: 0.008, clip: false });
     // backlit mirror
     f.rect(u - 0.31, u + 0.31, 0.01, 0.02, 1.12, 1.92, LED, { shadow: false });
-    f.rect(u - 0.3, u + 0.3, 0.02, 0.035, 1.13, 1.91, CHROME, { shadow: false });
+    f.rect(u - 0.3, u + 0.3, 0.02, 0.028, 1.13, 1.91, { id: "paint.charcoal" }, { shadow: false });
+    f.rect(u - 0.3, u + 0.3, 0.028, 0.034, 1.13, 1.91, { id: "glass.tinted" }, { shadow: false });
   } else {
     // wall-hung basin on a pedestal
     f.rect(u - 0.25, u + 0.25, 0, 0.42, 0.68, 0.84, CERAMIC, { round: 0.05, clip: false });
     f.rect(u - 0.09, u + 0.09, 0.02, 0.2, 0, 0.68, CERAMIC, { round: 0.04, clip: false });
     c.b.cyl(0.016, 0.14, wpos(c, f.at(u, 0.04), 0.84), CHROME, { seg: 10, clip: false });
-    f.rect(u - 0.25, u + 0.25, 0.005, 0.012, 1.2, 1.8, CHROME, { shadow: false });
+    f.rect(u - 0.25, u + 0.25, 0.005, 0.01, 1.2, 1.8, { id: "paint.charcoal" }, { shadow: false });
+    f.rect(u - 0.25, u + 0.25, 0.01, 0.015, 1.2, 1.8, { id: "glass.tinted" }, { shadow: false });
   }
 }
 

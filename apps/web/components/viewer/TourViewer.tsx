@@ -9,7 +9,8 @@ import { flatGeom, plotGeom, bearingDir } from "@/lib/scene/templates";
 import { firstStop, walkStops, type WalkStop } from "@/lib/scene/fit";
 import type { SceneDoc } from "@/lib/scene/types";
 import type { CamPreset, CanvasApi, Framing } from "@/components/studio/SceneCanvas";
-import { detectLowEnd, goldenHour, heroHour, nightHour } from "@/components/studio/render/light";
+import { detectLowEnd } from "@/components/studio/render/light";
+import { moodHours, type Mood } from "./hours";
 import { st, unitLabel, unitsLabel, waUrl } from "@/components/share/text";
 import { WaIcon } from "@/components/share/WaIcon";
 import { TourLayer, type Pin, type TourBus } from "./TourLayer";
@@ -18,19 +19,11 @@ import v from "./tour.module.css";
 const loadStage = () => import("./ViewerStage");
 const Stage = dynamic(loadStage, { ssr: false, loading: () => null });
 
-export type Mood = "morning" | "golden" | "night";
+export type { Mood };
 export type TourCam = Exclude<CamPreset, "orbit">;
 export interface TourBroker { name: string; agency?: string; color: string; mark: string; phone: string }
 const MOODS: Mood[] = ["morning", "golden", "night"];
 const INTRO_SEC = 9;
-
-/** sun hours for the three moods at this project, this month */
-export function moodHours(unit: Unit, month: number): Record<Mood, number> {
-  const project = projectById(unit.projectId);
-  const lat = project?.lat ?? 17.4, lng = project?.lng ?? 78.4;
-  const h = heroHour(unit, lat, lng, month);
-  return { morning: h < 12 ? h : 9.5, golden: goldenHour(lat, lng, month), night: nightHour(lat, lng, month) };
-}
 
 const DIRS = ["N", "E", "S", "W"] as const;
 /** compass name of a world XZ direction for this unit */
@@ -87,11 +80,13 @@ function buildPins(unit: Unit, framing: Framing | null, L: Locale): { pins: Pin[
  * progress, cinematic fly-in, idle orbit, tappable annotation pins, eased camera and time-of-day
  * chips, Call / WhatsApp always in reach. Used full screen by the Unit Room and /dev/viewer.
  */
-export function TourViewer({ unit, doc, L, broker, initial, onClose, dev }: {
+export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdrop }: {
   unit: Unit; doc: SceneDoc; L: Locale; broker: TourBroker;
   initial?: { mood?: Mood; cam?: TourCam; lite?: boolean; intro?: boolean; labels?: boolean };
   onClose?: () => void;
   dev?: boolean;
+  /** a still of this unit (from the card's live preview): shown softly behind the loading screen */
+  backdrop?: string | null;
 }) {
   const t = useCallback((k: string, vars?: Record<string, string | number>) => st(L, k, vars), [L]);
   const project = projectById(unit.projectId);
@@ -185,6 +180,7 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev }: {
     w.__viewerIntroDone = introDone;
     w.__viewerShot = () => apiRef.current?.capture()?.toDataURL("image/png") ?? null;
     w.__viewerPin = (id: string) => onPin(id);
+    w.__viewerSeek = (k: number | null) => { bus.current.seekIntro = k; };
   }, [dev, stage, introDone, onPin]);
 
   const toggleFs = () => {
@@ -282,7 +278,7 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev }: {
         </nav>
       </div>
 
-      <Loader stage={stage} broker={broker} title={unitLabel(unit, L)} sub={project ? `${project.name} · ${project.locality}` : ""} t={t} />
+      <Loader stage={stage} backdrop={backdrop} broker={broker} title={unitLabel(unit, L)} sub={project ? `${project.name} · ${project.locality}` : ""} t={t} />
       {activePin && showPins && <span className={v.srOnly} role="status">{pins.find((p) => p.id === activePin)?.title}</span>}
     </div>
   );
@@ -292,7 +288,7 @@ const TARGET = [0.1, 0.42, 0.7, 0.93, 1];
 const STEP_KEY = ["tour.step.engine", "tour.step.engine", "tour.step.build", "tour.step.light", "tour.step.ready"];
 
 /** Branded loading screen: progress follows the real milestones (engine, scene, first frame), easing between them. */
-function Loader({ stage, broker, title, sub, t }: { stage: number; broker: TourBroker; title: string; sub: string; t: (k: string, v?: Record<string, string | number>) => string }) {
+function Loader({ stage, backdrop, broker, title, sub, t }: { stage: number; backdrop?: string | null; broker: TourBroker; title: string; sub: string; t: (k: string, v?: Record<string, string | number>) => string }) {
   const bar = useRef<HTMLSpanElement>(null);
   const pct = useRef<HTMLSpanElement>(null);
   const stageRef = useRef(stage);
@@ -318,6 +314,8 @@ function Loader({ stage, broker, title, sub, t }: { stage: number; broker: TourB
   if (gone) return null;
   return (
     <div className={`${v.loader} ${stage >= 4 ? v.loaderOut : ""}`} aria-live="polite">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {backdrop && <img className={v.loaderImg} src={backdrop} alt="" aria-hidden="true" />}
       <div className={v.loaderCard}>
         <span className={v.loaderMark} aria-hidden="true">{broker.mark}</span>
         <small className={v.loaderBy}>{t("tour.sharedBy", { name: broker.name })}</small>

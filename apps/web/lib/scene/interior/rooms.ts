@@ -227,7 +227,9 @@ function consoleUnit(c: Ctx, f: WallFrame, u0: number, u1: number) {
   f.rect(a - 0.01, b + 0.01, 0, 0.38, 0.92, 0.95, s.counter, { round: 0.004, clip: false });
   // round-cornered mirror
   f.rect(um - 0.42, um + 0.42, 0, 0.02, 1.2, 2.05, s.hardware, { round: 0.008 });
-  f.rect(um - 0.4, um + 0.4, 0.02, 0.028, 1.22, 2.03, { id: "chrome" }, { shadow: false });
+  // smoky bronze mirror (a chrome mirror would reflect the sky map, not the room)
+  f.rect(um - 0.4, um + 0.4, 0.02, 0.024, 1.22, 2.03, KICK, { shadow: false });
+  f.rect(um - 0.4, um + 0.4, 0.024, 0.03, 1.22, 2.03, { id: "glass.tinted" }, { shadow: false });
   // brass bowl
   c.b.cyl(0.11, 0.06, wpos(c, f.at(um + 0.35, 0.18), 0.95), BRASS, { seg: 18, rTop: 0.14, clip: false });
 }

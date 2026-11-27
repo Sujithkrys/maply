@@ -72,3 +72,9 @@ Render the **live viewer** (not HD) on desktop 1440×900 and phone 390×844 port
 - flats: kokapet-heights~1201, lake-view~704
 
 Each at Morning, Golden hour and Night, in two finish packs. **Compare side by side with the "before" renders.** Judge honestly against the bullets above, fix, and re-render until a client would say "wow, premium".
+
+## Asset sources (founder decision, 28 Nov 2026)
+- **CC0 assets where available.** `@pmndrs/assets` 1.7.0 (CC0-1.0; HDRIs derived from Poly Haven) is installed from npm. It supplies real HDRI image-based lighting (sky, park, sunrise, sunset, dawn, night, apartment, lobby…) and detail normal maps. Direct downloads from Poly Haven were not enabled in the build environment.
+- **Everything else in code, with a deliberate stylised look:**
+  - Architecture and interiors stay parametric so they fit each plot and flat.
+  - Cars, two-wheelers and people are elegant "architectural model" entourage (satin finishes, simplified forms), not fake-realistic.

@@ -28,6 +28,8 @@ export interface TourBus {
   /** set by the HUD: tour state the layer reports back */
   onIntro: (running: boolean) => void;
   onFrame: (n: number) => void;
+  /** dev/review only: pin the intro at this fraction (0..1) for filmstrips */
+  seekIntro?: number | null;
 }
 
 type Orbit = THREE.EventDispatcher & {
@@ -183,6 +185,7 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
         return;
       }
       m.t += dt;
+      if (m.kind === "intro" && bus.current.seekIntro != null) m.t = bus.current.seekIntro * m.dur;
       const k = Math.min(1, m.t / m.dur);
       const e = m.kind === "intro" ? smoother(k) : easeInOut(k);
       const look = m.from.look.clone().lerp(m.to.look, e);

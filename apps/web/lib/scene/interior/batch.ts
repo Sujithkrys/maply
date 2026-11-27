@@ -137,7 +137,7 @@ export class Batch {
       g.add(mesh);
     }
     for (const e of this.extras) g.add(e);
-    if (typeof window !== "undefined" && (window as unknown as { __interiorDebug?: boolean }).__interiorDebug !== false) console.info(`[interior] ${name}: ${g.children.filter((c) => (c as THREE.Mesh).isMesh).length} meshes, ${triCount(g)} tris, ${this.extras.length} extras`);
+    if (typeof window !== "undefined" && (window as unknown as { __interiorDebug?: boolean }).__interiorDebug === true) console.info(`[interior] ${name}: ${g.children.filter((c) => (c as THREE.Mesh).isMesh).length} meshes, ${triCount(g)} tris, ${this.extras.length} extras`);
     return g;
   }
 }

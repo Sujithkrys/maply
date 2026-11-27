@@ -81,7 +81,7 @@ type OrbitLike = THREE.EventDispatcher & {
 const EYE = 1.6;
 const WALK_FOV = 55;
 
-interface Framing { subject: Subject; interior: boolean }
+interface Framing { subject: Subject; interior: boolean; lamps?: Vec3[] }
 function shotOf(preset: CamPreset, f: Framing, aspect: number): Shot {
   const kind = preset === "top" ? "top" : preset === "front" ? "front" : "iso";
   return shotFor(kind, f.subject, aspect, f.interior);
@@ -387,11 +387,15 @@ function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: 
       if (bb.max.x < -g.W / 2 - 0.3) hl = Math.max(hl, bb.max.y);
     }
   });
-  const top = template === "empty-plot" || box.isEmpty() ? 1.6 : Math.min(16, box.max.y);
-  // include the front yard and gate so the hero shows the arrival, not just the box
-  const z0 = H.z - H.d / 2, z1 = g.D / 2;
+  const empty = template === "empty-plot" || box.isEmpty();
+  const top = empty ? 1.6 : Math.min(16, box.max.y);
   const side = hr > hl + 0.8 ? -1 : 1;
-  return { subject: { x: 0, z: (z0 + z1) / 2, w: Math.max(H.w, g.W * 0.85), d: z1 - z0, h: top, side }, interior: false };
+  const lamps = ((group.userData.lamps as Vec3[] | undefined) ?? []).slice();
+  // hero subject = the house itself (spec: it fills ~55-65% of the frame); an empty plot frames the plot
+  if (empty) return { subject: { x: 0, z: 0, w: g.W, d: g.D, h: top, side }, interior: false, lamps };
+  const bx = box.isEmpty() ? H.x : (box.min.x + box.max.x) / 2, bz = box.isEmpty() ? H.z : (box.min.z + box.max.z) / 2;
+  const bw = box.isEmpty() ? H.w : box.max.x - box.min.x, bd = box.isEmpty() ? H.d : box.max.z - box.min.z;
+  return { subject: { x: bx, z: bz, w: bw, d: bd, h: top, side }, interior: false, lamps };
 }
 
 function Template({ unit, doc, dollhouse, onFraming }: { unit: Unit; doc: SceneDoc; dollhouse: boolean; onFraming: (f: Framing) => void }) {
@@ -618,7 +622,7 @@ export default function SceneCanvas(p: Props) {
       style={{ touchAction: "none" }}
     >
       <Setup />
-      <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} />
+      <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} lamps={framing.lamps} />
       <Template unit={unit} doc={doc} dollhouse={p.dollhouse} onFraming={onFraming} />
       {doc.objects.map((o) => (
         <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean && !p.readOnly} warn={p.clashIds.has(o.id) && !clean && !p.readOnly} onPick={onPick} register={register} readOnly={p.readOnly} />

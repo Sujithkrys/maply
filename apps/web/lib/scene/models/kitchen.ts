@@ -91,8 +91,8 @@ export function diningChair(c?: string, seat = M("fabric.linen.beige")) {
   leg(g, 0.2, 0.19, 0.45, m, 0.018, 0.013);
   for (const sx of [-1, 1]) strut(g, [sx * 0.2, 0, -0.19], [sx * 0.2, 0.9, -0.23], 0.017, m, 10, 0.016);
   rb(g, [0.44, 0.04, 0.42], [0, 0.42, 0], m, 0.01);
-  cush(g, [0.44, 0.06, 0.44], [0, 0.45, 0.01], seat, 0.025, 0.012);
-  const back = cush(g, [0.4, 0.3, 0.05], [0, 0.56, -0.22], seat, 0.02, 0.008);
+  cush(g, [0.44, 0.06, 0.44], [0, 0.45, 0.01], seat, 0.025, 0.012, undefined, 2);
+  const back = cush(g, [0.4, 0.3, 0.05], [0, 0.56, -0.22], seat, 0.02, 0.008, undefined, 2);
   back.rotation.x = -0.1;
   rb(g, [0.42, 0.04, 0.03], [0, 0.86, -0.235], m, 0.012);
   return g;

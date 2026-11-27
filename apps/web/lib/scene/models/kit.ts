@@ -53,6 +53,8 @@ export function worldUV(g: THREE.BufferGeometry, grain = true) {
 /** Rounded box, centred. r = edge radius (10–40 mm for furniture). */
 export function rboxGeo(w: number, h: number, d: number, r = 0.012, seg = r >= 0.02 ? 2 : 1) {
   return cachedGeo(`rb|${mm(w)}|${mm(h)}|${mm(d)}|${mm(r)}|${seg}`, () => {
+    // hairline parts (spokes, shut lines, books): a plain box is indistinguishable and 9x cheaper
+    if (r < 0.002) return worldUV(new THREE.BoxGeometry(w, h, d));
     const rr = Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4);
     return worldUV(new RoundedBoxGeometry(w, h, d, rr > 0.002 ? seg : 1, Math.max(rr, 0.0005)));
   });

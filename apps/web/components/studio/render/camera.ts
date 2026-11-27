@@ -68,11 +68,11 @@ export function shotFor(kind: ShotKind, s: Subject, aspect: number, interior: bo
   // hero 3/4
   const fov = 38;
   const az = 36 * RAD * (s.side ?? 1);
-  const el = (interior ? 50 : 11) * RAD;
+  const el = (interior ? 48 : 15) * RAD;
   const dir: Vec3 = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
   // aim a little above the middle so the subject sits on the lower thirds with sky above
-  const look: Vec3 = [s.x, y0 + s.h * (interior ? 0.1 : 0.42), s.z];
-  const d = fitDistance(corners(s), look, dir, fov, aspect, interior ? 0.84 : 0.66);
+  const look: Vec3 = [s.x, y0 + s.h * (interior ? 0.1 : 0.4), s.z];
+  const d = fitDistance(corners(s), look, dir, fov, aspect, interior ? 0.94 : 0.64);
   const pos: Vec3 = [look[0] + dir[0] * d, look[1] + dir[1] * d, look[2] + dir[2] * d];
   return { pos, look, fov };
 }

@@ -5,7 +5,7 @@
  * Front = +Z, origin at the ground centre.
  */
 import * as THREE from "three";
-import { M, beam, blackGlass, cachedGeo, carPaint, cush, dye, finish, glow, latheGeo, put, rb, rcylGeo, strut, torusGeo, worldUV, type Mat } from "./kit";
+import { M, beam, blackGlass, cachedGeo, cylGeo, carPaint, cush, dye, finish, glow, latheGeo, put, rb, rcylGeo, strut, torusGeo, worldUV, type Mat } from "./kit";
 
 const G = () => new THREE.Group();
 type P2 = [number, number];
@@ -43,22 +43,22 @@ function wheel(g: THREE.Object3D, x: number, y: number, z: number, R: number, w:
   const rim = R * 0.66;
   const tyre = latheGeo(`tyre|${R}|${w}`, [
     [rim, -w / 2], [R - 0.03, -w / 2], [R - 0.008, -w / 2 + 0.02], [R, -w / 2 + 0.05], [R, w / 2 - 0.05], [R - 0.008, w / 2 - 0.02], [R - 0.03, w / 2], [rim, w / 2], [rim, -w / 2],
-  ], 22);
+  ], 18);
   put(g, tyre, dye("paint.charcoal", "#1C1C1E"), [x, y, z], [0, 0, Math.PI / 2]);
   const alloy = M("metal.brushed");
   // rim barrel + dish, facing outward
-  const dish = latheGeo(`dish|${R}`, [[0, 0.0], [rim * 0.25, 0.0], [rim * 0.3, 0.012], [rim * 0.95, 0.02], [rim, 0.0], [rim, -0.08], [0, -0.06]], 20);
+  const dish = latheGeo(`dish|${R}`, [[0, 0.0], [rim * 0.25, 0.0], [rim * 0.3, 0.012], [rim * 0.95, 0.02], [rim, 0.0], [rim, -0.08], [0, -0.06]], 16);
   put(g, dish, dye("metal.brushed", "#6E7276"), [x + side * (w / 2 - 0.04), y, z], [0, 0, -side * Math.PI / 2]);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const sp = rb(g, [0.012, rim * 0.95, 0.05], [0, 0, 0], alloy, 0.006);
+    const sp = rb(g, [0.014, rim * 0.95, 0.05], [0, 0, 0], alloy, 0.001);
     sp.position.set(x + side * (w / 2 - 0.02), y + Math.cos(a) * rim * 0.5, z + Math.sin(a) * rim * 0.5);
     sp.rotation.set(a, 0, 0);
   }
   put(g, rcylGeo(rim * 0.22, 0.03, 0.008, 10), alloy, [x + side * (w / 2 - 0.04), y, z], [0, 0, -side * Math.PI / 2]);
   put(g, torusGeo(rim * 0.98, 0.012, 4, 20), alloy, [x + side * (w / 2 - 0.02), y, z], [0, Math.PI / 2, 0]);
   // brake disc behind
-  put(g, rcylGeo(rim * 0.8, 0.012, 0.002, 14), M("metal.brushed"), [x + side * (w / 2 - 0.1), y, z], [0, 0, -side * Math.PI / 2]);
+  put(g, cylGeo(rim * 0.8, rim * 0.8, 0.012, 12), M("metal.brushed"), [x + side * (w / 2 - 0.1), y, z], [0, 0, -side * Math.PI / 2]);
 }
 
 /* ------------------------------------------------------------------ cars */
@@ -117,7 +117,7 @@ function car(spec: CarSpec, paint: Mat) {
     rb(g, [0.17, 0.11, 0.1], [s * (W / 2 + 0.06), my, mz - 0.02], paint, 0.035);
     // door handles + shut lines
     for (const zx of [spec.bX + 0.55, spec.bX - 0.45]) rb(g, [0.012, 0.025, 0.14], [s * (W / 2 - 0.012) * shoulder(spec.beltY - 0.17), spec.beltY - 0.17, zx], chrome, 0.006);
-    for (const zx of [spec.bX + 0.95, spec.bX, spec.bX - 0.85]) rb(g, [0.006, spec.beltY - 0.45, 0.005], [s * (W / 2 - 0.003), 0.42, zx], blk, 0.002);
+    for (const zx of [spec.bX + 0.95, spec.bX, spec.bX - 0.85]) rb(g, [0.006, spec.beltY - 0.45, 0.005], [s * (W / 2 - 0.003), 0.42, zx], blk, 0.001);
     // side skirt
     rb(g, [0.03, 0.06, spec.wheelbase - 0.85], [s * (W / 2 - 0.03), R - 0.02, spec.frontAxle - spec.wheelbase / 2], blk, 0.01);
   }
@@ -210,7 +210,7 @@ function twoWheel(g: THREE.Object3D, z: number, R: number, w: number, spokes = 5
   put(g, rcylGeo(rim, w * 0.7, 0.01, 16), dye("metal.brushed", "#55585C"), [-(w * 0.35), R, z], [0, 0, -Math.PI / 2]);
   for (let i = 0; i < spokes; i++) {
     const a = (i / spokes) * Math.PI * 2;
-    const sp = rb(g, [w * 0.75, rim * 0.95, 0.03], [0, 0, 0], M("metal.brushed"), 0.006);
+    const sp = rb(g, [w * 0.75, rim * 0.95, 0.03], [0, 0, 0], M("metal.brushed"), 0.001);
     sp.position.set(0, R + Math.cos(a) * rim * 0.5, z + Math.sin(a) * rim * 0.5); sp.rotation.x = a;
   }
   put(g, rcylGeo(rim * 0.25, w + 0.04, 0.006, 16), M("metal.brushed"), [-(w + 0.04) / 2, R, z], [0, 0, -Math.PI / 2]);

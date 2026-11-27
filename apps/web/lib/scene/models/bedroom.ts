@@ -20,7 +20,7 @@ function bed(g: THREE.Group, o: BedOpts) {
   const dl = ml * 0.64, dz = z0 + 0.1 + ml - dl / 2 + 0.03;
   cush(g, [mw + 0.07, 0.28, dl], [0, legH + 0.2, dz], o.duvet, 0.08, 0.025);
   // folded throw across the foot
-  cush(g, [mw + 0.1, 0.04, 0.42], [0, legH + 0.48, z0 + 0.1 + ml - 0.32], o.throwM, 0.02, 0.008);
+  cush(g, [mw + 0.1, 0.04, 0.42], [0, legH + 0.48, z0 + 0.1 + ml - 0.32], o.throwM, 0.02, 0.008, undefined, 2);
   // pillows: sleeping pillows flat-ish + decorative cushions upright
   const top = legH + 0.46;
   const n = o.pillows;
@@ -34,8 +34,8 @@ function bed(g: THREE.Group, o: BedOpts) {
   const hb = o.headH;
   if (o.head === "channel") {
     rb(g, [W, hb, 0.07], [0, legH, z0 + 0.035], o.frame, 0.02);
-    const ch = 9, cw = (W - 0.1) / ch;
-    for (let i = 0; i < ch; i++) cush(g, [cw - 0.008, hb - legH - 0.32, 0.07], [-W / 2 + 0.05 + cw * (i + 0.5), legH + 0.3, z0 + 0.09], o.headFab ?? o.frame, 0.03, 0.012);
+    const ch = 8, cw = (W - 0.1) / ch;
+    for (let i = 0; i < ch; i++) cush(g, [cw - 0.008, hb - legH - 0.32, 0.07], [-W / 2 + 0.05 + cw * (i + 0.5), legH + 0.3, z0 + 0.09], o.headFab ?? o.frame, 0.03, 0.012, undefined, 2);
   } else if (o.head === "slats") {
     rb(g, [W, hb, 0.05], [0, legH, z0 + 0.025], o.frame, 0.012);
     for (let i = 0; i < 6; i++) rb(g, [W - 0.12, 0.085, 0.025], [0, legH + 0.36 + i * 0.12, z0 + 0.06], o.frame, 0.008);

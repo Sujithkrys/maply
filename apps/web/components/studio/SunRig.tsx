@@ -25,6 +25,8 @@ export interface RigProps {
   look: Look;
   tier: "lite" | "standard";
   sunRef?: React.RefObject<THREE.DirectionalLight | null>;
+  /** night light points from the builder (group.userData.lamps, world xyz) */
+  lamps?: Vec3[];
 }
 
 const SKY_VERT = /* glsl */ `
@@ -119,7 +121,7 @@ function FogFollow({ R }: { R: number }) {
   return null;
 }
 
-export function SunRig({ unit, R, focus, dir, look, tier, sunRef }: RigProps) {
+export function SunRig({ unit, R, focus, dir, look, tier, sunRef, lamps }: RigProps) {
   const L = Math.max(30, focus.half * 3);
   const pos: Vec3 = [focus.x + dir[0] * L, dir[1] * L, focus.z + dir[2] * L];
   const light = useRef<THREE.DirectionalLight>(null);
@@ -167,13 +169,17 @@ export function SunRig({ unit, R, focus, dir, look, tier, sunRef }: RigProps) {
         <Lightformer form="rect" intensity={look.bounceI} color={look.bounce} position={[0, -4, 0]} rotation-x={-Math.PI / 2} scale={[40, 40, 1]} />
         {night > 0.3 && <Lightformer form="ring" intensity={night * 1.2} color="#FFB867" position={[0, 2, 18]} scale={4} target={[0, 0, 0]} />}
       </Environment>
-      {night > 0.2 && <Lamps unit={unit} k={night} />}
+      {night > 0.2 && <Lamps unit={unit} k={night} points={lamps} focus={focus} />}
     </>
   );
 }
 
 /** Warm practical lights once the sun is down ("dusk with lights on"). */
-function Lamps({ unit, k }: { unit: Unit; k: number }) {
+function Lamps({ unit, k, points, focus }: { unit: Unit; k: number; points?: Vec3[]; focus: RigProps["focus"] }) {
+  // builder fixtures first (wall lights, bollards, gate lamps); a few real lights, nearest the subject
+  const fixtures = useMemo(() => (points ?? [])
+    .map((p) => ({ p, d: Math.hypot(p[0] - focus.x, p[2] - focus.z) }))
+    .sort((a, b) => a.d - b.d).slice(0, 6).map((x) => x.p), [points, focus.x, focus.z]);
   const spots = useMemo(() => {
     const info = sceneInfo(unit);
     return unit.kind === "plot"
@@ -181,6 +187,16 @@ function Lamps({ unit, k }: { unit: Unit; k: number }) {
       : (info.roomRects ?? []).filter((r) => r.kind === "living" || r.kind === "bedroom" || r.kind === "dining" || r.kind === "kitchen").map((r) => [r.x, r.z] as [number, number]);
   }, [unit]);
   const plot = unit.kind === "plot";
+  if (fixtures.length) {
+    return (
+      <>
+        {fixtures.map(([x, y, z], i) => (
+          <pointLight key={i} position={[x, y - 0.15, z]} color="#FFB870" intensity={7 * k} distance={6} decay={2} />
+        ))}
+        {plot && spots.slice(0, 1).map(([x, z], i) => <pointLight key={`e${i}`} position={[x, 2.8, z]} color="#FFB870" intensity={18 * k} distance={10} decay={2} />)}
+      </>
+    );
+  }
   return (
     <>
       {spots.map(([x, z], i) => (

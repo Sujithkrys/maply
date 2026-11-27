@@ -30,7 +30,7 @@ function sofaBody(g: THREE.Group, fab: Mat, o: SofaOpts) {
   for (let i = 0; i < o.seats; i++) {
     const cx = x0 + sw * (i + 0.5);
     cush(g, [sw - 0.012, seatT, sd], [cx, legH + baseH, z0 + backD + sd / 2], fab, 0.055, 0.028);
-    const bc = cush(g, [sw - 0.02, 0.44, 0.19], [cx, legH + baseH + seatT - 0.02, z0 + backD + 0.04], fab, 0.07, 0.035);
+    const bc = cush(g, [sw - 0.02, 0.44, 0.19], [cx, legH + baseH + seatT - 0.02, z0 + backD + 0.04], fab, 0.07, 0.035, undefined, 2);
     bc.rotation.x = -0.17;
   }
 }
@@ -76,11 +76,11 @@ export function lsofa(c?: string) {
   for (let i = 0; i < 2; i++) {
     const cx = cx0 + sw * (i + 0.5);
     cush(g, [sw - 0.012, seatT, sd], [cx, legH + baseH, zBack + 0.2 + sd / 2], fab, 0.055, 0.028);
-    cush(g, [sw - 0.02, 0.44, 0.19], [cx, legH + baseH + seatT - 0.02, zBack + 0.24], fab, 0.07, 0.035).rotation.x = -0.17;
+    cush(g, [sw - 0.02, 0.44, 0.19], [cx, legH + baseH + seatT - 0.02, zBack + 0.24], fab, 0.07, 0.035, undefined, 2).rotation.x = -0.17;
   }
   const chW = chaiseW - armW - 0.012, chX = w / 2 - armW - chW / 2 - 0.006;
   cush(g, [chW, seatT, d - 0.21], [chX, legH + baseH, zBack + 0.2 + (d - 0.21) / 2], fab, 0.055, 0.03);
-  cush(g, [chW - 0.01, 0.44, 0.19], [chX, legH + baseH + seatT - 0.02, zBack + 0.24], fab, 0.07, 0.035).rotation.x = -0.17;
+  cush(g, [chW - 0.01, 0.44, 0.19], [chX, legH + baseH + seatT - 0.02, zBack + 0.24], fab, 0.07, 0.035, undefined, 2).rotation.x = -0.17;
   pillow(g, 0.45, 0.45, [-1.0, 0.47, zBack + 0.38], M(FAB.blue), 0.2, 0.3);
   pillow(g, 0.42, 0.42, [-0.62, 0.47, zBack + 0.38], M(FAB.grey), 0.05, 0.3);
   pillow(g, 0.45, 0.45, [chX, 0.47, zBack + 0.38], M(FAB.green), -0.1, 0.3);

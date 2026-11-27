@@ -55,7 +55,7 @@ export function books(g: THREE.Object3D, x0: number, y: number, z: number, width
     if (x + t > x0 + width) break;
     const lean = r() < 0.08 && x + t + 0.08 < x0 + width ? 0.18 : 0;
     const c = BOOK_COLS[Math.floor(r() * BOOK_COLS.length)];
-    const me = rb(g, [t, h, depth * (0.8 + r() * 0.2)], [x + t / 2, y, z - depth / 2], dye("fabric.linen.grey", c), 0.003);
+    const me = rb(g, [t, h, depth * (0.8 + r() * 0.2)], [x + t / 2, y, z - depth / 2], dye("fabric.linen.grey", c), 0.001);
     if (lean) { me.rotation.z = -lean; me.position.x += Math.sin(lean) * h * 0.5; }
     x += t + (r() < 0.1 ? 0.06 : 0.002);
   }

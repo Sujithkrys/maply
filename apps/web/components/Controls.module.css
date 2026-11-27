@@ -1,0 +1,5 @@
+.lang { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border-radius: 8px; color: var(--text-2); cursor: pointer; }
+.lang:hover { background: var(--fill-1); }
+:global(:root[data-theme="dark"]) .lang:hover { background: #24211d; }
+.lang select { appearance: none; border: 0; background: transparent; font: var(--ui-sm); color: inherit; cursor: pointer; outline: 0; max-width: 160px; }
+.lang select option { color: #16171A; }

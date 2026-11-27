@@ -1,0 +1,124 @@
+/*
+ * maply design tokens, v0.1 (27 Nov 2026)
+ * Design language follows the okara.ai system the founder chose: warm "oatmeal" neutrals,
+ * a near-black primary, Sora display, DM Sans UI, JetBrains Mono labels, hairline frames,
+ * soft long shadows. All values were measured on okara.ai (docs/design/okara-reference.md).
+ * maply's own additions: a "survey teal" accent, real-estate status colours, credit colour,
+ * Indic font fallbacks, and the cadastral line-art motif in place of Okara's engravings.
+ * Fonts are SIL OFL (Google Fonts).
+ */
+:root {
+  /* Neutrals: oatmeal ramp (Okara: --oatmeal-50..950) */
+  --sand-50:  #FAFAF9;  /* page */
+  --sand-100: #F5F5F4;
+  --sand-200: #F3F0EC;
+  --sand-300: #F6F0E4;
+  --sand-400: #E4DDCD;  /* hairline borders: Okara's signature warm line */
+  --sand-500: #B7B1A4;
+  --sand-600: #726A5A;  /* muted text on sand */
+  --sand-700: #45403A;
+  --sand-800: #282524;
+  --sand-900: #1A1919;
+  --sand-950: #110F0E;  /* dark sections */
+
+  /* Ink (cool greys used for UI text on white) */
+  --ink:     #16171A;   /* primary text, primary button */
+  --ink-2:   #3B3E44;   /* nav, body-secondary */
+  --ink-3:   #6B7079;   /* lead paragraphs, eyebrows */
+  --ink-4:   #9A9EA6;   /* placeholders, captions */
+  --line:    #E8E8EA;   /* card borders on white */
+  --fill-1:  #F3F3F4;
+  --fill-2:  #F6F6F7;
+
+  /* Semantic */
+  --bg: var(--sand-50);
+  --surface: #FFFFFF;
+  --surface-sunken: var(--fill-2);
+  --border: var(--sand-400);
+  --border-ui: var(--line);
+  --text: var(--ink);
+  --text-2: var(--ink-2);
+  --text-3: var(--ink-3);
+  --text-4: var(--ink-4);
+  --primary: var(--ink);
+  --on-primary: #FFFFFF;
+
+  /* maply accent: survey teal (Okara uses aqua-green 171°; we sit at 174°, deeper) */
+  --accent: #0F766E;
+  --accent-hover: #0B5F58;
+  --accent-soft: #E3F2EF;
+  --success: #16A34A;   /* Okara status green */
+  --danger: #DC2626;
+
+  /* Real-estate status, always paired with a pattern/icon, never colour alone */
+  --plot-available: #2F9E5B;
+  --plot-hold:      #D99A12;
+  --plot-booked:    #7C6FD6;
+  --plot-sold:      #C2453A;
+  --plot-selected:  var(--accent);
+  --plot-fill-opacity: .28;
+  --credit: #B7791F;
+  --credit-soft: #FBF1DF;
+
+  /* Type: Okara stack + Indic fallbacks */
+  --font-display: "Sora", "Noto Sans Telugu", "Noto Sans Devanagari", ui-sans-serif, sans-serif;
+  --font-ui: "DM Sans", "Noto Sans Telugu", "Noto Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-serif-accent: ui-serif, Georgia, serif; /* login side-panel flourish */
+
+  /* Type scale (measured) */
+  --display-xl: 600 60px/1.05 var(--font-display);  --display-xl-ls: -0.04em;   /* hero h1 */
+  --display-l:  500 40px/1.15 var(--font-display);  --display-l-ls: -0.03em;    /* section h2 */
+  --display-m:  500 34px/1.3  var(--font-display);  --display-m-ls: -0.025em;   /* pull quote */
+  --display-s:  600 26px/1.5  var(--font-display);  --display-s-ls: -0.03em;    /* doc title */
+  --stat:       500 36px/1    var(--font-display);  --stat-ls: -0.04em;
+  --title:      500 17px/1.5  var(--font-display);  --title-ls: -0.02em;        /* card/agent title */
+  --lead:       400 19px/1.55 var(--font-ui);       --lead-ls: -0.008em;
+  --body:       400 16px/1.5  var(--font-ui);
+  --ui:         400 14px/1.5  var(--font-ui);
+  --ui-sm:      400 13px/1.5  var(--font-ui);
+  --caption:    400 12px/1.5  var(--font-ui);
+  --eyebrow:    400 12px/1.5  var(--font-mono);     --eyebrow-ls: 0.02em;       /* "STEP 1 — RESEARCH" uppercase */
+  --label-mono: 500 11px/1.5  var(--font-mono);     --label-mono-ls: 0.06em;    /* "SOCIAL" uppercase */
+
+  /* Radii */
+  --r-xs: 6px; --r-sm: 8px; --r-btn: 9px; --r-md: 10px; --r-lg: 12px; --r-xl: 18px; --r-pill: 99px;
+
+  /* Shadows (measured) */
+  --sh-btn: inset 0 1px 0 rgb(255 255 255 / .12), 0 1px 2px rgb(0 0 0 / .18);
+  --sh-xs: 0 1px 2px rgb(0 0 0 / .04);
+  --sh-input: 0 1px 2px rgb(0 0 0 / .04), 0 4px 14px -6px rgb(0 0 0 / .08);
+  --sh-card: 0 24px 60px -24px rgb(22 23 26 / .22);
+  --sh-float: 0 1px 2px rgb(0 0 0 / .06), 0 30px 60px -30px rgb(0 0 0 / .45);
+  --ring: 0 0 0 1px var(--line);
+
+  /* Layout */
+  --frame-max: 1344px;      /* ruled page frame */
+  --gutter: 64px;
+  --control-h: 36px; --control-h-lg: 44px; --control-h-touch: 44px;
+  --app-sidebar: 248px; --app-inspector: 320px; --app-topbar: 52px;
+
+  /* Motion (measured) */
+  --ease-out: cubic-bezier(.2,.7,.2,1);
+  --ease-std: cubic-bezier(.4,0,.2,1);
+  --dur-fast: 150ms; --dur: 200ms; --dur-accordion: 450ms; --dur-reveal: 800ms; --dur-camera: 800ms;
+}
+
+:root[data-theme="dark"] {
+  --bg: var(--sand-950);
+  --surface: #1C1A17;
+  --surface-sunken: #161412;
+  --border: #2E2A25;
+  --border-ui: rgb(255 255 255 / .1);
+  --text: #F3F0EC;
+  --text-2: rgb(255 255 255 / .85);
+  --text-3: rgb(255 255 255 / .6);
+  --text-4: rgb(255 255 255 / .4);
+  --primary: #F3F0EC;
+  --on-primary: #110F0E;
+  --accent: #3FB3A8; --accent-hover: #5CC4BA; --accent-soft: #14302C;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur: 0ms; --dur-fast: 0ms; --dur-accordion: 0ms; --dur-reveal: 0ms; --dur-camera: 0ms; }
+}

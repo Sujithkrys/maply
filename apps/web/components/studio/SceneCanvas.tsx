@@ -69,6 +69,8 @@ interface Props {
   compassRef: RefObject<HTMLDivElement | null>;
   /** HD render running (the editor shows its progress sheet over the canvas) */
   onHdChange?: (busy: boolean) => void;
+  /** client viewer: no picking, no gizmos, objects are not clickable */
+  readOnly?: boolean;
 }
 
 type OrbitLike = THREE.EventDispatcher & {
@@ -307,6 +309,7 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
             sun.shadow.needsUpdate = true;
           }
           setRenderState({ tier: "hd", night });
+          gl.shadowMap.autoUpdate = true;
           // warm-up frame compiles the HD shaders (transmission glass, full-res AO)
           pipe.current?.renderNow();
           return await accumulate(
@@ -315,6 +318,8 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
           );
         } finally {
           setRenderState({ tier: lite ? "lite" : "standard", night });
+          gl.shadowMap.autoUpdate = !lite;
+          gl.shadowMap.needsUpdate = true;
           if (sun && savedSun) {
             sun.castShadow = savedSun.cast;
             sun.shadow.mapSize.set(savedSun.size, savedSun.size);
@@ -420,8 +425,8 @@ function SelectionBox({ size, scale, warn }: { size: [number, number, number]; s
   );
 }
 
-const ObjectNode = memo(function ObjectNode({ o, selected, warn, onPick, register }: {
-  o: SceneObject; selected: boolean; warn: boolean; onPick: (id: string) => void; register: (id: string, g: THREE.Group | null) => void;
+const ObjectNode = memo(function ObjectNode({ o, selected, warn, onPick, register, readOnly }: {
+  o: SceneObject; selected: boolean; warn: boolean; onPick: (id: string) => void; register: (id: string, g: THREE.Group | null) => void; readOnly?: boolean;
 }) {
   const item = libById(o.kind);
   const built = useMemo(() => {
@@ -438,9 +443,9 @@ const ObjectNode = memo(function ObjectNode({ o, selected, warn, onPick, registe
       position={o.position}
       rotation={[0, o.rotationY, 0]}
       scale={o.scale}
-      onClick={(e) => { e.stopPropagation(); onPick(o.id); }}
-      onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = "pointer"; }}
-      onPointerOut={() => { document.body.style.cursor = ""; }}
+      onClick={readOnly ? undefined : (e) => { e.stopPropagation(); onPick(o.id); }}
+      onPointerOver={readOnly ? undefined : (e) => { e.stopPropagation(); document.body.style.cursor = "pointer"; }}
+      onPointerOut={readOnly ? undefined : () => { document.body.style.cursor = ""; }}
     >
       <primitive object={built} />
       {(selected || warn) && <SelectionBox size={item.size} scale={o.scale} warn={warn} />}
@@ -510,6 +515,23 @@ function WalkSpots({ walk }: { walk: Props["walk"] }) {
   );
 }
 
+/**
+ * Lite tier: the sun still casts shadows (1024 map) but they are rendered once and re-baked only
+ * when the scene or the sun changes, so they cost nothing per frame on budget phones.
+ */
+function ShadowBake({ lite, deps }: { lite: boolean; deps: string }) {
+  const { gl, invalidate } = useThree();
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = !lite;
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+    // a second bake once lazily built pieces (textures, env) have settled
+    const t = setTimeout(() => { gl.shadowMap.needsUpdate = true; invalidate(); }, 400);
+    return () => clearTimeout(t);
+  }, [gl, lite, deps, invalidate]);
+  return null;
+}
+
 /** main camera also sees the sky layer; renderer gets tone mapping + texture anisotropy; dev stats on window */
 function Setup() {
   const { camera, gl, scene } = useThree();
@@ -569,7 +591,7 @@ export default function SceneCanvas(p: Props) {
     return () => clearTimeout(t);
   }, [selectedId, doc.objects]);
   const selected = doc.objects.find((o) => o.id === selectedId);
-  const onPick = useCallback((id: string) => onSelect(id), [onSelect]);
+  const onPick = useCallback((id: string) => { if (!p.readOnly) onSelect(id); }, [onSelect, p.readOnly]);
 
   const commit = () => {
     dragAt.current = performance.now();
@@ -592,21 +614,22 @@ export default function SceneCanvas(p: Props) {
       frameloop={lite && !continuous ? "demand" : "always"}
       gl={{ preserveDrawingBuffer: !lite, antialias: lite, alpha: false, powerPreference: "high-performance", stencil: false }}
       camera={{ fov: initial.fov, near: 0.05, far: 900, position: initial.pos }}
-      onPointerMissed={() => { if (performance.now() - dragAt.current > 250) onSelect(null); }}
+      onPointerMissed={() => { if (!p.readOnly && performance.now() - dragAt.current > 250) onSelect(null); }}
       style={{ touchAction: "none" }}
     >
       <Setup />
       <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} />
       <Template unit={unit} doc={doc} dollhouse={p.dollhouse} onFraming={onFraming} />
       {doc.objects.map((o) => (
-        <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean} warn={p.clashIds.has(o.id) && !clean} onPick={onPick} register={register} />
+        <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean && !p.readOnly} warn={p.clashIds.has(o.id) && !clean && !p.readOnly} onPick={onPick} register={register} readOnly={p.readOnly} />
       ))}
-      {!lite && (
+      <ShadowBake lite={lite} deps={contactKey + p.sun.dir.join(",")} />
+      {(
         <ContactShadows key={contactKey} position={[0, 0.012, 0]} scale={contactSize} resolution={1024} far={unit.kind === "plot" ? 3 : 1.6} blur={2.4} opacity={unit.kind === "plot" ? 0.35 : 0.5} frames={1} color="#1d1a17" />
       )}
       {p.envelope && !clean && <EnvelopeVolume env={p.envelope} />}
       {walking && !clean && <WalkSpots walk={p.walk} />}
-      {target && selected && !selected.locked && !clean && (
+      {target && selected && !selected.locked && !clean && !p.readOnly && (
         <TransformControls
           object={target}
           mode={mode}

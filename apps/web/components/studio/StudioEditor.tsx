@@ -17,6 +17,7 @@ import { firstStop, walkStops, wallClashes, type WalkStop } from "@/lib/scene/fi
 import type { CamPreset, CanvasApi, PathKind } from "./SceneCanvas";
 import { STILL_SIZE, composePng, downloadUrl, jpegUnder, pickVideoMime, pngBlob, recordSceneVideo, stillRenderSize, type ExportMeta, type StillFormat, type VideoAspect, type VideoJob, type VideoResult } from "./exporters";
 import { UiIcon } from "./icons";
+import { detectLowEnd, heroHour } from "./render/light";
 import { LibraryPanel, TemplatesPanel } from "./LeftPanels";
 import { InspectorPanel, MaterialsPanel } from "./RightPanels";
 import { StartCard } from "./StartCard";
@@ -694,28 +695,10 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
 }
 
 /* ---------------- helpers ---------------- */
-function heroHour(unit: Unit, lat: number, lng: number, month: number) {
-  if (unit.kind !== "plot") return 10;
-  let best = 10, score = -Infinity;
-  for (const h of [9, 10, 11, 14, 15, 16]) {
-    const p = sunAt(lat, lng, { hour: h, month });
-    if (p.altDeg < 18) continue;
-    const d = sunDir(unit, p); // scene +Z = the road-facing front
-    const sc = d[2] - Math.abs(d[0]) * 0.25 + (h === 10 ? 0.05 : 0);
-    if (sc > score) { score = sc; best = h; }
-  }
-  return score > 0.15 ? best : 10;
-}
 const LITE_KEY = "maply.studio.lite";
 const AI_OK_KEY = "maply.studio.aiConfirmed";
 const DIR8 = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
 
-function detectLowEnd() {
-  if (typeof navigator === "undefined") return false;
-  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  const cores = navigator.hardwareConcurrency;
-  return (typeof mem === "number" && mem <= 4) || (typeof cores === "number" && cores > 0 && cores <= 4);
-}
 
 interface SpeechRecEvent { results: ArrayLike<ArrayLike<{ transcript: string }>> }
 interface SpeechRec {

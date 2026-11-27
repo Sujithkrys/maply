@@ -124,7 +124,8 @@ export function SunRig({ unit, R, focus, dir, look, tier, sunRef }: RigProps) {
   const pos: Vec3 = [focus.x + dir[0] * L, dir[1] * L, focus.z + dir[2] * L];
   const light = useRef<THREE.DirectionalLight>(null);
   const S = focus.half;
-  const shadows = tier !== "lite";
+  // Lite keeps sun shadows on a small map; SceneCanvas bakes them (no per-frame shadow pass)
+  const shadows = true;
   useLayoutEffect(() => {
     const l = light.current;
     if (!l) return;
@@ -152,7 +153,7 @@ export function SunRig({ unit, R, focus, dir, look, tier, sunRef }: RigProps) {
         position={pos}
         color={look.sun}
         intensity={look.sunI * ex}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={tier === "lite" ? [1024, 1024] : [2048, 2048]}
         shadow-bias={-0.00025}
         shadow-normalBias={0.025}
         shadow-radius={3}

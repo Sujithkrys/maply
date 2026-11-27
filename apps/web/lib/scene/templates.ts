@@ -285,7 +285,7 @@ function plotDefaults(unit: Unit, template: TemplateId): SceneObject[] {
   else out.push(obj("car", bayX, hz1 - 2.8, 0));
   // tree in the front lawn (opposite the bay); columnar ashokas along the far side wall when the setback allows
   const lawnX = -side * (g.W / 2 - 1.3);
-  if (g.setbacks.front >= 2.5 || template === "compact-g") out.push(obj("neem", lawnX, fy - Math.min(1.6, (fy - hz1) / 2)));
+  if (g.setbacks.front >= 2.5 && template !== "compact-g") out.push(obj("neem", lawnX, fy - Math.min(1.6, (fy - hz1) / 2)));
   else out.push(obj("ashoka", lawnX, fy - 0.8));
   const far = side > 0 ? g.setbacks.left : g.setbacks.right;
   if (far >= 1.5) for (const f of [0.15, 0.38]) out.push(obj("ashoka", -side * (g.W / 2 - far / 2 - 0.1), h.z - h.d * f));

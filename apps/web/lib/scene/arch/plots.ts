@@ -156,6 +156,7 @@ export function villaG1(c: Ctx) {
   // sit-out: floor, steps, wood ceiling, lights
   k.span(M.porch, [E.x0, Y0 - 0.02, A.z1], [bx0, Y0 + 0.01, E.z1], { cast: false });
   k.at([0, 0, E.z1], 0, () => steps(k, E.x0 + wA * 0.35, bx0 - 0.15, Y0, M.porch, M.sill));
+  if (wA * 0.35 > 0.9) planter(k, E.x0 + 0.05, E.z1 + 0.02, E.x0 + wA * 0.35 - 0.1, E.z1 + 0.62, M.plinth, c.seed + 11, 0.5);
   k.span(M.pergola, [E.x0, Y1 - DIM.slab - 0.03, A.z1], [bx0, Y1 - DIM.slab, E.z1], { cast: false });
   downlights(k, E.x0, bx0, A.z1, E.z1, Y1 - DIM.slab - 0.03, 1.2);
   onFace(k, A, "s", Y0, () => { wallLight(k, doorU - 0.35, 2.0); wallLight(k, doorU + doorW + side + 0.35, 2.0); });
@@ -265,6 +266,8 @@ export function duplexGable(c: Ctx) {
   // verandah floor + steps + columns
   k.span(M.porch, [E.x0, Y0 - 0.02, A.z1], [bx0, Y0 + 0.01, E.z1], { cast: false });
   k.at([0, 0, E.z1], 0, () => steps(k, E.x0 + doorU - 0.4, E.x0 + doorU + 1.6, Y0, M.porch, M.sill));
+  if (doorU - 0.5 > 0.8) planter(k, E.x0 + 0.05, E.z1 + 0.02, E.x0 + doorU - 0.5, E.z1 + 0.62, M.plinth, c.seed + 11, 0.5);
+  if (bx0 - (E.x0 + doorU + 1.7) > 0.8) planter(k, E.x0 + doorU + 1.7, E.z1 + 0.02, bx0 - 0.1, E.z1 + 0.62, M.plinth, c.seed + 12, 0.5);
   // first floor (over everything behind the verandah; cantilevers over the porch)
   slab(k, F, Y1, M.trim);
   floorBand(k, F, Y1 - DIM.band, M.trim, 0.05);
@@ -485,6 +488,7 @@ export function urbanG2(c: Ctx) {
   const dr = driveway(c, E.z1 - 0.01, P.W / 2 - 0.2);
   // planter strip + small garden in front of the core side
   frontGarden(c, E.z1 + 0.25, dr.x0, null, { hedgeSide: false });
+  if (bx0 - 0.2 - (E.x0 + 1.7) > 0.8) planter(k, E.x0 + 1.7, E.z1 + 0.05, bx0 - 0.25, E.z1 + 0.6, M.plinth, c.seed + 13, 0.5);
   k.at([0, 0, 0], 0, () => steppers(k, [P.wicket ?? E.x0 + 1, P.D / 2 - 0.4], [E.x0 + 1.0, E.z1 - 0.3], M.walk === "stone.granite.black" ? "stone.kota" : M.walk, 0.8));
 }
 

@@ -9,6 +9,7 @@ import { common } from "@/lib/i18n/dict/common";
 import { sheets } from "@/lib/i18n/dict/sheets";
 import { serviceById } from "@/lib/services";
 import { useRunService } from "@/lib/useRunService";
+import { ConfirmSpend } from "@/components/app/ConfirmSpend";
 import { estimateDrive, fmtKm, ROAD_FACTOR, areaKind, type DriveEstimate } from "@/lib/drive";
 import { INFRA_STATUS_COLOR, infraNear, type InfraItem, type InfraStatus } from "@/lib/infra";
 import { sheetTitle } from "@/components/onepager/Sheet";
@@ -74,6 +75,7 @@ export function LocationMapView({ slug }: { slug: string }) {
   const branding = useApp((s) => s.branding);
   const outputs = useApp((s) => s.outputs);
   const { state, run } = useRunService();
+  const [confirm, setConfirm] = useState(false);
 
   const unit = unitFromSlug(slug);
   const project = unit ? projectById(unit.projectId) : undefined;
@@ -424,7 +426,7 @@ export function LocationMapView({ slug }: { slug: string }) {
               <button className="btn btn-outline btn-sm" onClick={download} disabled={!ready || !canExport} aria-label={t("map.download")}><Icon name="download" /> <span className={styles.hideSm}>{t("map.download")}</span></button>
             </div>
           ) : (
-            <button className="btn btn-primary btn-sm" disabled={state.status === "running"} onClick={() => run("map", unit.id)}>
+            <button className="btn btn-primary btn-sm" disabled={state.status === "running"} onClick={() => setConfirm(true)}>
               {t("map.create")} <span className="cr">◆ {svc.credits} ≈ ₹{svc.credits}</span>
             </button>
           )}
@@ -441,6 +443,10 @@ export function LocationMapView({ slug }: { slug: string }) {
         </div>
       )}
 
+      {confirm && (
+        <ConfirmSpend title={tc("service.map")} detail={tc("service.map.desc")} amount={svc.credits}
+          onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); run("map", unit.id); }} />
+      )}
       {webgl === false ? (
         <div className={styles.fallback}>
           <p className={styles.softNote}>{t("map.noWebgl")}</p>

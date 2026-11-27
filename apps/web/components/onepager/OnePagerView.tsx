@@ -8,6 +8,7 @@ import { common } from "@/lib/i18n/dict/common";
 import { sheets } from "@/lib/i18n/dict/sheets";
 import { serviceById } from "@/lib/services";
 import { useRunService } from "@/lib/useRunService";
+import { ConfirmSpend } from "@/components/app/ConfirmSpend";
 import { ReraMissingBanner, useCompliance } from "@/components/compliance/ComplianceStrip";
 import { Icon } from "@/components/map/icons";
 import { Sheet, sheetTitle } from "./Sheet";
@@ -40,6 +41,7 @@ export function OnePagerView({ slug }: { slug: string }) {
   const outputs = useApp((s) => s.outputs);
   const branding = useApp((s) => s.branding);
   const { state, run } = useRunService();
+  const [confirm, setConfirm] = useState(false);
 
   const unit = unitFromSlug(slug);
   const project = unit ? projectById(unit.projectId) : undefined;
@@ -174,7 +176,7 @@ export function OnePagerView({ slug }: { slug: string }) {
             {state.log.map((l, i) => <div key={i}>› {l}</div>)}
           </div>
         ) : (
-          <button className="btn btn-primary btn-block" onClick={() => run("onepager", unit.id)}>
+          <button className="btn btn-primary btn-block" onClick={() => setConfirm(true)}>
             {t("op.create")} <span className="cr">◆ {svc.credits} ≈ ₹{svc.credits}</span>
           </button>
         )}
@@ -207,7 +209,7 @@ export function OnePagerView({ slug }: { slug: string }) {
                 : <button className="btn btn-outline btn-sm" onClick={onDownload} disabled={!canExport || busy}><Icon name="download" /> {t("op.download")}</button>}
             </>
           ) : (
-            <button className="btn btn-primary btn-sm" disabled={state.status === "running"} onClick={() => run("onepager", unit.id)}>
+            <button className="btn btn-primary btn-sm" disabled={state.status === "running"} onClick={() => setConfirm(true)}>
               {t("op.create")} <span className="cr">◆ {svc.credits} ≈ ₹{svc.credits}</span>
             </button>
           )}
@@ -266,6 +268,10 @@ export function OnePagerView({ slug }: { slug: string }) {
         </div>
       )}
 
+      {confirm && (
+        <ConfirmSpend title={tc("service.onepager")} detail={tc("service.onepager.desc")} amount={svc.credits}
+          onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); run("onepager", unit.id); }} />
+      )}
       {msg && <p className={`${styles.shareNote} no-print`} role="status">{msg}</p>}
       <p className={`${styles.hint} no-print`}>{tc("label.mock")} · {format === "a4" ? t("op.printHint") : t("op.langHint")}</p>
     </div>

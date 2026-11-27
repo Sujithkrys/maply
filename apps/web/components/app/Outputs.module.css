@@ -1,0 +1,18 @@
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+@media (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border-ui); border-radius: var(--r-lg); overflow: hidden; transition: border-color var(--dur) ease, box-shadow var(--dur) ease; min-width: 0; }
+.card:hover { border-color: var(--text-4); box-shadow: var(--sh-card); }
+.card:hover .open svg { transform: translateX(3px); }
+.thumb { position: relative; height: 112px; display: grid; place-items: center; border-bottom: 1px solid var(--border-ui); background-color: var(--surface-sunken); background-image: linear-gradient(to right, var(--line) 1px, transparent 1px), linear-gradient(to bottom, var(--line) 1px, transparent 1px); background-size: 18px 18px; color: var(--text-2); }
+.thumbIcon { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); box-shadow: var(--ring), var(--sh-xs); }
+.thumb :global(.cr) { position: absolute; top: 10px; right: 10px; }
+.svcTag { position: absolute; top: 10px; left: 10px; font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; color: var(--text-3); }
+.body { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; flex: 1; min-width: 0; }
+.body b { font: 500 15px/1.35 var(--font-ui); }
+.body span { font: var(--ui-sm); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border-ui); }
+.when { font: 400 11.5px/1 var(--font-mono); color: var(--text-4); }
+.open { display: inline-flex; align-items: center; gap: 5px; font: 500 13px/1 var(--font-ui); color: var(--text); }
+.open svg { transition: transform var(--dur) var(--ease-out); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips :global(.chip) { height: 30px; font-size: 13px; padding: 0 10px; }

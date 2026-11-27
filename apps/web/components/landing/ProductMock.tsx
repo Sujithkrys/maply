@@ -125,7 +125,7 @@ export function ProductMock() {
         <span className={s.item}><span className={s.ellipsis}>{t("mock.out.onepagers")}</span><small>{fmt(14)}</small></span>
         <div className={s.user}>
           <span className={s.avatar}>{MOCK_BROKER.name.slice(0, 1)}</span>
-          <span className={s.userText}><b>{MOCK_BROKER.name}</b><small>RERA {MOCK_BROKER.reraAgentNo}</small></span>
+          <span className={s.userText}><b>{MOCK_BROKER.name}</b><small>{tc("unit.rera")} {MOCK_BROKER.reraAgentNo}</small></span>
         </div>
       </aside>
 

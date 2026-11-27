@@ -366,7 +366,7 @@ export const landing: NsDict = {
 
   ta: {
     "nav.services": "சேவைகள்", "nav.how": "எப்படி வேலை செய்கிறது", "nav.pricing": "விலை", "nav.faq": "கேள்விகள்",
-    "nav.signin": "உள்நுழை", "nav.start": "இலவசமாகத் தொடங்கு", "nav.menu": "மெனு",
+    "nav.signin": "உள்நுழை", "nav.start": "இலவசமாகத் தொடங்கு", "nav.menu": "மெனு", "nav.close": "மெனுவை மூடு", "nav.main": "முதன்மை", "hero.input.label": "லேஅவுட் இணைப்பு அல்லது PDF", "hero.attach": "லேஅவுட் PDF இணைக்கவும்",
     "hero.badge.tag": "புதியது", "hero.badge.text": "மனைகள் மற்றும் ஃபிளாட்டுகளுக்கான 3D ஸ்டுடியோ",
     "hero.title": "ஒவ்வொரு மனையையும் ஃபிளாட்டையும் பிரீமியம் வெளியீடு போல காட்டுங்கள்.",
     "hero.lead": "டெவலப்பரின் WhatsApp லேஅவுட்டை, உங்கள் வாடிக்கையாளர்கள் நினைவில் வைக்கும் பிராண்டட் லேஅவுட்கள், திசை தாள்கள், இருப்பிட வரைபடங்கள் மற்றும் 3D காட்சிகளாக மாற்றுங்கள்.",
@@ -391,7 +391,7 @@ export const landing: NsDict = {
 
   kn: {
     "nav.services": "ಸೇವೆಗಳು", "nav.how": "ಇದು ಹೇಗೆ ಕೆಲಸ ಮಾಡುತ್ತದೆ", "nav.pricing": "ಬೆಲೆ", "nav.faq": "ಪ್ರಶ್ನೆಗಳು",
-    "nav.signin": "ಸೈನ್ ಇನ್", "nav.start": "ಉಚಿತವಾಗಿ ಪ್ರಾರಂಭಿಸಿ", "nav.menu": "ಮೆನು",
+    "nav.signin": "ಸೈನ್ ಇನ್", "nav.start": "ಉಚಿತವಾಗಿ ಪ್ರಾರಂಭಿಸಿ", "nav.menu": "ಮೆನು", "nav.close": "ಮೆನು ಮುಚ್ಚಿ", "nav.main": "ಮುಖ್ಯ", "hero.input.label": "ಲೇಔಟ್ ಲಿಂಕ್ ಅಥವಾ PDF", "hero.attach": "ಲೇಔಟ್ PDF ಲಗತ್ತಿಸಿ",
     "hero.badge.tag": "ಹೊಸದು", "hero.badge.text": "ನಿವೇಶನ ಮತ್ತು ಫ್ಲಾಟ್‌ಗಳಿಗೆ 3D ಸ್ಟುಡಿಯೋ",
     "hero.title": "ಪ್ರತಿ ನಿವೇಶನ ಮತ್ತು ಫ್ಲಾಟ್ ಅನ್ನು ಪ್ರೀಮಿಯಂ ಲಾಂಚ್‌ನಂತೆ ತೋರಿಸಿ.",
     "hero.lead": "ಡೆವಲಪರ್‌ನ WhatsApp ಲೇಔಟ್ ಅನ್ನು ನಿಮ್ಮ ಗ್ರಾಹಕರು ನೆನಪಿಡುವ ಬ್ರ್ಯಾಂಡೆಡ್ ಲೇಔಟ್‌ಗಳು, ದಿಕ್ಕಿನ ಶೀಟ್‌ಗಳು, ಸ್ಥಳ ನಕ್ಷೆಗಳು ಮತ್ತು 3D ದೃಶ್ಯಗಳಾಗಿ ಬದಲಾಯಿಸಿ.",
@@ -416,7 +416,7 @@ export const landing: NsDict = {
 
   ml: {
     "nav.services": "സേവനങ്ങൾ", "nav.how": "എങ്ങനെ പ്രവർത്തിക്കുന്നു", "nav.pricing": "വില", "nav.faq": "ചോദ്യങ്ങൾ",
-    "nav.signin": "സൈൻ ഇൻ", "nav.start": "സൗജന്യമായി തുടങ്ങൂ", "nav.menu": "മെനു",
+    "nav.signin": "സൈൻ ഇൻ", "nav.start": "സൗജന്യമായി തുടങ്ങൂ", "nav.menu": "മെനു", "nav.close": "മെനു അടയ്ക്കുക", "nav.main": "പ്രധാനം", "hero.input.label": "ലേഔട്ട് ലിങ്ക് അല്ലെങ്കിൽ PDF", "hero.attach": "ലേഔട്ട് PDF ചേർക്കുക",
     "hero.badge.tag": "പുതിയത്", "hero.badge.text": "പ്ലോട്ടുകൾക്കും ഫ്ലാറ്റുകൾക്കും 3D സ്റ്റുഡിയോ",
     "hero.title": "ഓരോ പ്ലോട്ടും ഫ്ലാറ്റും ഒരു പ്രീമിയം ലോഞ്ച് പോലെ കാണിക്കൂ.",
     "hero.lead": "ഡെവലപ്പറുടെ WhatsApp ലേഔട്ട്, നിങ്ങളുടെ ക്ലയന്റുകൾ ഓർത്തിരിക്കുന്ന ബ്രാൻഡഡ് ലേഔട്ടുകൾ, ദിശാ ഷീറ്റുകൾ, ലൊക്കേഷൻ മാപ്പുകൾ, 3D ദൃശ്യങ്ങൾ എന്നിവയാക്കി മാറ്റൂ.",
@@ -441,7 +441,7 @@ export const landing: NsDict = {
 
   mr: {
     "nav.services": "सेवा", "nav.how": "हे कसे काम करते", "nav.pricing": "किंमत", "nav.faq": "प्रश्नोत्तरे",
-    "nav.signin": "साइन इन", "nav.start": "मोफत सुरू करा", "nav.menu": "मेनू",
+    "nav.signin": "साइन इन", "nav.start": "मोफत सुरू करा", "nav.menu": "मेनू", "nav.close": "मेनू बंद करा", "nav.main": "मुख्य", "hero.input.label": "लेआउट लिंक किंवा PDF", "hero.attach": "लेआउट PDF जोडा",
     "hero.badge.tag": "नवीन", "hero.badge.text": "प्लॉट आणि फ्लॅटसाठी 3D स्टुडिओ",
     "hero.title": "प्रत्येक प्लॉट आणि फ्लॅट प्रीमियम लाँचसारखा दाखवा.",
     "hero.lead": "डेव्हलपरचा WhatsApp लेआउट तुमच्या क्लायंटच्या लक्षात राहतील अशा ब्रँडेड लेआउट, दिशा शीट, लोकेशन मॅप आणि 3D दृश्यांमध्ये बदला.",
@@ -466,7 +466,7 @@ export const landing: NsDict = {
 
   bn: {
     "nav.services": "পরিষেবা", "nav.how": "কীভাবে কাজ করে", "nav.pricing": "মূল্য", "nav.faq": "প্রশ্নোত্তর",
-    "nav.signin": "সাইন ইন", "nav.start": "বিনামূল্যে শুরু করুন", "nav.menu": "মেনু",
+    "nav.signin": "সাইন ইন", "nav.start": "বিনামূল্যে শুরু করুন", "nav.menu": "মেনু", "nav.close": "মেনু বন্ধ করুন", "nav.main": "প্রধান", "hero.input.label": "লেআউট লিংক বা PDF", "hero.attach": "লেআউট PDF যুক্ত করুন",
     "hero.badge.tag": "নতুন", "hero.badge.text": "প্লট ও ফ্ল্যাটের জন্য 3D স্টুডিও",
     "hero.title": "প্রতিটি প্লট ও ফ্ল্যাট দেখান প্রিমিয়াম লঞ্চের মতো।",
     "hero.lead": "ডেভেলপারের WhatsApp লেআউটকে বদলে দিন ব্র্যান্ডেড লেআউট, দিক শিট, লোকেশন ম্যাপ আর 3D দৃশ্যে, যা আপনার ক্লায়েন্টের মনে থাকবে।",
@@ -491,7 +491,7 @@ export const landing: NsDict = {
 
   gu: {
     "nav.services": "સેવાઓ", "nav.how": "કેવી રીતે કામ કરે છે", "nav.pricing": "કિંમત", "nav.faq": "પ્રશ્નો",
-    "nav.signin": "સાઇન ઇન", "nav.start": "મફત શરૂ કરો", "nav.menu": "મેનુ",
+    "nav.signin": "સાઇન ઇન", "nav.start": "મફત શરૂ કરો", "nav.menu": "મેનુ", "nav.close": "મેનુ બંધ કરો", "nav.main": "મુખ્ય", "hero.input.label": "લેઆઉટ લિંક અથવા PDF", "hero.attach": "લેઆઉટ PDF જોડો",
     "hero.badge.tag": "નવું", "hero.badge.text": "પ્લોટ અને ફ્લેટ માટે 3D સ્ટુડિયો",
     "hero.title": "દરેક પ્લોટ અને ફ્લેટને પ્રીમિયમ લોન્ચની જેમ બતાવો.",
     "hero.lead": "ડેવલપરના WhatsApp લેઆઉટને તમારા ગ્રાહકો યાદ રાખે એવા બ્રાન્ડેડ લેઆઉટ, દિશા શીટ, લોકેશન મેપ અને 3D દૃશ્યોમાં ફેરવો.",
@@ -516,7 +516,7 @@ export const landing: NsDict = {
 
   es: {
     "nav.services": "Servicios", "nav.how": "Cómo funciona", "nav.pricing": "Precios", "nav.faq": "Preguntas",
-    "nav.signin": "Iniciar sesión", "nav.start": "Empieza gratis", "nav.menu": "Menú",
+    "nav.signin": "Iniciar sesión", "nav.start": "Empieza gratis", "nav.menu": "Menú", "nav.close": "Cerrar menú", "nav.main": "Principal", "hero.input.label": "Enlace de plano o PDF", "hero.attach": "Adjuntar un plano en PDF",
     "hero.badge.tag": "Nuevo", "hero.badge.text": "Estudio 3D para parcelas y pisos",
     "hero.title": "Presenta cada parcela y cada piso como un lanzamiento premium.",
     "hero.lead": "Convierte el plano que el promotor envía por WhatsApp en planos con tu marca, fichas de orientación, mapas de ubicación y escenas 3D que tus clientes recordarán.",
@@ -541,7 +541,7 @@ export const landing: NsDict = {
 
   fr: {
     "nav.services": "Services", "nav.how": "Fonctionnement", "nav.pricing": "Tarifs", "nav.faq": "FAQ",
-    "nav.signin": "Se connecter", "nav.start": "Commencer gratuitement", "nav.menu": "Menu",
+    "nav.signin": "Se connecter", "nav.start": "Commencer gratuitement", "nav.menu": "Menu", "nav.close": "Fermer le menu", "nav.main": "Principal", "hero.input.label": "Lien de plan ou PDF", "hero.attach": "Joindre un plan PDF",
     "hero.badge.tag": "Nouveau", "hero.badge.text": "Studio 3D pour terrains et appartements",
     "hero.title": "Présentez chaque terrain et chaque appartement comme un lancement haut de gamme.",
     "hero.lead": "Transformez le plan reçu du promoteur sur WhatsApp en plans à votre marque, fiches d'orientation, cartes de situation et scènes 3D dont vos clients se souviendront.",
@@ -566,7 +566,7 @@ export const landing: NsDict = {
 
   ar: {
     "nav.services": "الخدمات", "nav.how": "كيف يعمل", "nav.pricing": "الأسعار", "nav.faq": "الأسئلة الشائعة",
-    "nav.signin": "تسجيل الدخول", "nav.start": "ابدأ مجانًا", "nav.menu": "القائمة",
+    "nav.signin": "تسجيل الدخول", "nav.start": "ابدأ مجانًا", "nav.menu": "القائمة", "nav.close": "إغلاق القائمة", "nav.main": "الرئيسية", "hero.input.label": "رابط المخطط أو ملف PDF", "hero.attach": "إرفاق مخطط PDF",
     "hero.badge.tag": "جديد", "hero.badge.text": "استوديو ثلاثي الأبعاد للأراضي والشقق",
     "hero.title": "اعرض كل قطعة أرض وكل شقة كأنها إطلاق فاخر.",
     "hero.lead": "حوّل مخطط المطوّر الذي يصلك عبر واتساب إلى مخططات تحمل علامتك، وأوراق اتجاه، وخرائط موقع، ومشاهد ثلاثية الأبعاد يتذكرها عملاؤك.",

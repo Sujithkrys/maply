@@ -54,7 +54,7 @@ interface Props {
 }
 
 type OrbitLike = THREE.EventDispatcher & {
-  target: THREE.Vector3; update: () => void; enabled: boolean; autoRotate: boolean;
+  target: THREE.Vector3; update: () => void; enabled: boolean; autoRotate: boolean; minDistance: number; maxDistance: number;
   addEventListener: (t: string, f: () => void) => void; removeEventListener: (t: string, f: () => void) => void;
 };
 
@@ -100,11 +100,17 @@ function CameraRig({ cam, R, targetY, walkAt }: { cam: Props["cam"]; R: number; 
     if (!a || !c) return;
     a.t += dt;
     const k = 1 - Math.pow(0.0015, dt);
+    // free the zoom limits while gliding between the overview and eye level, so the move stays smooth
+    const lim = walkAt ? [0.05, 0.6] : [2, R * 3];
+    c.minDistance = 0; c.maxDistance = Infinity;
     camera.position.lerp(a.to, k);
     c.target.lerp(a.look, k);
     c.update();
     invalidate();
-    if (a.t > 1.6 || (camera.position.distanceTo(a.to) < 0.02 && c.target.distanceTo(a.look) < 0.02)) anim.current = null;
+    const done = a.t > 1.6 || (camera.position.distanceTo(a.to) < 0.02 && c.target.distanceTo(a.look) < 0.02);
+    if (done) anim.current = null;
+    const dist = camera.position.distanceTo(c.target);
+    if (done || (dist >= lim[0] && dist <= lim[1])) { c.minDistance = lim[0]; c.maxDistance = lim[1]; }
   });
   return null;
 }

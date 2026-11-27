@@ -11,7 +11,11 @@ import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
 import { applyTemplate, newId, sceneInfo, templatesFor, type TemplateId } from "@/lib/scene/templates";
 import { libById } from "@/lib/scene/library";
 import { applyOps, findFreeSpot, parseCommand, type SceneOp } from "@/lib/scene/ai";
-import type { CamPreset, CanvasApi } from "./SceneCanvas";
+import { duskHour, hourLabel, sunAt, sunDir, sunMood, type SunState } from "@/lib/scene/sun";
+import { plotEnvelope, templateFit, type TemplateFit } from "@/lib/scene/bylaws";
+import { firstStop, walkStops, wallClashes, type WalkStop } from "@/lib/scene/fit";
+import type { CamPreset, CanvasApi, PathKind } from "./SceneCanvas";
+import { composePng, downloadUrl, pickVideoMime, recordSceneVideo, type ExportMeta, type VideoAspect, type VideoJob, type VideoResult } from "./exporters";
 import { UiIcon } from "./icons";
 import { LibraryPanel, TemplatesPanel } from "./LeftPanels";
 import { InspectorPanel, MaterialsPanel } from "./RightPanels";
@@ -64,6 +68,65 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
   const apiRef = useRef<CanvasApi | null>(null);
   const compassRef = useRef<HTMLDivElement | null>(null);
   const info = useMemo(() => sceneInfo(unit, doc.template), [unit, doc.template]);
+  const user = useApp((s) => s.user);
+  const branding = useApp((s) => s.branding);
+  const dark = useApp((s) => s.theme) === "dark";
+  const reraOk = !!project.rera?.trim();
+
+  /* lite mode: auto on low-end devices, user can override (remembered per browser) */
+  const [lite, setLite] = useState(() => {
+    try { const v = localStorage.getItem(LITE_KEY); if (v === "1" || v === "0") return v === "1"; } catch { /* storage blocked */ }
+    return detectLowEnd();
+  });
+  const toggleLite = () => setLite((v) => { try { localStorage.setItem(LITE_KEY, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
+
+  /* sun and time of day */
+  const [sun, setSun] = useState<SunState>(() => ({ hour: 10, month: new Date().getMonth() }));
+  const [sunOpen, setSunOpen] = useState(false);
+  const sunPos = useMemo(() => sunAt(project.lat, project.lng, sun), [project.lat, project.lng, sun]);
+  const sunProps = useMemo(() => ({ dir: sunDir(unit, sunPos), mood: sunMood(sunPos.altDeg, dark) }), [unit, sunPos, dark]);
+  const dusk = useMemo(() => duskHour(project.lat, project.lng, sun.month), [project.lat, project.lng, sun.month]);
+
+  /* setback envelope (plots) */
+  const envelope = useMemo(() => (unit.kind === "plot" ? plotEnvelope(unit, project) : null), [unit, project]);
+  const [showEnv, setShowEnv] = useState(true);
+  const fits = useMemo(() => {
+    const out: Partial<Record<TemplateId, TemplateFit | null>> = {};
+    if (envelope) for (const tp of templatesFor("plot")) out[tp.id] = templateFit(unit, envelope, tp.id);
+    return out;
+  }, [unit, envelope]);
+  const curFit = fits[doc.template as TemplateId] ?? null;
+
+  /* flats: walk-through + furniture fit */
+  const stops = useMemo(() => walkStops(unit), [unit]);
+  const [walkAt, setWalkAt] = useState<WalkStop | null>(null);
+  const clashIds = useMemo(() => wallClashes(unit, doc.objects), [unit, doc.objects]);
+  const roomLabel = useCallback((st: WalkStop) => {
+    if (st.label === "Master bed") return t("room.master");
+    const m = st.label.match(/(\d+)$/);
+    if (st.kind === "bedroom" && m) return t("room.bedroomN", { n: m[1] });
+    return t(`room.${st.kind}`);
+  }, [t]);
+  const goWalk = useCallback((st: WalkStop) => { setWalkAt(st); setCam((c) => ({ preset: "walk", n: c.n + 1 })); }, []);
+
+  /* video */
+  const videoFmt = useMemo(() => pickVideoMime(), []);
+  const [videoOpen, setVideoOpen] = useState(false);
+  const [vAspect, setVAspect] = useState<VideoAspect>("9:16");
+  const [vPath, setVPath] = useState<PathKind>(unit.kind === "plot" ? "flyin" : "orbit");
+  const [vProgress, setVProgress] = useState<number | null>(null);
+  const [vResult, setVResult] = useState<VideoResult | null>(null);
+  const vJob = useRef<VideoJob | null>(null);
+  const vHost = useRef<HTMLDivElement | null>(null);
+  useEffect(() => () => { vJob.current?.cancel(); }, []);
+  useEffect(() => () => { if (vResult) URL.revokeObjectURL(vResult.url); }, [vResult]);
+
+  /* voice */
+  const [listening, setListening] = useState(false);
+  const [micOk] = useState(() => typeof window !== "undefined" && !!speechCtor());
+  const recRef = useRef<SpeechRec | null>(null);
+  const [aiConfirm, setAiConfirm] = useState<SceneOp[] | null>(null);
+  const aiInputRef = useRef<HTMLInputElement | null>(null);
 
   const commit = useCallback((next: SceneDoc | ((d: SceneDoc) => SceneDoc)) => {
     setH((cur) => {
@@ -135,65 +198,125 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
 
   const saveNow = () => { saveScene(unit.id, doc); setSavedAt(Date.now()); setFlash(true); setTimeout(() => setFlash(false), 1400); };
 
+  const meta = (): ExportMeta => {
+    const name = user?.name || t("exp.broker");
+    const phone = branding.whatsapp || user?.phone || "";
+    return {
+      title: `${project.name} · ${unitTitle(unit, tc)}`,
+      place: `${project.locality}, ${project.city}`,
+      reraLine: t("exp.rera", { rera: project.rera, site: project.reraSite }),
+      approvalLine: t("exp.approval", { approval: project.approval }),
+      agentLine: user?.reraAgentNo ? t("exp.agent", { name, no: user.reraAgentNo }) : name,
+      brokerName: name, brokerPhone: phone, agency: user?.agency ?? "",
+      logoText: branding.logoText || name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
+      brandColor: branding.color || "#0F766E",
+      aiLabel: tc("label.ai"),
+      indicativeLabel: unit.kind === "plot" ? tc("label.indicative") : undefined,
+      endTitle: t("exp.end"),
+    };
+  };
+
   const exportPng = () => {
+    if (!reraOk) return;
     setSelectedId(null);
     setTimeout(() => {
       const src = apiRef.current?.capture();
       if (!src) return;
-      const css = getComputedStyle(document.documentElement);
-      const v = (n: string, f: string) => css.getPropertyValue(n).trim() || f;
-      const foot = Math.round(src.height * 0.11) + 24;
-      const out = document.createElement("canvas");
-      out.width = src.width; out.height = src.height + foot;
-      const c = out.getContext("2d")!;
-      c.fillStyle = "#F4F1EA";
-      c.fillRect(0, 0, out.width, src.height);
-      c.drawImage(src, 0, 0);
-      c.fillStyle = v("--sand-950", "#110F0E");
-      c.fillRect(0, src.height, out.width, foot);
-      const s = out.width / 1200;
-      const pad = 28 * s;
-      c.fillStyle = "#F3F0EC";
-      c.font = `600 ${22 * s}px Sora, sans-serif`;
-      c.fillText(`${project.name} · ${unitTitle(unit, tc)}`, pad, src.height + foot * 0.38);
-      c.font = `400 ${14 * s}px "JetBrains Mono", monospace`;
-      c.fillStyle = "rgba(255,255,255,.6)";
-      c.fillText(`RERA ${project.rera} · ${project.locality}, ${project.city}`, pad, src.height + foot * 0.62);
-      c.font = `400 ${13 * s}px "DM Sans", sans-serif`;
-      c.fillText(tc("label.ai"), pad, src.height + foot * 0.84);
-      c.textAlign = "right";
-      c.font = `600 ${18 * s}px Sora, sans-serif`;
-      c.fillStyle = "#F3F0EC";
-      c.fillText("maply", out.width - pad, src.height + foot * 0.38);
-      const a = document.createElement("a");
-      a.download = `maply-${unit.id.replace(":", "-")}-3d.png`;
-      a.href = out.toDataURL("image/png");
-      a.click();
+      const out = composePng(src, meta());
+      downloadUrl(out.toDataURL("image/png"), `maply-${unit.id.replace(":", "-")}-3d.png`);
     }, 120);
   };
 
-  const runAi = () => {
-    const text = aiText.trim();
-    if (!text) return;
-    const ops = parseCommand(text);
-    setAiOps(ops);
-    setAiOpen(true);
-    if (!ops.length) { setAiMsg({ kind: "err", text: t("ai.none") }); return; }
+  const startVideo = () => {
+    const api = apiRef.current;
+    if (!api || !reraOk) return;
+    setSelectedId(null);
+    setSunOpen(false);
+    if (vResult) { URL.revokeObjectURL(vResult.url); setVResult(null); }
+    setVProgress(0);
+    vJob.current = recordSceneVideo(api, {
+      kind: vPath, aspect: vAspect, meta: meta(),
+      preview: (c) => { const h = vHost.current; if (h) { h.innerHTML = ""; c.className = styles.vCanvas; h.appendChild(c); } },
+      onProgress: (p) => setVProgress(p),
+      onDone: (r) => { vJob.current = null; setVProgress(null); if (r) setVResult(r); },
+    });
+    if (!vJob.current) setVProgress(null);
+  };
+  const cancelVideo = () => { vJob.current?.cancel(); vJob.current = null; setVProgress(null); };
+  const closeVideo = () => { cancelVideo(); setVideoOpen(false); };
+
+  const applyAi = (ops: SceneOp[]) => {
     if (!spend(1, "service:ai-edit")) { setAiMsg({ kind: "err", text: t("ai.short") }); return; }
     const tgt = apiRef.current?.getTarget() ?? [0, 0];
     commit((d) => applyOps(d, ops, info, tgt));
     setAiMsg({ kind: "ok", text: t("ai.applied", { n: ops.length }) });
     setAiText("");
   };
+  const runAi = (raw?: string) => {
+    const text = (raw ?? aiText).trim();
+    if (!text) return;
+    const ops = parseCommand(text);
+    setAiOps(ops);
+    if (!ops.length) { setAiOpen(true); setAiMsg({ kind: "err", text: t("ai.none") }); return; }
+    let ok = false;
+    try { ok = localStorage.getItem(AI_OK_KEY) === "1"; } catch { /* ignore */ }
+    if (!ok) { setAiConfirm(ops); setAiMsg(null); return; }
+    setAiOpen(true);
+    applyAi(ops);
+  };
+  const confirmAi = () => {
+    if (!aiConfirm) return;
+    try { localStorage.setItem(AI_OK_KEY, "1"); } catch { /* ignore */ }
+    const ops = aiConfirm;
+    setAiConfirm(null);
+    setAiOpen(true);
+    applyAi(ops);
+  };
+
+  const toggleMic = () => {
+    if (listening) { recRef.current?.stop(); return; }
+    const Ctor = speechCtor();
+    if (!Ctor) return;
+    const r = new Ctor();
+    r.lang = locale === "te" ? "te-IN" : locale === "hi" ? "hi-IN" : "en-IN";
+    r.interimResults = true;
+    r.continuous = false;
+    r.onresult = (e) => {
+      let txt = "";
+      for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript;
+      setAiText(txt);
+    };
+    r.onerror = (e) => { setListening(false); if (e.error !== "aborted" && e.error !== "no-speech") setAiMsg({ kind: "err", text: t("ai.micErr") }); };
+    r.onend = () => { setListening(false); aiInputRef.current?.focus(); };
+    recRef.current = r;
+    setAiMsg(null);
+    setListening(true);
+    try { r.start(); } catch { setListening(false); }
+  };
+  useEffect(() => () => recRef.current?.abort(), []);
+
+  const chips = useMemo(() => [1, 2, 3, 4, 5, 6].map((i) => t(`chip.${unit.kind}.${i}`)), [t, unit.kind]);
 
   const time = savedAt ? new Date(savedAt).toLocaleTimeString(locale === "en" ? "en-IN" : locale, { hour: "2-digit", minute: "2-digit" }) : null;
-  const camBtns: CamPreset[] = ["iso", "top", "front", "orbit"];
+  const camBtns: CamPreset[] = unit.kind === "flat" ? ["iso", "top", "front", "orbit", "walk"] : ["iso", "top", "front", "orbit"];
+  const pickCam = (c: CamPreset) => {
+    if (c === "walk" && !walkAt) setWalkAt(firstStop(unit, stops));
+    setCam((s) => ({ preset: c, n: s.n + 1 }));
+  };
+  const walking = cam.preset === "walk";
+  const recording = vProgress !== null;
+  const monthFmt = new Intl.DateTimeFormat(locale === "en" ? "en-IN" : locale, { month: "short" });
+  const dir8 = DIR8[Math.round(sunPos.azDeg / 45) % 8];
+  const sunUp = sunPos.altDeg > 0;
+  const facingBearing = { N: 0, E: 90, S: 180, W: 270 }[unit.facing[0]];
+  const sunOnFront = sunUp && Math.abs(((sunPos.azDeg - facingBearing + 540) % 360) - 180) < 60;
+  const presets: { id: string; hour: number }[] = [{ id: "7", hour: 7 }, { id: "12", hour: 12 }, { id: "17", hour: 17 }, { id: "dusk", hour: dusk }];
 
   const left = (
     <>
       <section className={`${styles.section} ${tab === "templates" ? styles.tabOn : ""}`} data-tab="templates">
         <h2 className={styles.secHead}><span className="mono-label">{t("panel.templates")}</span></h2>
-        <TemplatesPanel unit={unit} active={doc.template} onPick={setTemplate} templates={templatesFor(unit.kind)} />
+        <TemplatesPanel unit={unit} active={doc.template} onPick={setTemplate} templates={templatesFor(unit.kind)} fits={fits} />
       </section>
       <section className={`${styles.section} ${styles.grow} ${tab === "library" ? styles.tabOn : ""}`} data-tab="library">
         <h2 className={styles.secHead}><span className="mono-label">{t("panel.library")}</span></h2>
@@ -214,9 +337,11 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
           <span className={`caption ${styles.autosave}`} aria-live="polite">{time ? t("tb.autosaved", { time }) : tc(unit.kind === "plot" ? "service.studio3d" : "service.interior3d")}</span>
           <span className="cr" title={tc("credits.n", { n: credits })}>◆ {formatNumber(credits, locale)}</span>
           <button className="btn btn-outline btn-sm" onClick={saveNow}><UiIcon name={flash ? "check" : "save"} /><span className={styles.hideSm}>{flash ? t("tb.saved") : t("tb.save")}</span></button>
-          <button className="btn btn-primary btn-sm" onClick={exportPng}><UiIcon name="image" /><span className={styles.hideSm}>{t("tb.export")}</span></button>
+          {videoFmt && <button className="btn btn-outline btn-sm" onClick={() => setVideoOpen(true)} disabled={!reraOk} title={t("vid.title")}><UiIcon name="video" /><span className={styles.hideSm}>{t("tb.video")}</span></button>}
+          <button className="btn btn-primary btn-sm" onClick={exportPng} disabled={!reraOk} title={t("tb.export")} aria-label={t("tb.export")}><UiIcon name="image" /><span className={styles.hideSm}>{t("tb.export")}</span></button>
         </div>
       </header>
+      {!reraOk && <div className={styles.reraBanner} role="alert"><UiIcon name="warn" size={15} />{t("rera.missing")}</div>}
 
       <div className={styles.body}>
         <aside className={`${styles.left} ${styles.panel}`}>{left}</aside>
@@ -224,7 +349,9 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
         <div className={styles.stage}>
           <div className={styles.canvasWrap}>
             <SceneCanvas
-              unit={unit} doc={doc} selectedId={selectedId} mode={mode} showGrid={showGrid} dollhouse={dollhouse} cam={cam}
+              unit={unit} doc={doc} selectedId={selectedId} mode={mode} showGrid={showGrid} dollhouse={dollhouse && !walking} cam={cam}
+              lite={lite} recording={recording} sun={sunProps} envelope={showEnv ? envelope : null}
+              walk={{ stops, at: walkAt, labelOf: roomLabel, onGo: goWalk }} clashIds={clashIds}
               onSelect={onSelect} onTransform={onTransform} apiRef={apiRef} compassRef={compassRef}
             />
           </div>
@@ -240,15 +367,22 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
             </div>
             <div className={styles.tgroup} aria-label={t("tb.cam")}>
               {camBtns.map((c) => (
-                <button key={c} className={`${styles.tbtn} ${styles.ttext} ${cam.preset === c ? styles.ton : ""}`} onClick={() => setCam((s) => ({ preset: c, n: s.n + 1 }))} aria-pressed={cam.preset === c}>{t(`tb.cam.${c}`)}</button>
+                <button key={c} className={`${styles.tbtn} ${styles.ttext} ${cam.preset === c ? styles.ton : ""}`} onClick={() => pickCam(c)} aria-pressed={cam.preset === c}>{c === "walk" && <UiIcon name="walk" />}{t(`tb.cam.${c}`)}</button>
               ))}
             </div>
             <div className={styles.tgroup}>
               <button className={`${styles.tbtn} ${showGrid ? styles.ton : ""}`} onClick={() => setShowGrid((v) => !v)} title={t("tb.grid")} aria-label={t("tb.grid")} aria-pressed={showGrid}><UiIcon name="grid" /></button>
               <button className={`${styles.tbtn} ${showCompass ? styles.ton : ""}`} onClick={() => setShowCompass((v) => !v)} title={t("tb.compass")} aria-label={t("tb.compass")} aria-pressed={showCompass}><UiIcon name="compass" /></button>
               {unit.kind === "flat" && (
-                <button className={`${styles.tbtn} ${styles.ttext} ${dollhouse ? styles.ton : ""}`} onClick={() => setDollhouse((v) => !v)} aria-pressed={dollhouse}><UiIcon name="dollhouse" /><span>{t("tb.dollhouse")}</span></button>
+                <button className={`${styles.tbtn} ${styles.ttext} ${dollhouse ? styles.ton : ""}`} onClick={() => setDollhouse((v) => !v)} aria-pressed={dollhouse} disabled={walking}><UiIcon name="dollhouse" /><span>{t("tb.dollhouse")}</span></button>
               )}
+              {envelope && (
+                <button className={`${styles.tbtn} ${styles.ttext} ${showEnv ? styles.ton : ""}`} onClick={() => setShowEnv((v) => !v)} aria-pressed={showEnv} title={t("env.title")}><UiIcon name="envelope" /><span>{t("tb.setbacks")}</span></button>
+              )}
+            </div>
+            <div className={styles.tgroup}>
+              <button className={`${styles.tbtn} ${styles.ttext} ${sunOpen ? styles.ton : ""}`} onClick={() => setSunOpen((v) => !v)} aria-pressed={sunOpen} aria-expanded={sunOpen} title={t("sun.title")}><UiIcon name="sun" /><span>{hourLabel(sun.hour)}</span></button>
+              <button className={`${styles.tbtn} ${styles.ttext} ${lite ? styles.ton : ""}`} onClick={toggleLite} aria-pressed={lite} title={t("tb.liteHint")}><UiIcon name="bolt" /><span>{t("tb.lite")}</span></button>
             </div>
           </div>
 
@@ -262,7 +396,56 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
             </div>
           </div>
 
+          {sunOpen && (
+            <div className={styles.sunPanel} role="dialog" aria-label={t("sun.title")}>
+              <div className={styles.sunHead}>
+                <span className="mono-label">{t("sun.title")}</span>
+                <button type="button" className={styles.aiClose} onClick={() => setSunOpen(false)} aria-label={t("close")}><UiIcon name="close" size={14} /></button>
+              </div>
+              <div className={styles.sunRead}>
+                <b className="mono">{hourLabel(sun.hour)}</b>
+                <span>{sunUp ? t("sun.readout", { dir: t(`dir.${dir8}`), alt: Math.round(sunPos.altDeg) }) : t("sun.down")}</span>
+              </div>
+              <input className={styles.sunRange} type="range" min={6} max={19} step={0.25} value={sun.hour} onChange={(e) => setSun((s) => ({ ...s, hour: +e.target.value }))} aria-label={t("sun.time")} />
+              <div className={styles.sunScale} aria-hidden="true"><span>6:00</span><span>12:00</span><span>19:00</span></div>
+              <div className={styles.sunPresets}>
+                {presets.map((pr) => (
+                  <button key={pr.id} type="button" className={`${styles.cat} ${Math.abs(sun.hour - pr.hour) < 0.01 ? styles.catOn : ""}`} onClick={() => setSun((s) => ({ ...s, hour: pr.hour }))}>{t(`sun.p.${pr.id}`)}</button>
+                ))}
+              </div>
+              <label className={styles.sunMonth}>
+                <span className="mono-label">{t("sun.month")}</span>
+                <select value={sun.month} onChange={(e) => setSun((s) => ({ ...s, month: +e.target.value }))}>
+                  {Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{monthFmt.format(new Date(2026, m, 15))}</option>)}
+                </select>
+              </label>
+              {unit.kind === "plot" && sunOnFront && <p className={styles.sunFront}><UiIcon name="sun" size={13} />{t("sun.front", { facing: tc(`facing.${unit.facing[0]}`) })}</p>}
+              <p className="caption">{t("sun.note", { place: project.locality })}</p>
+            </div>
+          )}
+
+          {walking && (
+            <div className={styles.walkHint} role="status">
+              <b>{walkAt ? roomLabel(walkAt) : ""}</b>
+              <span>{t("walk.hint")}</span>
+            </div>
+          )}
+
+          {lite && <span className={styles.liteTag}>{t("tb.liteOn")}</span>}
+
           <div className={styles.labels}>
+            {clashIds.size > 0 && !recording && (
+              <button type="button" className={styles.warnPill} onClick={() => { const id = [...clashIds][0]; setSelectedId(id); setTab("inspect"); }}>
+                <UiIcon name="warn" size={13} />{t("fit.walls", { n: clashIds.size })}
+              </button>
+            )}
+            {envelope && showEnv && (
+              <span className={styles.envStrip}>
+                <b>{t("env.strip", { f: envelope.front, r: envelope.rear, s: Math.max(envelope.left, envelope.right), floors: envelope.maxFloors <= 1 ? "G" : `G+${envelope.maxFloors - 1}`, h: envelope.maxHeight, far: envelope.far, auth: envelope.authority })}</b>
+                {curFit && <i className={curFit.fits ? styles.envOk : styles.envBad}>{curFit.fits ? t("env.fitOk", { far: curFit.farUsed.toFixed(2) }) : t("env.fitBad", { issues: curFit.issues.map((i) => t(`fit.issue.${i}`)).join(", ") })}</i>}
+                <small>{t("env.note", { date: envelope.asOf })}</small>
+              </span>
+            )}
             <span>{tc("label.ai")}</span>
             {unit.kind === "plot" && <span>{tc("label.indicative")}</span>}
           </div>
@@ -272,17 +455,41 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
               <div className={styles.aiPreview}>
                 <div className={styles.aiPreviewHead}>
                   <span className="mono-label">{t("ai.preview")}</span>
-                  <button type="button" className={styles.aiClose} onClick={() => setAiOpen(false)} aria-label="×"><UiIcon name="chev" size={14} /></button>
+                  <button type="button" className={styles.aiClose} onClick={() => setAiOpen(false)} aria-label={t("close")}><UiIcon name="chev" size={14} /></button>
                 </div>
                 <pre className={styles.aiJson}>{JSON.stringify({ ops: aiOps }, null, 2)}</pre>
                 <p className={styles.aiNote}>{t("ai.note")}</p>
               </div>
             )}
-            {aiMsg && <div className={`${styles.aiMsg} ${aiMsg.kind === "err" ? styles.aiErr : ""}`} role="status">{aiMsg.text}{aiOps && !aiOpen && <button type="button" className={styles.aiLink} onClick={() => setAiOpen(true)}>{t("ai.preview")}</button>}</div>}
-            <div className={styles.aiBar}>
+            {aiConfirm && (
+              <div className={styles.aiConfirm} role="dialog" aria-label={t("ai.confirmTitle")}>
+                <div>
+                  <b>{t("ai.confirmTitle")}</b>
+                  <span>{t("ai.confirmBody", { n: aiConfirm.length, before: formatNumber(credits, locale), after: formatNumber(Math.max(0, credits - 1), locale) })}</span>
+                </div>
+                <div className={styles.aiConfirmBtns}>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAiConfirm(null)}>{t("cancel")}</button>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={confirmAi} disabled={credits < 1}>{t("ai.confirm")}</button>
+                </div>
+              </div>
+            )}
+            {aiMsg && <div className={`${styles.aiMsg} ${aiMsg.kind === "err" ? styles.aiErr : ""}`} role="status">{aiMsg.text}{aiOps && aiOps.length > 0 && !aiOpen && <button type="button" className={styles.aiLink} onClick={() => setAiOpen(true)}>{t("ai.preview")}</button>}</div>}
+            {!aiText && !aiConfirm && !recording && (
+              <div className={styles.chips} role="list" aria-label={t("ai.chips")}>
+                {chips.map((c) => (
+                  <button key={c} type="button" role="listitem" className={styles.chip} onClick={() => { setAiText(c); aiInputRef.current?.focus(); }}>{c}</button>
+                ))}
+              </div>
+            )}
+            <div className={`${styles.aiBar} ${listening ? styles.aiListening : ""}`}>
               <span className={styles.aiIcon}><UiIcon name="spark" /></span>
               <label className="sr-only" htmlFor="ai-cmd">{t("ai.label")}</label>
-              <input id="ai-cmd" className={styles.aiInput} value={aiText} onChange={(e) => setAiText(e.target.value)} placeholder={t("ai.placeholder")} autoComplete="off" />
+              <input id="ai-cmd" ref={aiInputRef} className={styles.aiInput} value={aiText} onChange={(e) => setAiText(e.target.value)} placeholder={listening ? t("ai.listening") : t("ai.placeholder")} autoComplete="off" />
+              {micOk && (
+                <button type="button" className={`${styles.micBtn} ${listening ? styles.micOn : ""}`} onClick={toggleMic} aria-pressed={listening} aria-label={listening ? t("ai.micStop") : t("ai.mic")} title={listening ? t("ai.micStop") : t("ai.mic")}>
+                  <UiIcon name="mic" />
+                </button>
+              )}
               <span className={`cr ${styles.hideSm}`}>{t("ai.cost")}</span>
               <button className="btn btn-primary btn-sm" type="submit" disabled={!aiText.trim()}>{t("ai.run")}</button>
             </div>
@@ -292,7 +499,7 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
         <aside className={`${styles.right} ${styles.panel}`}>
           <section className={`${styles.section} ${tab === "inspect" ? styles.tabOn : ""}`} data-tab="inspect">
             <h2 className={styles.secHead}><span className="mono-label">{t("insp.title")}</span><span className="caption">{t("hud.objects", { n: doc.objects.length })}</span></h2>
-            <InspectorPanel obj={selected} onChange={updateObj} onDelete={removeObj} onDuplicate={duplicate} />
+            <InspectorPanel obj={selected} clash={!!selected && clashIds.has(selected.id)} onChange={updateObj} onDelete={removeObj} onDuplicate={duplicate} />
           </section>
           <section className={`${styles.section} ${tab === "materials" ? styles.tabOn : ""}`} data-tab="materials">
             <h2 className={styles.secHead}><span className="mono-label">{t("mat.title")}</span></h2>
@@ -306,6 +513,90 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
           ))}
         </nav>
       </div>
+
+      {videoOpen && (
+        <div className={styles.vBackdrop} onClick={(e) => { if (e.target === e.currentTarget && !recording) closeVideo(); }}>
+          <div className={styles.vSheet} role="dialog" aria-modal="true" aria-labelledby="vid-title">
+            <div className={styles.vHead}>
+              <div>
+                <span className="mono-label">{t("vid.eyebrow")}</span>
+                <h2 id="vid-title" className={styles.vTitle}>{t("vid.title")}</h2>
+              </div>
+              <button type="button" className={styles.aiClose} onClick={closeVideo} aria-label={t("close")}><UiIcon name="close" /></button>
+            </div>
+            {!recording && !vResult && (
+              <>
+                <div className={styles.vOpts}>
+                  <span className="mono-label">{t("vid.format")}</span>
+                  <div className={styles.vSeg}>
+                    {(["9:16", "1:1"] as VideoAspect[]).map((a) => (
+                      <button key={a} type="button" className={vAspect === a ? styles.vSegOn : ""} onClick={() => setVAspect(a)} aria-pressed={vAspect === a}>
+                        <i className={a === "9:16" ? styles.vRatioTall : styles.vRatioSq} aria-hidden="true" />{t(a === "9:16" ? "vid.story" : "vid.square")}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="mono-label">{t("vid.path")}</span>
+                  <div className={styles.vSeg}>
+                    {(["flyin", "orbit"] as PathKind[]).map((k) => (
+                      <button key={k} type="button" className={vPath === k ? styles.vSegOn : ""} onClick={() => setVPath(k)} aria-pressed={vPath === k}>{t(`vid.${k}`)}</button>
+                    ))}
+                  </div>
+                </div>
+                <p className={styles.vNote}>{t(`vid.${vPath}.desc.${unit.kind}`)} {t("vid.endcard")}</p>
+                <button type="button" className="btn btn-primary" onClick={startVideo}><UiIcon name="video" />{t("vid.record")}</button>
+                <p className="caption">{t("vid.free", { fmt: videoFmt?.ext.toUpperCase() ?? "WEBM" })}</p>
+              </>
+            )}
+            <div className={`${styles.vPreview} ${vAspect === "1:1" ? styles.vPreviewSq : ""}`} ref={vHost} hidden={!recording} />
+            {recording && (
+              <div className={styles.vProg}>
+                <div className={styles.vBar}><i style={{ width: `${Math.round((vProgress ?? 0) * 100)}%` }} /></div>
+                <div className={styles.vProgRow}>
+                  <span className="caption">{t("vid.recording", { s: Math.ceil(14 * (1 - (vProgress ?? 0))) })}</span>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={cancelVideo}>{t("cancel")}</button>
+                </div>
+              </div>
+            )}
+            {vResult && !recording && (
+              <>
+                <video className={`${styles.vPreview} ${vAspect === "1:1" ? styles.vPreviewSq : ""}`} src={vResult.url} controls playsInline loop autoPlay muted />
+                <p className="caption">{t("vid.ready", { mb: (vResult.blob.size / 1048576).toFixed(1), fmt: vResult.ext.toUpperCase() })}</p>
+                <div className={styles.vActions}>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => { URL.revokeObjectURL(vResult.url); setVResult(null); }}>{t("vid.again")}</button>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => downloadUrl(vResult.url, `maply-${unit.id.replace(":", "-")}-${vAspect === "9:16" ? "story" : "square"}.${vResult.ext}`)}><UiIcon name="download" />{t("vid.download")}</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
+}
+
+/* ---------------- helpers ---------------- */
+const LITE_KEY = "maply.studio.lite";
+const AI_OK_KEY = "maply.studio.aiConfirmed";
+const DIR8 = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
+
+function detectLowEnd() {
+  if (typeof navigator === "undefined") return false;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const cores = navigator.hardwareConcurrency;
+  return (typeof mem === "number" && mem <= 4) || (typeof cores === "number" && cores > 0 && cores <= 4);
+}
+
+interface SpeechRecEvent { results: ArrayLike<ArrayLike<{ transcript: string }>> }
+interface SpeechRec {
+  lang: string; interimResults: boolean; continuous: boolean;
+  start: () => void; stop: () => void; abort: () => void;
+  onresult: ((e: SpeechRecEvent) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+}
+type SpeechCtor = new () => SpeechRec;
+function speechCtor(): SpeechCtor | undefined {
+  if (typeof window === "undefined") return undefined;
+  const w = window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }

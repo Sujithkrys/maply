@@ -7,6 +7,7 @@ import { StatusSummary } from "@/components/app/StatusSummary";
 import { Icon } from "@/components/app/icons";
 import { useFmt } from "@/components/app/format";
 import { PageHead } from "@/components/app/parts";
+import { ComplianceChip, ReraMissingBanner } from "@/components/compliance/ComplianceStrip";
 import s from "@/components/app/app.module.css";
 import p from "@/components/app/Projects.module.css";
 
@@ -36,9 +37,11 @@ export default function ProjectsPage() {
                   <span className={`mono-label ${p.where}`}><Icon name="pin" size={11} />{pr.locality} · {pr.city}</span>
                   <h2 className={p.name}>{pr.name}</h2>
                   <span className={p.dev}>{pr.developer}</span>
+                  <ComplianceChip project={pr} />
                 </div>
+                {!pr.rera && <ReraMissingBanner compact />}
                 <div className={p.meta}>
-                  <div><span>RERA</span><b>{pr.rera}</b></div>
+                  <div><span>RERA</span><b>{pr.rera || "—"}</b></div>
                   <div><span>{t("proj.approval")}</span><b>{pr.approval}</b></div>
                 </div>
                 <StatusSummary units={pr.units} />

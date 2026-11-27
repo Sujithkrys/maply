@@ -262,7 +262,7 @@ function flatDefaults(unit: Unit, template: TemplateId): SceneObject[] {
           out.push(obj("bedKing", x, back + 1.15));
           out.push(obj("sideTable", x - 1.3, back + 0.3));
           out.push(obj("sideTable", x + 1.3, back + 0.3));
-          out.push(obj("wardrobe", left + 0.35, front - 1.2, Math.PI / 2));
+          out.push(obj("wardrobe", left + 0.42, front - 1.2, Math.PI / 2));
         } else {
           out.push(obj("bedSingle", left + 0.65, back + 1.1));
           out.push(obj("studyDesk", right - 0.4, z + 0.2, -Math.PI / 2));
@@ -275,9 +275,14 @@ function flatDefaults(unit: Unit, template: TemplateId): SceneObject[] {
         out.push(obj("kitchenCounter", x + Math.max(0, w / 2 - 1.3), back + 0.35));
         out.push(obj("fridge", right - 0.45, front - 0.45, Math.PI));
         break;
-      case "dining":
-        out.push(obj("diningTable6", x, z, w > d ? 0 : Math.PI / 2, warm ? "#7A4A2A" : undefined));
+      case "dining": {
+        // the 6-seater (2.4 x 1.9 m with chairs) is scaled down to a 4-seater when the dining bay is narrow
+        const long = Math.max(w, d), short = Math.min(w, d);
+        const sc = Math.min(1, (short - 0.25) / 1.9, (long - 0.25) / 2.4);
+        const t = obj("diningTable6", x, z, w > d ? 0 : Math.PI / 2, warm ? "#7A4A2A" : undefined);
+        out.push(sc < 1 ? { ...t, scale: Math.round(sc * 100) / 100 } : t);
         break;
+      }
       case "pooja":
         out.push(obj("poojaUnit", x, back + 0.3));
         break;

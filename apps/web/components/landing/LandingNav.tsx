@@ -10,6 +10,7 @@ import s from "./Landing.module.css";
 const LINKS = [
   { href: "#services", key: "nav.services" },
   { href: "#how", key: "nav.how" },
+  { href: "#unitroom", key: "nav.unitroom" },
   { href: "#pricing", key: "nav.pricing" },
   { href: "#faq", key: "nav.faq" },
 ];

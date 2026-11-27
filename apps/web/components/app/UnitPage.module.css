@@ -46,3 +46,6 @@
 .linkTile svg { color: var(--text-3); }
 @media (max-width: 560px) { .links { grid-template-columns: minmax(0, 1fr); } .linkTile { flex-direction: row; align-items: center; } }
 .reraStrip span { min-width: 0; overflow-wrap: anywhere; }
+.dev { padding: 8px 18px; font: var(--caption); color: var(--text-4); border-bottom: 1px solid var(--border-ui); }
+.inlineLink { color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border); }
+.inlineLink:hover { color: var(--text); }

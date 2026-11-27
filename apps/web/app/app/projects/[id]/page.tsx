@@ -9,6 +9,7 @@ import { useFmt, type Fmt } from "@/components/app/format";
 import { Empty, PageHead } from "@/components/app/parts";
 import { StatusSummary } from "@/components/app/StatusSummary";
 import { UnitInspector } from "@/components/app/UnitInspector";
+import { ComplianceChip, ReraMissingBanner } from "@/components/compliance/ComplianceStrip";
 import s from "@/components/app/app.module.css";
 import d from "@/components/app/ProjectDetail.module.css";
 
@@ -59,7 +60,7 @@ function ProjectView({ project, f }: { project: Project; f: Fmt }) {
   const select = (u: Unit) => setSelId((cur) => (cur === u.id ? undefined : u.id));
 
   const facts = [
-    { k: "RERA", v: project.rera },
+    { k: "RERA", v: project.rera || "—" },
     { k: t("proj.approval"), v: project.approval },
     { k: t("proj.developer"), v: project.developer },
   ];
@@ -71,8 +72,9 @@ function ProjectView({ project, f }: { project: Project; f: Fmt }) {
         eyebrow={`${t(`proj.kind.${project.kind}`)} · ${project.locality}, ${project.city}`}
         title={project.name}
         lead={<span className={d.meta}>{facts.map((x) => <span key={x.k}><em>{x.k}</em><b>{x.v}</b></span>)}</span>}
-        actions={<span className={s.count}>{t("proj.units", { n: f.num(project.units.length) })}</span>}
+        actions={<><ComplianceChip project={project} /><span className={s.count}>{t("proj.units", { n: f.num(project.units.length) })}</span></>}
       />
+      {!project.rera && <ReraMissingBanner />}
 
       <div className={d.filters} role="group" aria-label={t("f.status")}>
         <div className={d.group}>

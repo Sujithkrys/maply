@@ -10,8 +10,10 @@ import styles from "./studio.module.css";
 const OBJ_SWATCHES = ["#F2F0EA", "#D9C8A9", "#B48A62", "#8A5A35", "#5B3E2B", "#8A8F87", "#2F5D62", "#7D93A6", "#A4513A", "#2A2A2A"];
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
-export function InspectorPanel({ obj, onChange, onDelete, onDuplicate }: {
+export function InspectorPanel({ obj, clash = false, onChange, onDelete, onDuplicate }: {
   obj: SceneObject | null;
+  /** the object's footprint crosses a wall (flats) */
+  clash?: boolean;
   onChange: (id: string, patch: Partial<SceneObject>) => void;
   onDelete: (id: string) => void;
   onDuplicate: (id: string) => void;
@@ -38,6 +40,7 @@ export function InspectorPanel({ obj, onChange, onDelete, onDuplicate }: {
           {item && <small className="mono">{(item.size[0] * obj.scale).toFixed(1)} × {(item.size[1] * obj.scale).toFixed(1)} × {(item.size[2] * obj.scale).toFixed(1)} m</small>}
         </div>
       </div>
+      {clash && <p className={styles.warnNote} role="status"><UiIcon name="warn" size={14} />{t("fit.objWarn")}</p>}
       <fieldset className={styles.fields} disabled={obj.locked}>
         <div className={styles.row2}>
           <label className={styles.field}>

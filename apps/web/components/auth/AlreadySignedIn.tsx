@@ -20,7 +20,7 @@ export function AlreadySignedIn({ user, onContinue }: { user: User; onContinue: 
         <span className={s.avatar} aria-hidden="true">{initials(user.name)}</span>
         <div>
           <b>{user.name}{user.agency ? ` · ${user.agency}` : ""}</b>
-          <small dir="ltr">{user.email}</small>
+          <small dir="ltr">{user.email || user.phone}</small>
         </div>
       </div>
       <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onContinue} autoFocus>

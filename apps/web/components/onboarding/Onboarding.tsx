@@ -31,7 +31,6 @@ function detectLocale(): Locale {
  */
 export function Onboarding() {
   const hydrated = useHydrated();
-  const router = useRouter();
   const params = useSearchParams();
   const user = useApp((x) => x.user);
   const stored = useApp((x) => x.locale);
@@ -204,8 +203,8 @@ function HowItWorks({ t, next, signedIn, onBack }: { t: TFn; next: string; signe
           <span className={s.tryText}><b>{t("onb.try")}</b><small>{t("onb.try.sub")}</small></span>
           <Arrow />
         </Link>
-        <button type="button" className="btn btn-outline btn-lg btn-block" onClick={() => router.push(next)}>
-          {signedIn || next.startsWith("/app") ? t("onb.toApp") : t("onb.start")}
+        <button type="button" className="btn btn-outline btn-lg btn-block" onClick={() => router.push(signedIn ? next : "/signup")}>
+          {signedIn ? t("onb.toApp") : t("onb.start")}
         </button>
         <button type="button" className={`btn btn-ghost btn-block ${s.back}`} onClick={onBack}>{t("onb.back")}</button>
       </div>

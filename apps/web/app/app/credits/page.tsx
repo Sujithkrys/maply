@@ -5,10 +5,12 @@ import { useApp } from "@/lib/store";
 import { Cr, Icon, SERVICE_ICON, type IconName } from "@/components/app/icons";
 import { useFmt, type Fmt } from "@/components/app/format";
 import { Empty, PageHead } from "@/components/app/parts";
+import { CreditInr } from "@/components/app/ConfirmSpend";
 import s from "@/components/app/app.module.css";
 import c from "@/components/app/Credits.module.css";
 
-const FEATURES: Record<PackId, { k: string; v?: Record<string, string> }[]> = {
+const FEATURES: Partial<Record<PackId | "try", { k: string; v?: Record<string, string> }[]>> = {
+  try: [{ k: "pack.f.all" }, { k: "pack.f.wa" }],
   starter: [{ k: "pack.f.all" }, { k: "pack.f.brand" }, { k: "pack.f.wa" }],
   broker: [{ k: "pack.f.everything", v: { pack: "starter" } }, { k: "pack.f.library" }, { k: "pack.f.tracking" }],
   team: [{ k: "pack.f.everything", v: { pack: "broker" } }, { k: "pack.f.team" }, { k: "pack.f.priority" }],
@@ -34,7 +36,7 @@ export default function CreditsPage() {
       <section className={c.hero}>
         <div>
           <span className={c.heroLabel}>{t("cr.balance")}</span>
-          <div className={c.heroVal}><Icon name="diamond" size={26} />{f.num(credits)}<small>{t("kpi.balance.sub")}</small></div>
+          <div className={c.heroVal}><Icon name="diamond" size={26} />{f.num(credits)}<small>≈ ₹{f.num(credits)}</small></div>
           <p className={c.heroSub}>{t("cr.approx", { n: f.num(Math.floor(credits / layoutCost)), m: f.num(Math.floor(credits / sceneCost)) })}</p>
         </div>
         <div className={c.heroActions}>
@@ -58,7 +60,7 @@ export default function CreditsPage() {
                 </div>
                 <p className={c.packBlurb}>{t(`pack.${p.id}.blurb`)}</p>
                 <ul className={c.feat}>
-                  {FEATURES[p.id].map((x) => (
+                  {(FEATURES[p.id] ?? []).map((x) => (
                     <li key={x.k}><Icon name="check" size={14} />{t(x.k, x.v ? { pack: t(`pack.${x.v.pack}`) } : undefined)}</li>
                   ))}
                 </ul>
@@ -108,7 +110,7 @@ export default function CreditsPage() {
                   <tr key={x.id}>
                     <td><span className={c.svcCell}><Icon name={SERVICE_ICON[x.id]} size={16} />{f.service(x.id)}</span></td>
                     <td className={c.hideSm}>{t(x.appliesTo.length > 1 ? "cost.both" : x.appliesTo[0] === "plot" ? "cost.plot" : "cost.flat")}</td>
-                    <td className={c.num}><Cr n={x.credits} /></td>
+                    <td className={c.num}><CreditInr n={x.credits} /></td>
                   </tr>
                 ))}
               </tbody>

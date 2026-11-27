@@ -97,6 +97,7 @@ export function LanguagesSection() {
 
 /* ---------------- Pricing ---------------- */
 const PACK_FEATURES: Record<string, string[]> = {
+  try: ["pack.f.services", "pack.f.upi", "pack.f.whatsapp"],
   starter: ["pack.f.services", "pack.f.brand", "pack.f.whatsapp"],
   broker: ["pack.f.starter", "pack.f.library", "pack.f.tracking"],
   team: ["pack.f.broker", "pack.f.logins", "pack.f.wallet"],
@@ -115,7 +116,7 @@ export function PricingSection() {
         </div>
         <p className={`lead ${s.leadSm}`}>{t("pricing.lead")}</p>
       </div>
-      <div className={s.plans} data-reveal>
+      <div className={s.plans} style={{ "--plans": CREDIT_PACKS.length } as React.CSSProperties} data-reveal>
         {CREDIT_PACKS.map((p) => {
           const featured = "featured" in p && p.featured;
           return (
@@ -129,7 +130,7 @@ export function PricingSection() {
               <p className={s.planEst}>{t("pack.estimate", { layouts: formatNumber(Math.floor(p.credits / layoutCr), locale), scenes: formatNumber(Math.floor(p.credits / sceneCr), locale) })}</p>
               <Link href="/signup" className={`btn btn-lg ${featured ? "btn-primary" : "btn-outline"}`}>{t("pack.buy")}</Link>
               <ul>
-                {PACK_FEATURES[p.id].map((f) => <li key={f}><Icon name="check" size={14} strokeWidth={2.2} />{t(f)}</li>)}
+                {(PACK_FEATURES[p.id] ?? []).map((f) => <li key={f}><Icon name="check" size={14} strokeWidth={2.2} />{t(f)}</li>)}
               </ul>
             </div>
           );
@@ -154,7 +155,7 @@ export function FaqSection() {
         <Link href="/signup" className="btn btn-outline">{t("nav.start")}<Icon name="arrow" size={14} className={s.flip} /></Link>
       </div>
       <div className={s.faqList} data-reveal>
-        {[1, 2, 3, 4, 5, 6].map((i) => (
+        {[1, 7, 8, 9, 2, 3, 4, 5, 6].map((i) => (
           <details key={i} open={i === 1}>
             <summary>{t(`faq.q${i}`)}<span className={s.faqIcon} aria-hidden="true"><Icon name="plus" size={16} /></span></summary>
             <p>{t(`faq.a${i}`)}</p>

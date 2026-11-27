@@ -3,3 +3,7 @@
 :global(:root[data-theme="dark"]) .lang:hover { background: #24211d; }
 .lang select { appearance: none; border: 0; background: transparent; font: var(--ui-sm); color: inherit; cursor: pointer; outline: 0; max-width: 160px; }
 .lang select option { color: #16171A; }
+@media (pointer: coarse) {
+  .lang { min-height: 44px; padding: 0 10px; }
+  .lang select { font-size: 16px; }
+}

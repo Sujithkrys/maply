@@ -24,8 +24,9 @@
   /* Ink (cool greys used for UI text on white) */
   --ink:     #16171A;   /* primary text, primary button */
   --ink-2:   #3B3E44;   /* nav, body-secondary */
-  --ink-3:   #6B7079;   /* lead paragraphs, eyebrows */
-  --ink-4:   #9A9EA6;   /* placeholders, captions */
+  --ink-3:   #5C616A;   /* lead paragraphs, eyebrows (AA: 6.2:1 on white, 5.5:1 on sand-200) */
+  --ink-4:   #6B7079;   /* placeholders, captions (AA: 5.0:1 on white, 4.8:1 on the page) */
+  --ink-5:   #9A9EA6;   /* decorative only (dividers, disabled glyphs), never body text */
   --line:    #E8E8EA;   /* card borders on white */
   --fill-1:  #F3F3F4;
   --fill-2:  #F6F6F7;
@@ -112,11 +113,31 @@
   --border-ui: rgb(255 255 255 / .1);
   --text: #F3F0EC;
   --text-2: rgb(255 255 255 / .85);
-  --text-3: rgb(255 255 255 / .6);
-  --text-4: rgb(255 255 255 / .4);
+  --text-3: rgb(255 255 255 / .68);
+  --text-4: rgb(255 255 255 / .55);  /* AA: 6.0:1 on surface */
   --primary: #F3F0EC;
   --on-primary: #110F0E;
   --accent: #3FB3A8; --accent-hover: #5CC4BA; --accent-soft: #14302C;
+}
+
+/* Touch devices: 44 px minimum tap targets (WCAG 2.5.5 / Material). Desktop mice keep the dense sizes. */
+@media (pointer: coarse) {
+  :root { --control-h: var(--control-h-touch); }
+}
+
+/*
+ * Indic scripts: larger body text (UI text 16 px), taller lines,
+ * and no mono/uppercase/letter-spaced labels; conjuncts and matras need the room.
+ */
+/* on <html lang> and on any element that switches script (e.g. the client-language preview) */
+:is([lang|="hi"], [lang|="te"], [lang|="ta"], [lang|="kn"], [lang|="ml"], [lang|="mr"], [lang|="bn"], [lang|="gu"]) {
+  --body:    400 16px/1.6  var(--font-ui);
+  --ui:      400 16px/1.6  var(--font-ui);
+  --ui-sm:   400 15px/1.6  var(--font-ui);
+  --caption: 400 13.5px/1.6 var(--font-ui);
+  --lead:    400 18px/1.65 var(--font-ui);
+  --eyebrow:    500 13px/1.5 var(--font-ui);  --eyebrow-ls: 0;
+  --label-mono: 500 12.5px/1.5 var(--font-ui); --label-mono-ls: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

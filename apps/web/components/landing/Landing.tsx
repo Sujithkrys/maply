@@ -8,6 +8,7 @@ import { UploadSection } from "./UploadSection";
 import { ServicesSection } from "./ServicesSection";
 import { UnitsSection } from "./UnitsSection";
 import { StudioSection } from "./StudioSection";
+import { DealSheetSection, UnitRoomSection, WhatsAppSection } from "./ShareSections";
 import { FaqSection, FinalCta, LandingFooter, LanguagesSection, LibraryBand, PricingSection } from "./LowerSections";
 import s from "./Landing.module.css";
 
@@ -66,6 +67,12 @@ function LandingPage() {
         <UnitsSection />
         <div className="rule" />
         <StudioSection />
+        <div className="rule" />
+        <WhatsAppSection />
+        <div className="rule" />
+        <UnitRoomSection />
+        <div className="rule" />
+        <DealSheetSection />
         <LibraryBand />
         <LanguagesSection />
         <div className="rule" />

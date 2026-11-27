@@ -11,6 +11,9 @@ import { statusStyle, useFmt, type Fmt } from "@/components/app/format";
 import { Empty, FactsGrid, OutputList, PageHead } from "@/components/app/parts";
 import { ServiceRunner } from "@/components/app/ServiceRunner";
 import { svgToPng } from "@/components/app/exportPng";
+import { BrandHeader } from "@/components/app/BrandHeader";
+import { ComplianceStrip, useCompliance } from "@/components/compliance/ComplianceStrip";
+import { ShareFlow } from "@/components/share/ShareFlow";
 import s from "@/components/app/app.module.css";
 import u from "@/components/app/UnitPage.module.css";
 
@@ -39,17 +42,13 @@ function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }
   const visual = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const comp = useCompliance(project);
+  const branding = useApp((st) => st.branding);
 
   const facingTxt = t("fmt.facing", { f: f.facing(unit) });
   const title = unit.kind === "plot" ? `${f.unitName(unit)} · ${facingTxt}` : `${f.unitName(unit)} · ${unit.flatType}`;
   const subtitle = `${project.name} · ${project.locality}, ${project.city}`;
-  const shareLink = `https://maply.app/s/${slug}`;
-  const waText = t("up.wa", {
-    unit: f.unitName(unit), project: project.name, locality: project.locality,
-    facts: `${f.size(unit)}, ${facingTxt}`, price: f.inr(unit.price), rera: project.rera, link: shareLink,
-  });
-
   const download = async () => {
     const svg = visual.current?.querySelector("svg");
     if (!svg) return;
@@ -59,9 +58,10 @@ function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }
         lines: [
           `${title} · ${subtitle}`,
           `${t("up.preparedBy", { name: broker.name, agency: broker.agency })} · ${broker.phone ?? ""}`,
-          `${t("up.projectRera", { no: project.rera })} · ${t("up.agentRera", { no: broker.reraAgentNo ?? "—" })} · ${t("up.verify", { site: project.reraSite })}`,
+          `${t("up.projectRera", { no: project.rera })} · ${t("up.verify", { site: project.reraSite })} · ${t("up.agentRera", { no: broker.reraAgentNo ?? "—" })}`,
+          `${t("up.approval")}: ${project.approval} (${t("up.declared")}) · ${tc("unit.facing")}: ${t(unit.kind === "plot" ? "up.facingDef.plot" : "up.facingDef.flat")}`,
         ],
-        note: unit.kind === "plot" ? tc("label.indicative") : undefined,
+        note: unit.kind === "plot" ? tc("label.indicative") : tc("label.ai"),
       });
     } catch {
       setErr(true);
@@ -70,11 +70,9 @@ function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }
     }
   };
 
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(shareLink); } catch { /* clipboard blocked: still show mock state */ }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2200);
-  };
+  const compareIds = useApp((st) => st.compareIds);
+  const setCompare = useApp((st) => st.setCompare);
+  const addCompare = (id: string) => setCompare(compareIds.includes(id) ? compareIds : [id, ...compareIds].slice(0, 4));
 
   return (
     <div className={s.page}>
@@ -85,30 +83,25 @@ function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }
         lead={subtitle}
         actions={
           <div className={u.actions}>
-            <button className="btn btn-primary" onClick={download} disabled={busy}><Icon name="download" size={14} />{busy ? t("up.preparing") : t("up.download")}</button>
-            <button className="btn btn-outline" onClick={copy}><Icon name={copied ? "check" : "link"} size={14} />{copied ? t("up.copied") : t("up.copy")}</button>
-            <a className="btn btn-outline" href={`https://wa.me/?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={14} />{t("up.whatsapp")}</a>
+            <button className="btn btn-primary" onClick={() => setSharing(true)} disabled={!comp.ok}><Icon name="link" size={14} />{t("up.shareClient")}</button>
+            <button className="btn btn-outline" onClick={download} disabled={busy || !comp.ok}><Icon name="download" size={14} />{busy ? t("up.preparing") : t("up.download")}</button>
+            <Link className="btn btn-ghost" href="/app/compare" onClick={() => addCompare(unit.id)}><Icon name="layout" size={14} />{t("up.compare")}</Link>
           </div>
         }
       />
       {err && <p className={u.err} role="alert">{t("up.exportFail")}</p>}
+      {!comp.ok && <ComplianceStrip project={project} unit={unit} compact />}
 
       <div className={u.work}>
         <div className={u.main}>
           <article className={u.sheet}>
-            <div className={u.sheetTop}>
-              <div className={u.broker}>
-                <span className={u.brokerMark}>{(broker.agency || broker.name).slice(0, 1)}</span>
-                <div>
-                  <b>{broker.agency || broker.name}</b>
-                  <small>{broker.name} · {broker.phone}</small>
-                </div>
-              </div>
+            <BrandHeader right={
               <div className={u.statusRow}>
                 <span className="status" style={statusStyle(unit.status)}>{f.status(unit.status)}</span>
                 <span className={u.priceBig}>{f.inr(unit.price)}</span>
               </div>
-            </div>
+            } />
+            {branding.showDeveloperName && <p className={u.dev}>{t("proj.developer")}: {project.developer}</p>}
 
             {unit.kind === "plot" ? (
               <div ref={visual} className={`${u.visual} ${s.layoutTheme}`}>
@@ -121,18 +114,9 @@ function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }
             <div className={u.factsBand}>
               <FactsGrid facts={f.facts(unit, project)} cols={3} />
             </div>
-            <div className={u.reraStrip}>
-              <span>{t("up.projectRera", { no: "" })}<b>{project.rera}</b></span>
-              <span>{t("up.agentRera", { no: "" })}<b>{broker.reraAgentNo ?? "—"}</b></span>
-              <span>{t("up.approval")}: <b>{project.approval}</b></span>
-              <span>{t("up.verify", { site: project.reraSite })}</span>
-            </div>
-            <div className={u.labels}>
-              {unit.kind === "plot" && <p><Icon name="info" size={13} />{tc("label.indicative")}</p>}
-              <p><Icon name="spark" size={13} />{tc("label.ai")}</p>
-            </div>
+            <ComplianceStrip project={project} unit={unit} user={broker} />
           </article>
-          <p className={u.shareNote}>{t("up.shareNote")}</p>
+          <p className={u.shareNote}>{t("up.shareNote")} <Link href="/app/settings" className={u.inlineLink}>{t("up.editBrand")}</Link></p>
 
           <div className={u.links}>
             <Link href={`/app/units/${slug}/map`} className={u.linkTile}><Icon name="map" size={16} />{f.service("map")}</Link>
@@ -154,6 +138,7 @@ function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }
           </section>
         </aside>
       </div>
+      {sharing && <ShareFlow unitIds={[unit.id]} onClose={() => setSharing(false)} />}
     </div>
   );
 }

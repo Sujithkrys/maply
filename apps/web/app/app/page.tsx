@@ -10,10 +10,9 @@ import { Empty, LedgerList, OutputList, PageHead } from "@/components/app/parts"
 import { UnitsTable } from "@/components/app/UnitsTable";
 import s from "@/components/app/app.module.css";
 import d from "@/components/app/Dashboard.module.css";
+import { duration, st } from "@/components/share/text";
 
 const WEEK = 7 * 24 * 3600 * 1000;
-const MOCK_OPENS = 143;
-const MOCK_OPENS_UP = 18;
 
 export default function DashboardPage() {
   const ready = useReady();
@@ -24,6 +23,7 @@ export default function DashboardPage() {
   const ledger = useApp((st) => st.ledger);
   const outputs = useApp((st) => st.outputs);
   const shortlist = useApp((st) => st.shortlist);
+  const links = useApp((st) => st.links);
 
   const units = useMemo(() => (shortlist ?? MY_UNIT_IDS).map(unitById).filter((u): u is Unit => !!u), [shortlist]);
   const [pick, setPick] = useState<string>("");
@@ -46,6 +46,9 @@ export default function DashboardPage() {
   const plotsN = units.filter((u) => u.kind === "plot").length;
   const weekOutputs = now ? outputs.filter((o) => o.createdAt >= now - WEEK) : outputs;
   const weekCredits = weekOutputs.reduce((a, o) => a + o.credits, 0);
+  const allViews = links.flatMap((l) => l.views.map((v) => ({ v, l })));
+  const weekViews = now ? allViews.filter((x) => x.v.ts >= now - WEEK).length : allViews.length;
+  const latest = [...allViews].sort((a, b) => b.v.ts - a.v.ts).slice(0, 5);
 
   const dismissWelcome = () => {
     setWelcome(false);
@@ -60,6 +63,8 @@ export default function DashboardPage() {
         lead={t("dash.sub", { n: f.num(units.length), p: f.num(projectsN) })}
         actions={<>
           <Link href="/app/projects" className="btn btn-outline">{t("dash.cta.projects")}</Link>
+          <Link href="/app/links" className="btn btn-outline"><Icon name="link" size={13} />{t("dash.cta.links")}</Link>
+          <Link href="/app/settings" className="btn btn-ghost">{t("dash.cta.settings")}</Link>
           <Link href="/app/credits" className="btn btn-primary"><Icon name="diamond" size={11} />{t("dash.cta.credits")}</Link>
         </>}
       />
@@ -95,11 +100,11 @@ export default function DashboardPage() {
           <span className={s.kpiVal}>{f.num(weekOutputs.length)}</span>
           <span className={s.kpiSub}>{t("kpi.outputs.sub", { n: f.num(weekCredits) })}</span>
         </Link>
-        <div className={s.kpi}>
+        <Link href="/app/links" className={s.kpi}>
           <span className="mono-label">{t("kpi.opens")}</span>
-          <span className={s.kpiVal}>{f.num(MOCK_OPENS)}</span>
-          <span className={`${s.kpiSub} ${s.kpiUp}`}>{t("kpi.opens.sub", { n: MOCK_OPENS_UP })}</span>
-        </div>
+          <span className={s.kpiVal}>{f.num(allViews.length)}</span>
+          <span className={`${s.kpiSub} ${weekViews ? s.kpiUp : ""}`}>{t("kpi.opens.real", { n: f.num(weekViews), l: f.num(links.length) })}</span>
+        </Link>
       </div>
 
       <section className={s.section}>
@@ -141,6 +146,36 @@ export default function DashboardPage() {
               : <div key={svc.id} className={`${d.svc} ${d.svcOff}`} aria-disabled="true">{body}</div>;
           })}
         </div>
+      </section>
+
+      <section className={s.section}>
+        <div className={s.sectionHead}>
+          <div>
+            <h2 className={s.sectionTitle}>{t("section.activity")}</h2>
+            <p className={s.sectionSub}>{t("section.activity.sub")}</p>
+          </div>
+          <Link href="/app/links" className={s.sectionLink}>{t("viewAll")} <Icon name="arrowRight" size={13} /></Link>
+        </div>
+        {latest.length ? (
+          <div className={s.list}>
+            {latest.map(({ v, l }) => {
+              const first = unitById(l.unitIds[0]);
+              const secs = v.sections.filter((x) => x !== "compliance" && x !== "facts").map((x) => st(f.locale, `sec.${x}`));
+              return (
+                <Link key={`${l.token}-${v.ts}`} href="/app/links" className={s.listRow}>
+                  <span className={s.svcIcon}><Icon name="clock" size={15} /></span>
+                  <span className={s.rowMain}>
+                    <b>{t("act.viewed", { name: l.clientName })}</b>
+                    <small>{first ? f.unitName(first) : ""}{l.unitIds.length > 1 ? ` +${l.unitIds.length - 1}` : ""} · {duration(v.seconds, f.locale)}{secs.length ? ` · ${secs.join(", ")}` : ""}</small>
+                  </span>
+                  <span className={s.rowEnd}><span className={s.when}>{f.dateTime(v.ts)}</span><Icon name="arrowRight" size={14} className="faint" /></span>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <Empty icon="link" title={t("act.empty.title")} body={t("act.empty.body")} action={<Link href="/app/units" className="btn btn-primary btn-sm">{t("mu.title")}</Link>} />
+        )}
       </section>
 
       <section className={s.section}>

@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n";
 import { studio } from "@/lib/i18n/dict/studio";
 import { LIBRARY, LIB_CATEGORIES, type LibCategory } from "@/lib/scene/library";
 import type { TemplateDef, TemplateId } from "@/lib/scene/templates";
+import type { TemplateFit } from "@/lib/scene/bylaws";
 import { LibGlyph, UiIcon } from "./icons";
 import styles from "./studio.module.css";
 
@@ -19,7 +20,7 @@ const TPL_ART: Record<TemplateId, string> = {
   "interior-bare": "M4 34h34M6 34V12h30v22M6 12l30 22M36 12L6 34",
 };
 
-export function TemplatesPanel({ templates, active, onPick }: { unit: Unit; templates: TemplateDef[]; active: string; onPick: (id: TemplateId) => void }) {
+export function TemplatesPanel({ templates, active, onPick, fits }: { unit: Unit; templates: TemplateDef[]; active: string; onPick: (id: TemplateId) => void; fits?: Partial<Record<TemplateId, TemplateFit | null>> }) {
   const t = useT(studio);
   return (
     <div className={styles.tplList}>
@@ -31,6 +32,15 @@ export function TemplatesPanel({ templates, active, onPick }: { unit: Unit; temp
           <span className={styles.tplText}>
             <b>{t(`tpl.${tp.id}`)}</b>
             <small>{t(`tpl.${tp.id}.desc`)}</small>
+            {fits?.[tp.id] && (() => {
+              const f = fits[tp.id]!;
+              return (
+                <span className={`${styles.fitChip} ${f.fits ? "" : styles.fitBad}`} title={f.fits ? undefined : f.issues.map((i) => t(`fit.issue.${i}`)).join(" · ")}>
+                  <UiIcon name={f.fits ? "check" : "warn"} size={12} />
+                  {f.fits ? t("fit.fits", { label: f.label }) : t("fit.exceeds", { label: f.label })}
+                </span>
+              );
+            })()}
           </span>
           <span className={styles.tplSw} aria-hidden="true">
             {(["wall", "roof", "accent"] as const).map((k) => <i key={k} style={{ background: tp.materials[k] }} />)}

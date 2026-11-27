@@ -23,6 +23,7 @@ export const SERVICES: Service[] = [
 export const serviceById = (id: ServiceId) => SERVICES.find((s) => s.id === id)!;
 
 export const CREDIT_PACKS = [
+  { id: "try", priceInr: 49, credits: 50 },
   { id: "starter", priceInr: 199, credits: 200 },
   { id: "broker", priceInr: 499, credits: 550, featured: true },
   { id: "team", priceInr: 1499, credits: 1800 },

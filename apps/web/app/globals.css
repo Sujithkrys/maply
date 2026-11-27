@@ -94,6 +94,29 @@ img, svg, canvas { display: block; }
 @keyframes shimmer { from { background-position: -200px 0; } to { background-position: 200px 0; } }
 .skeleton { background: linear-gradient(90deg, var(--fill-1), var(--fill-2), var(--fill-1)); background-size: 400px 100%; animation: shimmer 1.2s linear infinite; border-radius: 6px; }
 
+/* ---------- accessibility: touch targets (pointer: coarse) ---------- */
+@media (pointer: coarse) {
+  .btn, .btn-sm { min-height: 44px; }
+  .btn-sm { height: 44px; padding: 0 12px; }
+  .input, select.input { min-height: 44px; font-size: 16px; } /* 16 px also stops iOS zoom-on-focus */
+  .chip { min-height: 44px; }
+  .seg button { min-height: 40px; }
+  button.cr { min-height: 36px; padding: 6px 10px; }
+}
+
+/* ---------- Indic typography ---------- */
+/* sizes and line-heights come from the Indic overrides of the type tokens in tokens.css */
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) :is(.mono-label, .eyebrow, .tag, .badge b) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-ui);
+}
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) :is(.tag, .badge b) { font-size: 12px; font-weight: 500; }
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) :is(.h1, .h2, .h3) { letter-spacing: -0.005em; line-height: 1.32; }
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) .btn { letter-spacing: 0; }
+/* the RERA / unit numbers inside Indic text stay monospace */
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) .mono { font-family: var(--font-mono); }
+
 @media print {
   .no-print { display: none !important; }
   body { background: #fff; }

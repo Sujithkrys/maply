@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { projectById, unitSlug, type Unit } from "@/lib/mock";
 import { Icon } from "./icons";
+import { ComplianceChip } from "@/components/compliance/ComplianceStrip";
 import { statusStyle, unitHref, useFmt } from "./format";
 import styles from "./UnitsTable.module.css";
 
 /** Units table (dashboard + My units). Collapses to stacked cards on phones. */
-export function UnitsTable({ units, onRemove }: { units: Unit[]; onRemove?: (u: Unit) => void }) {
+export function UnitsTable({ units, onRemove, selected, onToggleSelect }: { units: Unit[]; onRemove?: (u: Unit) => void; selected?: string[]; onToggleSelect?: (u: Unit) => void }) {
   const f = useFmt();
   const { t } = f;
   return (
@@ -28,17 +29,25 @@ export function UnitsTable({ units, onRemove }: { units: Unit[]; onRemove?: (u: 
             const p = projectById(u.projectId);
             const slug = unitSlug(u.id);
             return (
-              <tr key={u.id}>
+              <tr key={u.id} className={selected?.includes(u.id) ? styles.sel : undefined}>
                 <td className={styles.cUnit}>
-                  <div className={styles.unit}>
-                    <Link href={unitHref(u.id)}>{f.unitName(u)}</Link>
-                    <small>{f.sizeSub(u)}</small>
+                  <div className={styles.unitRow}>
+                    {onToggleSelect && (
+                      <label className={styles.check}>
+                        <input type="checkbox" checked={!!selected?.includes(u.id)} onChange={() => onToggleSelect(u)} aria-label={`${t("act.select")}: ${f.unitName(u)}`} />
+                        <span aria-hidden="true" />
+                      </label>
+                    )}
+                    <div className={styles.unit}>
+                      <Link href={unitHref(u.id)}>{f.unitName(u)}</Link>
+                      <small>{f.sizeSub(u)}</small>
+                    </div>
                   </div>
                 </td>
                 <td className={styles.cProj}>
                   <div className={styles.proj}>
                     <span>{p?.name}</span>
-                    <small>{p?.locality}</small>
+                    <small>{p?.locality}{p && <ComplianceChip project={p} />}</small>
                   </div>
                 </td>
                 <td className={styles.cSize}><span className={styles.mono}>{f.size(u)}</span></td>

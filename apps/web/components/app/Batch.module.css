@@ -1,0 +1,8 @@
+.bar { position: sticky; bottom: 16px; z-index: 30; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border-ui); border-radius: 14px; box-shadow: var(--sh-float); animation: up var(--dur-reveal) var(--ease-out) both; }
+@keyframes up { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 900px) { .bar { bottom: calc(72px + env(safe-area-inset-bottom)); } }
+.count { font: var(--ui-sm); color: var(--text-3); }
+.count b { font: 600 15px/1 var(--font-mono); color: var(--text); }
+.grow { flex: 1; }
+@media (max-width: 560px) { .grow { flex-basis: 100%; height: 0; } .bar :global(.btn:not(.btn-sm)) { flex: 1; } }
+.max { flex-basis: 100%; font: var(--caption); color: var(--danger); }

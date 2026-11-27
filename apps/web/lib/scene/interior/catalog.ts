@@ -73,8 +73,8 @@ const WARM: InteriorScheme = {
   ...MODERN,
   paint: F("paint.warmWhite"),
   floor: {
-    living: F("floor.wood.planks"), dining: F("floor.wood.planks"), foyer: F("floor.terrazzo"),
-    kitchen: F("floor.terrazzo"), bedroom: F("floor.wood.planks"), master: F("floor.wood.planks"),
+    living: F("floor.wood.planks"), dining: F("floor.wood.planks"), foyer: F("tile.marble.beige"),
+    kitchen: F("tile.vitrified.600", "#EADFCD"), bedroom: F("floor.wood.planks"), master: F("floor.wood.planks"),
     bath: F("tile.antiskid.300", "#E9DCCB"), balcony: F("paver.terracotta"), utility: F("tile.antiskid.300"), pooja: F("tile.marble.beige"),
   },
   skirting: F("wood.teak"), threshold: F("tile.marble.beige"),
@@ -92,8 +92,8 @@ const LUXE: InteriorScheme = {
   paint: F("paint.greige", "#F6F2EC"),
   floor: {
     living: F("tile.marble.statuario"), dining: F("tile.marble.statuario"), foyer: F("tile.marble.statuario"),
-    kitchen: F("tile.marble.beige"), bedroom: F("floor.wood.planks", "#B89A80"), master: F("floor.wood.planks", "#A88468"),
-    bath: F("tile.antiskid.300", "#D8D2CA"), balcony: F("floor.wood.planks", "#A88468"), utility: F("tile.antiskid.300"), pooja: F("tile.marble.statuario"),
+    kitchen: F("tile.marble.beige"), bedroom: F("floor.wood.planks", "#C9BDB2"), master: F("floor.wood.planks", "#BDAEA2"),
+    bath: F("tile.antiskid.300", "#D8D2CA"), balcony: F("floor.wood.planks", "#BDAEA2"), utility: F("tile.antiskid.300"), pooja: F("tile.marble.statuario"),
   },
   skirting: F("metal.bronze"), threshold: F("stone.granite.black"),
   bathWall: F("tile.marble.statuario"), bathFloor: F("tile.antiskid.300", "#D8D2CA"), backsplash: F("tile.marble.statuario"),

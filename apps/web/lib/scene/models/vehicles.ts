@@ -77,12 +77,13 @@ type Hit = { p: THREE.Vector3; n: THREE.Vector3 } | null;
 class Pillow {
   segs: Seg[] = [];
   poly: P2[] = [];
+  rad: number[] = [];
   zmin = Infinity; zmax = -Infinity;
   constructor(o: Outline, public hw: (z: number, y: number) => number, public n = 3) {
     const p: P2[] = [], r: number[] = [];
     o.p.forEach((q, i) => { const l = p[p.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 1e-5) { p.push(q); r.push(o.r[i]); } });
     if (Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 1e-5) { p.pop(); r.pop(); }
-    this.poly = p;
+    this.poly = p; this.rad = r;
     for (let i = 0; i < p.length; i++) {
       const j = (i + 1) % p.length;
       this.segs.push({ az: p[i][0], ay: p[i][1], bz: p[j][0], by: p[j][1], r: Math.max(0.004, (r[i] + r[j]) / 2) });
@@ -164,6 +165,28 @@ class Pillow {
     if (this.X(z, a) < ax) return null;
     for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (this.X(z, m) >= ax) a = m; else b = m; }
     return this.hit(x, (a + b) / 2, z, off);
+  }
+  /**
+   * A skin over the part of this surface above y = yc (roofs): the outline is clipped at yc and pushed out
+   * by `by` along its normal, and the half-width grows by `by`, so the skin sits just proud of the glass.
+   */
+  cap(yc: number, by: number, n = this.n) {
+    const P = this.poly, Rr = this.rad, N = P.length;
+    let area = 0;
+    for (let i = 0; i < N; i++) { const a = P[i], b = P[(i + 1) % N]; area += a[0] * b[1] - b[0] * a[1]; }
+    const sgn = area > 0 ? 1 : -1;
+    const o = new Outline();
+    for (let i = 0; i < N; i++) {
+      const a = P[i], b = P[(i + 1) % N], ia = a[1] >= yc, ib = b[1] >= yc;
+      if (ia) {
+        const pr = P[(i - 1 + N) % N];
+        let nz = (b[1] - pr[1]) * sgn, ny = -(b[0] - pr[0]) * sgn;
+        const l = Math.hypot(nz, ny) || 1; nz /= l; ny /= l;
+        o.m(a[0] + nz * by, a[1] + ny * by, Rr[i]);
+      }
+      if (ia !== ib) { const t = (yc - a[1]) / (b[1] - a[1]); o.m(a[0] + t * (b[0] - a[0]), yc, 0.008); }
+    }
+    return new Pillow(o, (z, y) => this.hw(z, y) + by, n);
   }
   /** the closed, smooth-shaded mesh (both halves merged on the centre seam) */
   geo(key: string, o: GeoOpts = {}) {
@@ -358,11 +381,11 @@ function underbody(g: THREE.Object3D, d: CarDims, Ra: number, hw: number, yBot: 
 /** side mirror: body-colour cap on a black arm, with an LED repeater */
 function mirrors(g: THREE.Object3D, x: number, y: number, z: number, paint: Mat) {
   for (const s of [-1, 1]) {
-    rb(g, [0.07, 0.06, 0.12], [s * (x - 0.05), y - 0.03, z], MATTE(), 0.02, [0, 0, 0], 1);
+    rb(g, [0.1, 0.045, 0.1], [s * (x + 0.04), y - 0.045, z + 0.01], MATTE(), 0.015, undefined, 1);
     const cap = rb(g, [0.15, 0.1, 0.085], [0, 0, 0], paint, 0.035, undefined, 1);
-    cap.position.set(s * (x + 0.035), y, z - 0.02); cap.rotation.set(0, s * 0.18, s * 0.06);
+    cap.position.set(s * (x + 0.1), y + 0.02, z - 0.02); cap.rotation.set(0, s * 0.18, s * 0.06);
     const rp = rb(g, [0.1, 0.008, 0.01], [0, 0, 0], AMBER(), 0.003, undefined, 1);
-    rp.position.set(s * (x + 0.045), y + 0.01, z + 0.023); rp.rotation.set(0, s * 0.18, 0);
+    rp.position.set(s * (x + 0.11), y + 0.03, z + 0.023); rp.rotation.set(0, s * 0.18, 0);
   }
 }
 
@@ -372,39 +395,39 @@ function sedanBody() {
   const { zf, zr } = SD;
   const Ra = 0.372, yc = 0.31, ys = 0.29, a = Math.asin((ys - yc) / Ra);
   const o = new Outline()
-    .m(2.08, 0.31, 0.06)
+    .m(2.1, 0.31, 0.05)
     .l(zf + Ra * Math.cos(a), ys, 0.03)
-    .arc(zf, yc, Ra, a, Math.PI - a, 0.022, 14)
-    .l(zr + Ra * Math.cos(a), ys, 0.06)
-    .arc(zr, yc, Ra, a, Math.PI - a, 0.022, 14)
-    .l(-2.1, 0.33, 0.06)
-    .q(-2.215, 0.36, -2.235, 0.52, 0.14, 4)
-    .c(-2.255, 0.7, -2.24, 0.86, -2.17, 0.935, 0.1, 5)
-    .q(-2.12, 0.972, -2.02, 0.968, 0.07, 3)
-    .l(-1.46, 0.958, 0.12)
-    .l(-1.32, 0.945, 0.035)
-    .l(0.94, 0.875, 0.035)
-    .l(1.02, 0.868, 0.2)
-    .q(1.72, 0.838, 2.06, 0.765, 0.22, 5)
-    .c(2.2, 0.735, 2.255, 0.65, 2.255, 0.53, 0.28, 5)
-    .q(2.255, 0.36, 2.08, 0.31, 0.1, 4);
+    .arc(zf, yc, Ra, a, Math.PI - a, 0.02, 14)
+    .l(zr + Ra * Math.cos(a), ys, 0.05)
+    .arc(zr, yc, Ra, a, Math.PI - a, 0.02, 14)
+    .l(-2.12, 0.33, 0.05)
+    .q(-2.22, 0.35, -2.24, 0.5, 0.1, 4)
+    .c(-2.255, 0.68, -2.245, 0.86, -2.19, 0.94, 0.08, 5)
+    .q(-2.15, 0.985, -2.05, 0.982, 0.05, 3)
+    .l(-1.58, 0.97, 0.1)
+    .l(-1.48, 0.962, 0.035)
+    .l(1.08, 0.88, 0.035)
+    .l(1.16, 0.872, 0.13)
+    .q(1.75, 0.848, 2.08, 0.775, 0.14, 5)
+    .c(2.19, 0.75, 2.25, 0.67, 2.255, 0.55, 0.18, 5)
+    .q(2.255, 0.37, 2.1, 0.31, 0.08, 4);
   const hw = (z: number, y: number) => {
     const plan = 0.855 + 0.014 * gauss(z - zr, 0.55) + 0.007 * gauss(z - zf, 0.45) - 0.05 * sm(z, 1.45, 2.25) - 0.04 * sm(-z, 1.55, 2.25);
     const ysh = 0.8;
     const prof = y < ysh ? 1 - 0.05 * Math.pow((ysh - y) / 0.5, 1.6) : 1 - 0.03 * Math.min(1, ((y - ysh) / 0.15) ** 2);
     return plan * prof;
   };
-  return new Pillow(o, hw, 3);
+  return new Pillow(o, hw, 3.5);
 }
 function sedanCabin() {
   const o = new Outline()
-    .m(1.08, 0.84, 0.01)
-    .l(1.0, 0.868, 0.3)
-    .c(0.72, 1.06, 0.38, 1.33, 0.06, 1.428, 0.3, 8)
-    .q(-0.36, 1.475, -0.82, 1.43, 0.11, 6)
-    .c(-1.0, 1.37, -1.24, 1.14, -1.44, 0.975, 0.24, 7)
-    .l(-1.5, 0.93, 0.01)
-    .l(-1.45, 0.9, 0.01);
+    .m(1.22, 0.84, 0.01)
+    .l(1.15, 0.866, 0.25)
+    .c(0.85, 1.06, 0.5, 1.33, 0.18, 1.43, 0.25, 8)
+    .q(-0.3, 1.478, -0.86, 1.43, 0.1, 6)
+    .c(-1.06, 1.36, -1.3, 1.14, -1.52, 0.975, 0.2, 7)
+    .l(-1.58, 0.94, 0.01)
+    .l(-1.5, 0.92, 0.01);
   const hw = (z: number, y: number) => {
     const t = clamp((y - 0.9) / 0.56, 0, 1);
     return (0.822 - 0.165 * Math.pow(t, 1.15)) * (1 - 0.05 * sm(-z, 0.5, 1.5) - 0.02 * sm(z, 0.4, 1.0));
@@ -416,28 +439,23 @@ export function sedan(c?: string) {
   const g = G();
   const paint = carPaint(c ?? "#B8BCC2");
   const body = sedanBody(), cab = sedanCabin();
-  put(g, body.geo("sedan.body", { step: 0.11, endF: 0.3, endR: 0.3, dense: [[SD.zf - 0.4, SD.zf + 0.4, 0.06], [SD.zr - 0.4, SD.zr + 0.4, 0.06]], rows: [3, 3, 5] }), paint, [0, 0, 0]);
-  put(g, cab.geo("sedan.cabin", { step: 0.14, endF: 0.35, endR: 0.35, rows: [1, 2, 5] }), GLASS(), [0, 0, 0]);
+  put(g, body.geo("sedan.body", { step: 0.15, endF: 0.3, endR: 0.3, dense: [[SD.zf - 0.42, SD.zf + 0.42, 0.075], [SD.zr - 0.42, SD.zr + 0.42, 0.075]], rows: [3, 2, 4] }), paint, [0, 0, 0]);
+  put(g, cab.geo("sedan.cabin", { step: 0.16, endF: 0.35, endR: 0.35, rows: [1, 2, 4] }), GLASS(), [0, 0, 0]);
   // roof skin (body colour) over the glasshouse: same surface, 5 mm proud, down to the window line
-  const yc = 1.39;
-  const roof = new Pillow(
-    new Outline().m(0.2, yc, 0.01).l(0.16, 1.402, 0.3).c(0.1, 1.42, 0.06, 1.428, 0.06, 1.433, 0.3, 2).q(-0.36, 1.481, -0.82, 1.436, 0.11, 6).l(-0.93, 1.4, 0.24).l(-0.96, yc, 0.01),
-    (z, y) => cab.hw(z, y) + 0.005, 3);
-  put(g, roof.geo("sedan.roof", { step: 0.15, endF: 0.12, endR: 0.1, rows: [1, 1, 4] }), paint, [0, 0, 0]);
-  // C-pillars in body colour (fastback sweep), leaving the backlight glass dark
-  const cp: P2[] = [[-0.86, 1.385], [-0.7, 1.385], [-1.02, 0.965], [-1.38, 0.975], [-1.22, 1.13]];
-  sidePatch(g, "sedan.cpillar", cab, cp, paint, 0.004, 8, 4);
+  const roof = cab.cap(1.395, 0.005);
+  put(g, roof.geo("sedan.roof", { step: 0.18, endF: 0.14, endR: 0.12, rows: [1, 1, 3] }), paint, [0, 0, 0]);
   // B-pillar piano black + chrome window line
-  sidePatch(g, "sedan.bpillar", cab, [[-0.06, 0.9], [0.02, 0.9], [-0.03, 1.39], [-0.11, 1.39]], GLOSS(), 0.003, 2, 4);
-  sidePatch(g, "sedan.dlo", cab, [[0.92, 0.905], [-1.02, 0.925], [-1.02, 0.94], [0.9, 0.92]], M("chrome"), 0.004, 14, 1);
+  sidePatch(g, "sedan.bpillar", cab, [[-0.08, 0.93], [0.0, 0.93], [-0.03, 1.4], [-0.11, 1.4]], GLOSS(), 0.003, 2, 4);
+  sidePatch(g, "sedan.qpillar", cab, [[-1.02, 0.96], [-0.97, 0.96], [-0.84, 1.36], [-0.9, 1.37]], GLOSS(), 0.003, 2, 4);
+  sidePatch(g, "sedan.dlo", cab, [[1.06, 0.895], [-1.4, 0.968], [-1.4, 0.982], [1.06, 0.909]], M("chrome"), 0.004, 16, 1);
   // mirrors, handles, shut lines, dark sill
-  mirrors(g, 0.84, 0.97, 0.78, paint);
-  for (const z of [0.5, -0.5]) sidePatch(g, `sedan.handle${z}`, body, rrect(z - 0.07, 0.785, z + 0.07, 0.808, 0.01, 2), M("chrome"), 0.004, 4, 1);
-  sidePatch(g, "sedan.shutA", body, [[0.935, 0.36], [0.94, 0.36], [0.97, 0.872], [0.965, 0.872]], SHUT(), 0.0015, 1, 8);
-  sidePatch(g, "sedan.shutB", body, [[-0.08, 0.31], [-0.074, 0.31], [-0.06, 0.92], [-0.066, 0.92]], SHUT(), 0.0015, 1, 8);
-  sidePatch(g, "sedan.shutC", body, [[-0.93, 0.47], [-0.924, 0.47], [-0.97, 0.935], [-0.976, 0.935]], SHUT(), 0.0015, 1, 8);
-  sidePatch(g, "sedan.sill", body, [[0.95, 0.296], [-0.86, 0.296], [-0.86, 0.36], [0.95, 0.36]], GLOSS(), 0.003, 12, 2);
-  sidePatch(g, "sedan.fuel", body, rrect(-1.62, 0.77, -1.48, 0.86, 0.02, 2), SHUT(), 0.0012, 4, 2, [1]);
+  mirrors(g, 0.79, 0.95, 0.96, paint);
+  for (const z of [0.52, -0.46]) sidePatch(g, `sedan.handle${z}`, body, rrect(z - 0.07, 0.79, z + 0.07, 0.812, 0.01, 2), M("chrome"), 0.004, 4, 1);
+  sidePatch(g, "sedan.shutA", body, [[0.965, 0.34], [0.971, 0.34], [1.03, 0.878], [1.024, 0.878]], SHUT(), 0.0015, 1, 8);
+  sidePatch(g, "sedan.shutB", body, [[-0.1, 0.31], [-0.094, 0.31], [-0.075, 0.92], [-0.081, 0.92]], SHUT(), 0.0015, 1, 8);
+  sidePatch(g, "sedan.shutC", body, [[-0.93, 0.47], [-0.924, 0.47], [-1.0, 0.95], [-1.006, 0.95]], SHUT(), 0.0015, 1, 8);
+  sidePatch(g, "sedan.sill", body, [[0.97, 0.296], [-0.88, 0.296], [-0.88, 0.36], [0.97, 0.36]], GLOSS(), 0.003, 12, 2);
+  sidePatch(g, "sedan.fuel", body, rrect(-1.56, 0.78, -1.42, 0.87, 0.02, 2), SHUT(), 0.0012, 4, 2, [1]);
   // ---- front: slim LED headlamps joined by a chrome bar, gloss-black grille, lower intake, fogs, plate
   for (const s of [-1, 1]) {
     const hl: P2[] = s > 0 ? [[0.36, 0.665], [0.84, 0.69], [0.82, 0.735], [0.4, 0.725]] : mirrorX([[0.36, 0.665], [0.84, 0.69], [0.82, 0.735], [0.4, 0.725]]);
@@ -542,7 +560,7 @@ export function suv(c?: string) {
     if (pts.length > 2) put(g, tubeGeo(pts, 0.016, 6, 22), SILVER(), [0, 0, 0]);
     for (const z of [0.02, -1.7]) { const h = roof.top(s * 0.56, z, 0); if (h) rb(g, [0.04, 0.05, 0.12], [s * 0.56, h.p.y - 0.01, z], MATTE(), 0.012, undefined, 1); }
   }
-  mirrors(g, 0.88, 1.15, 0.86, paint);
+  mirrors(g, 0.83, 1.13, 0.98, paint);
   for (const z of [0.55, -0.55]) sidePatch(g, `suv.handle${z}`, body, rrect(z - 0.075, 0.975, z + 0.075, 1.0, 0.01, 2), M("chrome"), 0.004, 4, 1);
   sidePatch(g, "suv.shutA", body, [[0.98, 0.6], [0.986, 0.6], [1.02, 1.065], [1.014, 1.065]], SHUT(), 0.0015, 1, 8);
   sidePatch(g, "suv.shutB", body, [[-0.21, 0.4], [-0.204, 0.4], [-0.19, 1.1], [-0.196, 1.1]], SHUT(), 0.0015, 1, 8);

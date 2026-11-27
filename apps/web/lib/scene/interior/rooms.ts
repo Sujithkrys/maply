@@ -54,8 +54,8 @@ export function buildFixtures(c: Ctx) {
     const r = roomById(c, fx.room);
     if (!r) continue;
     const f = wallFrame(c, edge(r, fx.side));
-    if (fx.type === "pooja") { pooja(c, f, fx.u0, fx.u1); continue; } // pooja even in bare shell (it is a room)
     if (!c.s.furnished) continue;
+    if (fx.type === "pooja") pooja(c, f, fx.u0, fx.u1);
     if (fx.type === "tv") tvWall(c, f, fx.u0, fx.u1);
     else if (fx.type === "wardrobe") wardrobe(c, f, fx.u0, fx.u1);
     else if (fx.type === "headboard") headboard(c, f, fx.u0, fx.u1);

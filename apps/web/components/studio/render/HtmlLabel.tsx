@@ -13,29 +13,33 @@ import { useFrame, useThree } from "@react-three/fiber";
 export function HtmlLabel({ position, children, interactive = false, zIndex = 4 }: { position: [number, number, number]; children: ReactNode; interactive?: boolean; zIndex?: number }) {
   const { gl, camera, size } = useThree();
   const group = useRef<THREE.Group>(null);
-  const el = useMemo(() => (typeof document !== "undefined" ? document.createElement("div") : null), []);
-  const root = useRef<Root | null>(null);
+  // a fresh element + root per mount: never re-use a container whose old root is still unmounting
+  const host = useRef<{ el: HTMLDivElement; root: Root } | null>(null);
   const v = useMemo(() => new THREE.Vector3(), []);
+  const kids = useRef(children);
+  kids.current = children;
 
   useLayoutEffect(() => {
-    if (!el) return;
     const parent = gl.domElement.parentNode as HTMLElement | null;
     if (!parent) return;
+    const el = document.createElement("div");
     el.style.cssText = `position:absolute;top:0;left:0;z-index:${zIndex};pointer-events:${interactive ? "auto" : "none"};will-change:transform;transform:translate3d(-9999px,0,0)`;
     parent.appendChild(el);
-    const r = createRoot(el);
-    root.current = r;
+    const root = createRoot(el);
+    host.current = { el, root };
+    root.render(<div style={{ transform: "translate(-50%,-50%)" }}>{kids.current}</div>);
     return () => {
-      root.current = null;
-      el.remove();
-      setTimeout(() => r.unmount(), 0);
+      if (host.current?.root === root) host.current = null;
+      // unmount outside React's commit, then detach (guarded: the canvas parent may be gone already)
+      setTimeout(() => { root.unmount(); if (el.parentNode) el.parentNode.removeChild(el); }, 0);
+      el.style.display = "none";
     };
-  }, [el, gl, interactive, zIndex]);
+  }, [gl, interactive, zIndex]);
 
-  useLayoutEffect(() => { root.current?.render(<div style={{ transform: "translate(-50%,-50%)" }}>{children}</div>); });
+  useLayoutEffect(() => { host.current?.root.render(<div style={{ transform: "translate(-50%,-50%)" }}>{children}</div>); });
 
   useFrame(() => {
-    const g = group.current;
+    const g = group.current, el = host.current?.el;
     if (!g || !el) return;
     g.getWorldPosition(v).project(camera);
     if (v.z > 1 || v.z < -1) { el.style.display = "none"; return; }

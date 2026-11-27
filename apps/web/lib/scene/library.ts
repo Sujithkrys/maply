@@ -46,11 +46,6 @@ function item(id: string, category: LibCategory, icon: LibIcon, color: string, s
       const col = (c || color).toUpperCase();
       const g = baked(`${id}|${col}`, () => fn(col === color.toUpperCase() ? undefined : col));
       g.userData.libId = id;
-      if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") {
-        const w = window as unknown as { __libBuilt?: THREE.Group[] };
-        (w.__libBuilt ??= []).push(g);
-        if (w.__libBuilt.length > 200) w.__libBuilt.shift();
-      }
       return g;
     },
   };

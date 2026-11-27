@@ -56,11 +56,12 @@ export default function Showroom() {
   const built = useMemo(() => placed.map((p) => {
     const g = p.it.build(q?.get("color") ?? p.it.color);
     p.tris = triCount(g); p.draws = g.children.length;
+    (p as Placed & { parts?: string[] }).parts = g.children.map((c) => `${((c as THREE.Mesh).material as THREE.Material).name || ((c as THREE.Mesh).material as THREE.Material).userData?.derivedFrom || "?"}:${triCount(c)}`);
     return g;
   }), [placed, q]);
   useEffect(() => { if (q?.get("wind") === "0") setWind(false); }, [q]);
   useEffect(() => {
-    (window as unknown as { __libStats?: unknown }).__libStats = placed.map((p) => ({ id: p.it.id, tris: p.tris, draws: p.draws }));
+    (window as unknown as { __libStats?: unknown }).__libStats = placed.map((p) => ({ id: p.it.id, tris: p.tris, draws: p.draws, parts: (p as Placed & { parts?: string[] }).parts }));
   }, [placed, built]);
   if (!q) return null;
   return (

@@ -68,7 +68,8 @@ export function shotFor(kind: ShotKind, s: Subject, aspect: number, interior: bo
   // hero 3/4
   const fov = 38;
   const az = 36 * RAD * (s.side ?? 1);
-  const el = (interior ? 48 : 15) * RAD;
+  // portrait frames look further down on a dollhouse so the plan fills the height too
+  const el = (interior ? (aspect < 1 ? 60 : 48) : 15) * RAD;
   const dir: Vec3 = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
   // aim a little above the middle so the subject sits on the lower thirds with sky above
   const look: Vec3 = [s.x, y0 + s.h * (interior ? 0.1 : 0.4), s.z];

@@ -1,12 +1,21 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useT, type NsDict } from "@/lib/i18n";
 import { studio } from "@/lib/i18n/dict/studio";
+import { sceneLibrary } from "@/lib/i18n/dict/scene-library";
 import type { SceneDoc, SceneObject } from "@/lib/scene/types";
 import { libById } from "@/lib/scene/library";
 import { FINISH_PACKS, SLOT_CHOICES, finishPack, materialColor, materialSwatch, slotMaterialId, type FinishPackId, type FinishSlot, type MaterialId } from "@/lib/scene/materials";
 import { LibGlyph, UiIcon } from "./icons";
 import styles from "./studio.module.css";
+
+function mergeNs(...dicts: NsDict[]): NsDict {
+  const out: Record<string, Record<string, string>> = { en: {} };
+  for (const d of dicts) for (const [loc, m] of Object.entries(d)) out[loc] = { ...(out[loc] ?? {}), ...(m as Record<string, string>) };
+  return out as NsDict;
+}
+/** studio strings + object library names (new library items live in scene-library) */
+const RIGHT_DICT = mergeNs(studio, sceneLibrary);
 
 const OBJ_SWATCHES = ["#F2F0EA", "#D9C8A9", "#B48A62", "#8A5A35", "#5B3E2B", "#8A8F87", "#2F5D62", "#7D93A6", "#A4513A", "#2A2A2A"];
 const round1 = (v: number) => Math.round(v * 10) / 10;
@@ -19,7 +28,7 @@ export function InspectorPanel({ obj, clash = false, onChange, onDelete, onDupli
   onDelete: (id: string) => void;
   onDuplicate: (id: string) => void;
 }) {
-  const t = useT(studio);
+  const t = useT(RIGHT_DICT);
   if (!obj) {
     return (
       <div className={styles.inspEmpty}>
@@ -108,7 +117,7 @@ export function MaterialsPanel({ kind, doc, onFinish, onSlot }: {
   /** null clears the override (back to the pack) */
   onSlot: (slot: FinishSlot, id: MaterialId | null) => void;
 }) {
-  const t = useT(studio);
+  const t = useT(RIGHT_DICT);
   const active = doc.finish ?? "contemporary";
   const pack = finishPack(active);
   const name = (id: MaterialId) => { const k = `m.${id}`; const v = t(k); return v === k ? id.split(".").slice(-1)[0] : v; };

@@ -132,8 +132,8 @@ export function gate(c?: string) {
     const px = s * (W / 2 + 0.2);
     rb(g, [0.36, 1.85, 0.36], [px, 0, 0], pil, 0.012);
     rb(g, [0.38, 0.12, 0.38], [px, 0, 0], M("stone.sandstone"), 0.01);
-    rb(g, [0.44, 0.06, 0.44], [px, 1.85, 0], M("stone.sandstone"), 0.01);
-    rb(g, [0.36, 0.05, 0.36], [px, 1.91, 0], M("stone.sandstone"), 0.01);
+    rb(g, [0.44, 0.06, 0.44], [px, 1.85, 0], M("kerb"), 0.01);
+    rb(g, [0.36, 0.05, 0.36], [px, 1.91, 0], M("kerb"), 0.01);
     // wall light
     rb(g, [0.12, 0.2, 0.06], [px, 1.45, 0.21], M("metal.black"), 0.01);
     rb(g, [0.08, 0.14, 0.01], [px, 1.48, 0.24], glow("#FFE3B2", 1.6), 0.003);
@@ -148,8 +148,8 @@ export function wallSegment(c?: string) {
   rb(g, [3.0, 0.15, 0.24], [0, 0, 0], M("stone.sandstone"), 0.006);
   rb(g, [3.0, 1.3, 0.2], [0, 0.15, 0], m, 0.008);
   for (const s of [-1, 1]) rb(g, [0.3, 1.55, 0.3], [s * 1.35, 0, 0], m, 0.01);
-  rb(g, [3.06, 0.06, 0.28], [0, 1.45, 0], M("stone.sandstone"), 0.008);
-  for (const s of [-1, 1]) rb(g, [0.36, 0.07, 0.36], [s * 1.35, 1.55, 0], M("stone.sandstone"), 0.01);
+  rb(g, [3.06, 0.06, 0.28], [0, 1.45, 0], M("kerb"), 0.008);
+  for (const s of [-1, 1]) rb(g, [0.36, 0.07, 0.36], [s * 1.35, 1.55, 0], M("kerb"), 0.01);
   return g;
 }
 

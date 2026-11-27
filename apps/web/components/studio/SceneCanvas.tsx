@@ -10,6 +10,7 @@ import { libById } from "@/lib/scene/library";
 import { flatGeom, northAngle, plotGeom, sceneInfo } from "@/lib/scene/templates";
 import type { Envelope } from "@/lib/scene/bylaws";
 import type { WalkStop } from "@/lib/scene/fit";
+import { setWind } from "@/lib/scene/vegetation/wind";
 import { applyMetricUV, mergeStatic, setMaxAnisotropy, setRenderState, textureMemoryMB, textureReport } from "@/lib/scene/materials";
 import { SunRig, SKY_LAYER } from "./SunRig";
 import { lookAt } from "./render/look";
@@ -246,6 +247,7 @@ function Director({ runRef, R, ty }: { runRef: MutableRefObject<Run | null>; R: 
       cam.updateProjectionMatrix();
       const c = controls as unknown as OrbitLike | null;
       if (c) { c.enabled = true; c.update(); }
+      setWind(true);
       r.run.onDone();
     }
   }, 3);
@@ -270,11 +272,18 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
         const c = controls as unknown as OrbitLike | null;
         return c ? [c.target.x, c.target.z] : [0, 0];
       },
-      capture: () => { (pipe.current?.renderNow ?? (() => gl.render(get().scene, camera)))(); return gl.domElement; },
+      capture: () => {
+        // still frames are deterministic: no foliage sway (restored on the next task)
+        setWind(false);
+        (pipe.current?.renderNow ?? (() => gl.render(get().scene, camera)))();
+        setTimeout(() => setWind(true), 0);
+        return gl.domElement;
+      },
       renderHD: async (req) => {
         const cam = camera as THREE.PerspectiveCamera;
         const c = controls as unknown as OrbitLike | null;
         setHd(true);
+        setWind(false);
         // wait for the HD composer to mount (Lite has none) and settle
         for (let i = 0; i < 120 && !pipe.current?.composer(); i++) await new Promise((r) => requestAnimationFrame(r));
         for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
@@ -333,12 +342,14 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
           pipe.current?.resize();
           if (c && saved.target) { c.target.copy(saved.target); c.update(); }
           setFrameloop(loop);
+          setWind(true);
           setHd(false);
           invalidate();
         }
       },
       record: (run) => {
         const zoom = run.width < run.height ? 1.35 : 1.08;
+        setWind(false);
         runRef.current = { run, t0: -1, keys: pathKeys(run.kind, unit, R, ty), zoom, fov: 38 };
         invalidate();
       },
@@ -346,6 +357,7 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
         const r = runRef.current;
         if (!r) return;
         runRef.current = null;
+        setWind(true);
         const cam = camera as THREE.PerspectiveCamera;
         restoreSize();
         if (r.t0 >= 0) { cam.fov = r.fov; cam.updateProjectionMatrix(); }
@@ -387,15 +399,22 @@ function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: 
       if (bb.max.x < -g.W / 2 - 0.3) hl = Math.max(hl, bb.max.y);
     }
   });
-  const empty = template === "empty-plot" || box.isEmpty();
-  const top = empty ? 1.6 : Math.min(16, box.max.y);
   const side = hr > hl + 0.8 ? -1 : 1;
   const lamps = ((group.userData.lamps as Vec3[] | undefined) ?? []).slice();
-  // hero subject = the house itself (spec: it fills ~55-65% of the frame); an empty plot frames the plot
-  if (empty) return { subject: { x: 0, z: 0, w: g.W, d: g.D, h: top, side }, interior: false, lamps };
-  const bx = box.isEmpty() ? H.x : (box.min.x + box.max.x) / 2, bz = box.isEmpty() ? H.z : (box.min.z + box.max.z) / 2;
-  const bw = box.isEmpty() ? H.w : box.max.x - box.min.x, bd = box.isEmpty() ? H.d : box.max.z - box.min.z;
-  return { subject: { x: bx, z: bz, w: bw, d: bd, h: top, side }, interior: false, lamps };
+  if (template === "empty-plot") return { subject: { x: 0, z: 0, w: g.W, d: g.D, h: 1.6, side }, interior: false, lamps };
+  // builders merge by material, so mesh bounds span the whole street: measure the house height
+  // with a few vertical rays over its footprint instead
+  const ray = new THREE.Raycaster();
+  ray.far = 60;
+  let top = 0;
+  for (const fx of [-0.35, 0, 0.35]) for (const fz of [-0.35, 0, 0.35]) {
+    ray.set(new THREE.Vector3(H.x + fx * H.w, 40, H.z + fz * H.d), new THREE.Vector3(0, -1, 0));
+    const hit = ray.intersectObject(group, true).find((h) => !((h.object as THREE.Mesh).material as THREE.Material)?.transparent);
+    if (hit) top = Math.max(top, hit.point.y);
+  }
+  if (!top) top = box.isEmpty() ? 7 : Math.min(16, box.max.y);
+  // hero subject = the house itself (spec: it fills ~55-65% of the frame)
+  return { subject: { x: H.x, z: H.z, w: H.w, d: H.d, h: Math.min(16, top + 0.3), side }, interior: false, lamps };
 }
 
 function Template({ unit, doc, dollhouse, onFraming }: { unit: Unit; doc: SceneDoc; dollhouse: boolean; onFraming: (f: Framing) => void }) {

@@ -13,7 +13,7 @@ type P2 = [number, number];
 /** Extrude a side profile (x = along the car, y = up) across width w with a rounded bevel; mapped so profile x -> world +Z. */
 function sideExtrude(key: string, pts: () => THREE.Shape, w: number, bevelT: number, bevelS: number, seg = 5, taper?: (y: number) => number) {
   return cachedGeo(`veh|${key}|${w}|${bevelT}|${bevelS}|${taper ? "t" : ""}`, () => {
-    const g = new THREE.ExtrudeGeometry(pts(), { depth: w - 2 * bevelT, bevelEnabled: true, bevelThickness: bevelT, bevelSize: bevelS, bevelSegments: seg, curveSegments: 8 });
+    const g = new THREE.ExtrudeGeometry(pts(), { depth: w - 2 * bevelT, bevelEnabled: true, bevelThickness: bevelT, bevelSize: bevelS, bevelSegments: seg, curveSegments: 6 });
     g.translate(0, 0, -(w - 2 * bevelT) / 2);
     g.rotateY(-Math.PI / 2); // shape +x -> world +z
     if (taper) {
@@ -43,11 +43,11 @@ function wheel(g: THREE.Object3D, x: number, y: number, z: number, R: number, w:
   const rim = R * 0.66;
   const tyre = latheGeo(`tyre|${R}|${w}`, [
     [rim, -w / 2], [R - 0.03, -w / 2], [R - 0.008, -w / 2 + 0.02], [R, -w / 2 + 0.05], [R, w / 2 - 0.05], [R - 0.008, w / 2 - 0.02], [R - 0.03, w / 2], [rim, w / 2], [rim, -w / 2],
-  ], 18);
+  ], 16);
   put(g, tyre, dye("paint.charcoal", "#1C1C1E"), [x, y, z], [0, 0, Math.PI / 2]);
   const alloy = M("metal.brushed");
   // rim barrel + dish, facing outward
-  const dish = latheGeo(`dish|${R}`, [[0, 0.0], [rim * 0.25, 0.0], [rim * 0.3, 0.012], [rim * 0.95, 0.02], [rim, 0.0], [rim, -0.08], [0, -0.06]], 16);
+  const dish = latheGeo(`dish|${R}`, [[0, 0.0], [rim * 0.25, 0.0], [rim * 0.3, 0.012], [rim * 0.95, 0.02], [rim, 0.0], [rim, -0.08], [0, -0.06]], 12);
   put(g, dish, dye("metal.brushed", "#6E7276"), [x + side * (w / 2 - 0.04), y, z], [0, 0, -side * Math.PI / 2]);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
@@ -56,7 +56,6 @@ function wheel(g: THREE.Object3D, x: number, y: number, z: number, R: number, w:
     sp.rotation.set(a, 0, 0);
   }
   put(g, rcylGeo(rim * 0.22, 0.03, 0.008, 10), alloy, [x + side * (w / 2 - 0.04), y, z], [0, 0, -side * Math.PI / 2]);
-  put(g, torusGeo(rim * 0.98, 0.012, 4, 20), alloy, [x + side * (w / 2 - 0.02), y, z], [0, Math.PI / 2, 0]);
   // brake disc behind
   put(g, cylGeo(rim * 0.8, rim * 0.8, 0.012, 12), M("metal.brushed"), [x + side * (w / 2 - 0.1), y, z], [0, 0, -side * Math.PI / 2]);
 }
@@ -130,7 +129,7 @@ function car(spec: CarSpec, paint: Mat) {
     const hl = rb(g, [0.44, 0.12, 0.1], [0, 0, 0], trim, 0.04);
     const lz = surf(lx, F.lampY, 1) - 0.035;
     hl.position.set(lx, F.lampY, lz); hl.rotation.y = -s * 0.28;
-    const lens = rb(g, [0.34, 0.075, 0.02], [0, 0, 0], chrome, 0.025);
+    const lens = rb(g, [0.34, 0.075, 0.02], [0, 0, 0], chrome, 0.015);
     lens.position.set(lx - s * 0.02, F.lampY + 0.005, lz + 0.05); lens.rotation.y = -s * 0.28;
     const drl = rb(g, [0.4, 0.018, 0.02], [0, 0, 0], glow("#F4F7FF", 1.6), 0.008);
     drl.position.set(lx, F.lampY - 0.05, lz + 0.045); drl.rotation.y = -s * 0.28;

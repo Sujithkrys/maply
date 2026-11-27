@@ -46,7 +46,7 @@ export default function OutputsPage() {
                 return (
                   <Link key={x.id} href={outputHref(x.service, x.unitId)} className={o.card}>
                     <div className={o.thumb}>
-                      <span className={o.svcTag}>{x.service}</span>
+                      {p && <span className={o.svcTag}>{p.locality}</span>}
                       <span className={o.thumbIcon}><Icon name={SERVICE_ICON[x.service]} size={22} /></span>
                       <Cr n={f.num(x.credits)} />
                     </div>

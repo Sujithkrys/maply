@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { faceFrame, type Kit, type Mref, type V3 } from "@/lib/scene/arch/kit";
-import { DIM, hipRoof, ring, wallLight, type Rect } from "@/lib/scene/arch/elements";
+import { DIM, ring, wallLight, type Rect } from "@/lib/scene/arch/elements";
 import type { ArchMats } from "@/lib/scene/arch/finish";
 import type { MaterialId } from "@/lib/scene/materials";
 
@@ -222,152 +222,264 @@ export function compound(k: Kit, C: CompoundSpec) {
 /* ---------------- road & context ---------------- */
 export interface ContextSpec {
   W: number; D: number; roadM: number; sideRoad: -1 | 0 | 1;
-  /** neighbour houses (false on the empty-plot template keeps it calm) */
+  /** neighbour houses (false keeps the street empty) */
   neighbours?: boolean;
   seed: number;
 }
 export const FOOTPATH = 1.5, KERB = 0.15;
 
-/** ground, roads with kerbs, footpaths, markings, neighbours */
+/**
+ * Street cross-section inside the road's right of way, from the plot boundary outwards:
+ * footpath | lawn verge (street trees) | kerb | carriageway | kerb | verge | footpath.
+ * The asphalt is the layout's carriageway (~62% of the road width, 5.5–8 m) so the street reads calm and green.
+ */
+export function streetSection(roadM: number) {
+  const cw = Math.min(8, Math.max(5.5, roadM * 0.62));
+  const verge = Math.max(0.6, (roadM - cw) / 2);
+  const half = FOOTPATH + verge + KERB;
+  return { cw, verge, half, row: 2 * half + cw };
+}
+
+/* the context is an "architectural model": warm off-white massing, soft sage trees; the hero is in full colour */
+const MODEL: Mref[] = [{ id: "paint.white", tint: "#F3EADC" }, { id: "paint.white", tint: "#EFE6D8" }, { id: "paint.white", tint: "#F5EEE3" }];
+const MODEL_TRIM: Mref = { id: "paint.white", tint: "#E4DACA" };
+const MODEL_ROOF: Mref = { id: "paint.white", tint: "#E0D7C9" };
+const MODEL_PAVE: Mref = { id: "paver.grey", tint: "#F2E9DA" };
+const FOOT_PAVE: Mref = { id: "paver.grey", tint: "#F6EEE2" };
+const TREE: Mref[] = [{ id: "paint.white", tint: "#7F9C69" }, { id: "paint.white", tint: "#8EA877" }, { id: "paint.white", tint: "#9AB083" }];
+const TREE_FAR: Mref[] = [{ id: "paint.white", tint: "#9DB08E" }, { id: "paint.white", tint: "#A9BA99" }];
+
+const BLOB_LO = new THREE.IcosahedronGeometry(1, 1);
+const BLOB_HI = new THREE.IcosahedronGeometry(1, 2);
+
+/** a soft "model" tree: slim trunk + 3 overlapping canopy blobs (≈ 300 tris far, ≈ 1k near) */
+export function modelTree(k: Kit, x: number, z: number, h: number, r: () => number, tone: Mref, near = false, y = 0) {
+  const geo = near ? BLOB_HI : BLOB_LO;
+  k.cyl("bark", [x, y, z], Math.max(0.08, h * 0.022), h * 0.5, { seg: 7, ratio: 0.7 });
+  const cr = h * (0.26 + r() * 0.05);
+  const cy = y + h - cr * 0.95;
+  const blob = (dx: number, dy: number, dz: number, s: number) => {
+    const T = new THREE.Matrix4().compose(new THREE.Vector3(x + dx, cy + dy, z + dz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6, 0)), new THREE.Vector3(s, s * 0.82, s));
+    k.geo(tone, geo, T);
+  };
+  blob(0, 0, 0, cr);
+  const a = r() * Math.PI * 2;
+  blob(Math.cos(a) * cr * 0.55, -cr * 0.3, Math.sin(a) * cr * 0.55, cr * 0.72);
+  blob(Math.cos(a + 2.4) * cr * 0.5, -cr * 0.22, Math.sin(a + 2.4) * cr * 0.5, cr * 0.66);
+}
+
+/** ground, street (footpaths, verges, trees), the park across the road, neighbours and a soft tree-line horizon */
 export function context(k: Kit, S: ContextSpec) {
   const { W, D, roadM, sideRoad } = S;
   const EXT = 70;
-  const fz0 = D / 2, fz1 = D / 2 + FOOTPATH, rz0 = fz1 + KERB, rz1 = rz0 + roadM;
-  // side road x-range (corner plots)
-  const sx0 = sideRoad ? (sideRoad > 0 ? W / 2 + FOOTPATH + KERB : -W / 2 - FOOTPATH - KERB - roadM) : 0;
-  const sx1 = sideRoad ? sx0 + roadM : 0;
-  // ground (earth) under everything except the roads
-  for (const [z0, z1] of [[-EXT, rz0 - 0.01], [rz1 + 0.01, EXT]]) {
-    if (!sideRoad) k.plane("plaster.texture", -EXT, z0, EXT, z1, -0.02);
-    else { k.plane("plaster.texture", -EXT, z0, sx0 - 0.01, z1, -0.02); k.plane("plaster.texture", sx1 + 0.01, z0, EXT, z1, -0.02); }
-  }
-  // main road
-  k.plane("asphalt", -EXT, rz0, EXT, rz1, -0.05);
-  const runX = (a: number, b: number, fn: (a: number, b: number) => void) => {
-    if (!sideRoad) return fn(a, b);
-    const c0 = sx0 - FOOTPATH - KERB, c1 = sx1 + FOOTPATH + KERB;
-    if (a < c0) fn(a, Math.min(b, c0));
-    if (b > c1) fn(Math.max(a, c1), b);
-  };
-  // footpaths both sides + kerbs
-  for (const [p0, p1, kz0, kz1] of [[fz0, fz1, fz1, rz0], [rz1 + KERB, rz1 + KERB + FOOTPATH, rz1, rz1 + KERB]] as [number, number, number, number][]) {
-    runX(-EXT, EXT, (a, b) => {
-      k.span("paver.grey", [a, -0.02, p0], [b, 0.1, p1], { cast: false });
-      k.span("kerb", [a, -0.05, kz0], [b, 0.15, kz1], { c: 0.01, cast: false });
-    });
-  }
-  // centre dashes + edge lines
-  for (let x = -EXT + 1; x < EXT - 3; x += 6) {
-    if (sideRoad && x + 3 > sx0 - 1 && x < sx1 + 1) continue;
-    k.plane("paint.white", x, (rz0 + rz1) / 2 - 0.06, x + 3, (rz0 + rz1) / 2 + 0.06, -0.045);
-  }
-  runX(-EXT, EXT, (a, b) => { k.plane("paint.white", a, rz0 + 0.25, b, rz0 + 0.35, -0.045); k.plane("paint.white", a, rz1 - 0.35, b, rz1 - 0.25, -0.045); });
-  if (sideRoad) {
-    k.plane("asphalt", sx0, -EXT, sx1, rz0 - 0.001, -0.05);
-    k.plane("asphalt", sx0, rz1 + 0.001, sx1, EXT, -0.05);
-    // footpaths + kerbs along the side road, both sides, on both sides of the main road
-    for (const [za, zb] of [[-EXT, rz0], [rz1, EXT]]) {
-      for (const [a, b] of [[sx0 - KERB - FOOTPATH, sx0 - KERB], [sx1 + KERB, sx1 + KERB + FOOTPATH]]) k.span("paver.grey", [a, -0.02, za], [b, 0.1, zb], { cast: false });
-      for (const [a, b] of [[sx0 - KERB, sx0], [sx1, sx1 + KERB]]) k.span("kerb", [a, -0.05, za], [b, 0.15, zb], { c: 0.01, cast: false });
-    }
-    for (let z = -EXT + 1; z < rz0 - 3; z += 6) k.plane("paint.white", (sx0 + sx1) / 2 - 0.06, z, (sx0 + sx1) / 2 + 0.06, z + 3, -0.045);
-  }
-  // street-tree hooks along the front footpath (library agent places trees here)
-  for (const x of [-W / 2 - 4.5, W / 2 + 4.5, -W * 1.5 - 4, W * 1.5 + 4]) if (!sideRoad || x * sideRoad < W / 2) k.treeSpots.push([x, 0.1, (fz0 + fz1) / 2]);
+  const st = streetSection(roadM);
+  const { cw, verge, half, row } = st;
+  const ma = D / 2, mb = D / 2 + row; // main road right of way (z)
+  // side road right of way (x) for corner plots
+  const sa = sideRoad > 0 ? W / 2 : -W / 2 - row, sb = sa + row;
+  const tr = rng(S.seed + 17);
 
-  // across the main road: a layout park (lawn, hedge behind a low railing wall, shrubs) instead of bare ground
-  const pz0 = rz1 + KERB + FOOTPATH, pz1 = pz0 + 24;
-  const pr = rng(S.seed + 99);
-  runX(-EXT + 4, EXT - 4, (a, b) => {
-    k.plane("grass.lawn", a, pz0 + 0.3, b, pz1, 0.004);
-    k.span("plaster.texture", [a, 0, pz0 + 0.05], [b, 0.6, pz0 + 0.25]);
-    k.span("concrete.exposed", [a, 0.6, pz0], [b, 0.66, pz0 + 0.3], { c: 0.008 });
-    for (let x = a + 0.1; x < b - 0.1; x += 2.5) k.span("metal.black", [x, 0.66, pz0 + 0.13], [x + 0.04, 1.3, pz0 + 0.17]);
-    k.span("metal.black", [a, 1.26, pz0 + 0.12], [b, 1.3, pz0 + 0.18]);
-    hedge(k, [a + 0.2, 0, pz0 + 0.5], [b - 0.2, 0, pz0 + 1.2], 1.0);
-    for (let x = a + 3; x < b - 3; x += 7 + pr() * 4) {
-      shrub(k, x, 0, pz0 + 3 + pr() * 4, 1.2 + pr() * 0.8, pr);
-      k.treeSpots.push([x + 2, 0, pz0 + 4 + pr() * 6]);
+  // ground (lawn) everywhere outside the rights of way
+  const groundZ = (z0: number, z1: number) => {
+    if (!sideRoad) k.plane("grass.lawn", -EXT, z0, EXT, z1, -0.02);
+    else { k.plane("grass.lawn", -EXT, z0, sa, z1, -0.02); k.plane("grass.lawn", sb, z0, EXT, z1, -0.02); }
+  };
+  groundZ(-EXT, ma); groundZ(mb, EXT);
+
+  // run a band along x, cut at the side road's right of way
+  const runX = (fn: (a: number, b: number) => void) => {
+    if (!sideRoad) return fn(-EXT, EXT);
+    fn(-EXT, sa); fn(sb, EXT);
+  };
+  // one side of a street: bands at offsets [o0,o1] from the plot-side edge of the right of way
+  type Band = [number, number, "foot" | "verge" | "kerb"];
+  const bandsFrom = (o: number, dir: 1 | -1): Band[] => {
+    const f = (a: number, b: number) => (dir > 0 ? [o + a, o + b] : [o + row - b, o + row - a]) as [number, number];
+    return [[...f(0, FOOTPATH), "foot"], [...f(FOOTPATH, FOOTPATH + verge), "verge"], [...f(FOOTPATH + verge, half), "kerb"]] as Band[];
+  };
+  const bandBox = (kind: Band[2], x0: number, x1: number, z0: number, z1: number) => {
+    if (kind === "foot") k.span(FOOT_PAVE, [x0, -0.02, z0], [x1, 0.1, z1], { cast: false });
+    else if (kind === "verge") {
+      k.span("soil", [x0, -0.02, z0], [x1, 0.07, z1], { cast: false });
+      k.plane("grass.lawn", x0, z0, x1, z1, 0.08);
+    } else k.span("kerb", [x0, -0.05, z0], [x1, 0.15, z1], { c: 0.01, cast: false });
+  };
+  // main road: both sides' bands + carriageway + centre dashes
+  for (const [a, b, kind] of [...bandsFrom(ma, 1), ...bandsFrom(ma, -1)]) runX((x0, x1) => bandBox(kind, x0, x1, a, b));
+  const c0 = ma + half, c1 = c0 + cw;
+  k.plane("asphalt", -EXT, c0, EXT, c1, -0.05);
+  for (let x = -EXT + 1; x < EXT - 3; x += 7) {
+    if (sideRoad && x + 3 > sa && x < sb) continue;
+    k.plane("paint.white", x, (c0 + c1) / 2 - 0.05, x + 2.5, (c0 + c1) / 2 + 0.05, -0.045);
+  }
+  if (sideRoad) {
+    const s0 = sa + half, s1 = s0 + cw;
+    for (const [a, b, kind] of [...bandsFrom(sa, 1), ...bandsFrom(sa, -1)]) {
+      bandBox(kind, a, b, -EXT, ma);
+      bandBox(kind, a, b, mb, EXT);
     }
-    // a walking path through the park
-    k.span("paver.grey", [a, -0.01, pz0 + 9], [b, 0.02, pz0 + 10.6], { cast: false });
+    k.plane("asphalt", s0, -EXT, s1, c0 - 0.001, -0.0505);
+    k.plane("asphalt", s0, c1 + 0.001, s1, EXT, -0.0505);
+    for (let z = -EXT + 1; z < ma - 3; z += 7) k.plane("paint.white", (s0 + s1) / 2 - 0.05, z, (s0 + s1) / 2 + 0.05, z + 2.5, -0.045);
+    // the junction: paved corners outside the two carriageways
+    for (const [x0, x1] of [[sa, s0], [s1, sb]]) for (const [z0, z1] of [[ma, c0], [c1, mb]]) k.span(FOOT_PAVE, [x0, -0.02, z0], [x1, 0.1, z1], { cast: false });
+  }
+
+  // street trees on the plot-side verge: a regular rhythm that keeps the hero frontage clear (library neems),
+  // the far verge gets soft model trees outside the front-elevation corridor
+  const vz = ma + FOOTPATH + verge / 2;
+  const clearOf = (x: number) => !sideRoad || x < sa - 1.5 || x > sb + 1.5;
+  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const x = sx * (W / 2 + 3 + i * 9);
+    if (!clearOf(x)) continue;
+    k.prop(i % 2 ? "ashoka" : "neem", [x, 0.08, vz], tr() * 6, i === 0 ? 1 : 0.9 + tr() * 0.15);
+    k.treeSpots.push([x, 0.08, vz]);
+  }
+  const vzFar = mb - FOOTPATH - verge / 2;
+  for (let x = -EXT + 8 + tr() * 3; x < EXT - 8; x += 8 + tr() * 2) {
+    if (Math.abs(x) < W / 2 + 5 || !clearOf(x)) continue;
+    modelTree(k, x, vzFar, 6 + tr() * 1.5, tr, TREE[Math.floor(tr() * TREE.length)], false, 0.08);
+  }
+  if (sideRoad) {
+    // side-road verge trees (plot side), skipping the junction
+    const vx = sa + (sideRoad > 0 ? FOOTPATH + verge / 2 : row - FOOTPATH - verge / 2);
+    for (let z = ma - 4; z > -EXT + 6; z -= 9) k.prop(z === ma - 4 ? "neem" : "ashoka", [vx, 0.08, z], tr() * 6, 0.95);
+  }
+
+  // two parked two-wheelers at the kerb in front of the neighbours
+  const kz = ma + FOOTPATH + verge + KERB + 0.55;
+  for (const [x, rot] of [[-(W * 1.05), 0.5], [W * 1.55 + 1.2, -0.45]] as [number, number][]) if (clearOf(x)) k.prop("scooter", [x, -0.05, kz], rot, 1);
+
+  // across the main road: the layout park (low wall + railing, hedge, lawn, a path loop, tree clumps away from the front-elevation corridor)
+  const pz0 = mb, pz1 = pz0 + 28;
+  const pr = rng(S.seed + 99);
+  runX((a, b) => {
+    a += 0.2; b -= 0.2;
+    k.plane("grass.lawn", a, pz0 + 0.3, b, pz1, 0.004);
+    k.span(MODEL[0], [a, 0, pz0 + 0.05], [b, 0.55, pz0 + 0.25]);
+    k.span(MODEL_TRIM, [a, 0.55, pz0], [b, 0.61, pz0 + 0.3], { c: 0.008 });
+    for (let x = a + 0.1; x < b - 0.1; x += 2.5) k.span("metal.black", [x, 0.61, pz0 + 0.13], [x + 0.04, 1.15, pz0 + 0.17]);
+    k.span("metal.black", [a, 1.11, pz0 + 0.12], [b, 1.15, pz0 + 0.18]);
+    hedge(k, [a + 0.2, 0, pz0 + 0.5], [b - 0.2, 0, pz0 + 1.2], 0.9);
+    k.span(MODEL_PAVE, [a, -0.01, pz0 + 6], [b, 0.025, pz0 + 7.6], { cast: false });
+    for (let x = a + 3; x < b - 3; x += 6 + pr() * 4) {
+      if (Math.abs(x) < W / 2 + 6) continue;
+      const z = pz0 + 9 + pr() * 12;
+      modelTree(k, x, z, 7 + pr() * 3, pr, TREE[Math.floor(pr() * TREE.length)]);
+      if (pr() < 0.5) modelTree(k, x + 2.5, z + 3 + pr() * 2, 6 + pr() * 2, pr, TREE[Math.floor(pr() * TREE.length)]);
+      if (pr() < 0.6) shrub(k, x - 1.5, 0, pz0 + 3 + pr() * 1.5, 1.1 + pr() * 0.6, pr);
+    }
   });
+  // distant soft tree-line closing the horizon (beyond the park, behind the rear lots, past the street ends)
+  const lineZ = (z: number, dz: number) => {
+    for (let x = -EXT + 4; x < EXT - 4; x += 6 + tr() * 4) modelTree(k, x, z + dz * tr(), 10 + tr() * 4, tr, TREE_FAR[Math.floor(tr() * TREE_FAR.length)]);
+  };
+  lineZ(pz1 + 2, 6);
+  lineZ(-1.5 * D - 5, -6);
+  for (const sx of [-1, 1]) {
+    const x0 = sx * (2.5 * W + 4);
+    for (let z = -1.5 * D; z < ma - 1; z += 6 + tr() * 4) {
+      if (sideRoad && (x0 > sa - 2 && x0 < sb + 2)) continue;
+      modelTree(k, x0 + sx * tr() * 4, z, 8 + tr() * 4, tr, TREE_FAR[Math.floor(tr() * TREE_FAR.length)]);
+    }
+  }
 
   if (S.neighbours === false) return;
   const r = rng(S.seed);
-  const lots: [number, number, boolean][] = []; // centre x, centre z, faces main road
-  for (const ix of [-2, -1, 1, 2]) lots.push([ix * W, 0, true]);
-  for (const ix of [-2, -1, 0, 1, 2]) lots.push([ix * W, -D, false]);
-  for (const [x, z, front] of lots) {
+  const front = Math.max(3.5, Math.min(5, D * 0.22));
+  for (const ix of [-2, -1, 1, 2]) {
+    const x = ix * W;
     if (sideRoad && Math.sign(x) === sideRoad) continue;
-    // the lots either side stay calm (flat roofs; the camera-side one single-storey) so the subject reads first
-    neighbour(k, x, z, W, D, front, r, z === 0 && Math.abs(x) <= W + 0.01 ? (x > 0 ? 1 : 2) : undefined);
+    // the lots either side stay single-storey and set back, so the hero reads first
+    neighbour(k, x, 0, W, D, 1, r, Math.abs(ix) === 1 ? 1 : 2, front + (Math.abs(ix) === 1 ? 0.8 : 0));
   }
-  if (sideRoad) {
-    // across the side road: one lot facing it
-    const x = sideRoad * (W / 2 + FOOTPATH * 2 + KERB * 2 + roadM + W / 2);
-    neighbour(k, x, 0, W, D, true, r);
+  for (const ix of [-2, -1, 0, 1, 2]) {
+    const x = ix * W;
+    if (sideRoad && Math.sign(x) === sideRoad && ix !== 0) continue;
+    neighbour(k, x, -D, W, D, -1, r, ix === 0 ? 1 : 2, front);
   }
+  if (sideRoad) neighbour(k, sideRoad > 0 ? sb + W / 2 : sa - W / 2, 0, W, D, 1, r, 1, front + 0.8);
 }
 
-/** a soft, neutral neighbour house: plot paving, compound wall, G+1/G+2 mass with windows, parapet */
-function neighbour(k: Kit, cx: number, cz: number, W: number, D: number, roadFront: boolean, r: () => number, maxFloors?: number) {
-  const paints: Mref[] = ["paint.warmWhite", "paint.greige", "plaster.texture", "paint.white"];
-  const wall = paints[Math.floor(r() * paints.length)];
-  const floors = Math.min(maxFloors ?? 2, r() < 0.3 ? 1 : 2);
-  const sb = 1.2, front = 2.6, rear = 1.2;
-  const hw = W - 2 * sb - r() * 0.8, hd = D - front - rear - r() * 1.5;
-  const hx = cx + (r() - 0.5) * 0.6;
-  const hz = cz + (D / 2 - front - hd / 2);
-  const R: Rect = { x0: hx - hw / 2, x1: hx + hw / 2, z0: hz - hd / 2, z1: hz + hd / 2 };
-  k.span("concrete.exposed", [cx - W / 2 + 0.1, -0.02, cz - D / 2 + 0.1], [cx + W / 2 - 0.1, 0.02, cz + D / 2 - 0.1], { cast: false });
-  if (roadFront) {
-    const zf = cz + D / 2 - 0.1;
-    const gx = cx + (r() - 0.5) * W * 0.3;
-    k.span(wall, [cx - W / 2, 0, zf - 0.1], [gx - 1.6, 1.5, zf + 0.1]);
-    k.span(wall, [gx + 1.6, 0, zf - 0.1], [cx + W / 2, 1.5, zf + 0.1]);
-    // bar gate (light, see-through) + a couple of shrubs behind the wall
-    k.span("metal.black", [gx - 1.6, 0.06, zf - 0.03], [gx + 1.6, 0.12, zf + 0.03]);
-    k.span("metal.black", [gx - 1.6, 1.38, zf - 0.03], [gx + 1.6, 1.44, zf + 0.03]);
-    for (let x = gx - 1.5; x < gx + 1.55; x += 0.16) k.span("metal.black", [x - 0.012, 0.12, zf - 0.012], [x + 0.012, 1.38, zf + 0.012], { cast: false });
-    for (const sx of [-1, 1]) if (Math.abs(gx + sx * 2.6 - cx) < W / 2 - 0.8) shrub(k, gx + sx * 2.6, 0, zf - 0.9, 0.9 + r() * 0.4, r);
+/**
+ * A soft "architectural model" neighbour: warm off-white massing (upper floor set back to a terrace),
+ * simple punched windows with trim and chajjas, a lawn front yard with a low wall, hedge and a model tree.
+ * face: +1 = front on +z (main road), -1 = front on -z (the rear lots face the next street).
+ */
+function neighbour(k: Kit, cx: number, cz: number, W: number, D: number, face: 1 | -1, r: () => number, floors: 1 | 2, front: number) {
+  const tone = MODEL[Math.floor(r() * MODEL.length)];
+  const sb = 1.3, rear = 1.6;
+  const hw = W - 2 * sb - r() * 0.6;
+  const hd = Math.min(D - front - rear, 10.5 + r() * 2.5);
+  const hx = cx + (r() - 0.5) * 0.5;
+  const zf = cz + face * D / 2; // lot frontage line
+  const zh = zf - face * front; // house front face
+  const R: Rect = face > 0 ? { x0: hx - hw / 2, x1: hx + hw / 2, z0: zh - hd, z1: zh } : { x0: hx - hw / 2, x1: hx + hw / 2, z0: zh, z1: zh + hd };
+  // lot: lawn, a paved drive to the house
+  k.plane("grass.lawn", cx - W / 2 + 0.12, cz - D / 2 + 0.12, cx + W / 2 - 0.12, cz + D / 2 - 0.12, 0.012);
+  const driveRight = r() < 0.5;
+  const gx = driveRight ? R.x1 - 1.5 : R.x0 + 1.5;
+  k.span(MODEL_PAVE, [gx - 1.35, 0, Math.min(zf, zh)], [gx + 1.35, 0.03, Math.max(zf, zh)], { cast: false });
+  // low front wall with a gate gap, a hedge just behind it showing over the top
+  const wz = zf - face * 0.12;
+  for (const [a, b] of [[cx - W / 2, gx - 1.5], [gx + 1.5, cx + W / 2]]) {
+    if (b - a < 0.3) continue;
+    k.span(tone, [a, 0, wz - 0.1], [b, 0.85, wz + 0.1]);
+    k.span(MODEL_TRIM, [a, 0.85, wz - 0.13], [b, 0.91, wz + 0.13]);
+    if (b - a > 1.2) hedge(k, [a + 0.25, 0, wz - face * 0.75], [b - 0.25, 0, wz - face * 0.25], 1.15);
   }
-  const H = 0.45 + floors * DIM.floor;
-  const sloped = maxFloors === undefined && r() < 0.3;
-  k.span("concrete.exposed", [R.x0 - 0.05, 0, R.z0 - 0.05], [R.x1 + 0.05, 0.45, R.z1 + 0.05]);
-  k.span(wall, [R.x0, 0.45, R.z0], [R.x1, H, R.z1]);
-  for (let f = 1; f <= floors; f++) {
-    const y = 0.45 + f * DIM.floor - 0.15;
-    k.span("paint.white", [R.x0 - 0.06, y, R.z0 - 0.06], [R.x1 + 0.06, y + 0.18, R.z1 + 0.06]);
+  // party hedges along the lot sides (front yard only)
+  for (const sx of [-1, 1]) {
+    const x = cx + sx * (W / 2 - 0.35);
+    hedge(k, [x - 0.25, 0, Math.min(zf, zh) + 0.2], [x + 0.25, 0, Math.max(zf, zh) - 0.2], 1.0);
   }
-  if (sloped) {
-    k.span("paint.white", [R.x0 - 0.02, H - 0.15, R.z0 - 0.02], [R.x1 + 0.02, H, R.z1 + 0.02]);
-    hipRoof(k, R, H, { tile: "roof.mangalore", fascia: "paint.white", soffit: "paint.white", pitchDeg: 24, overhang: 0.6 });
-  } else {
-    ring(k, wall, R, H, 0.95, 0.15);
-    k.plane("roof.membrane", R.x0 + 0.15, R.z0 + 0.15, R.x1 - 0.15, R.z1 - 0.15, H + 0.01);
+  // massing
+  const H1 = DIM.plinth + DIM.floor;
+  k.span(MODEL_TRIM, [R.x0 - 0.05, 0, R.z0 - 0.05], [R.x1 + 0.05, DIM.plinth, R.z1 + 0.05]);
+  k.span(tone, [R.x0, DIM.plinth, R.z0], [R.x1, H1, R.z1]);
+  let top = H1;
+  let R2: Rect | null = null;
+  if (floors === 2) {
+    // first floor set back from the front (a terrace) and pulled in on one side
+    const back = 2.2 + r() * 1.4, pull = r() < 0.5 ? hw * 0.22 : 0;
+    R2 = face > 0 ? { x0: R.x0 + (driveRight ? 0 : pull), x1: R.x1 - (driveRight ? pull : 0), z0: R.z0, z1: R.z1 - back }
+      : { x0: R.x0 + (driveRight ? 0 : pull), x1: R.x1 - (driveRight ? pull : 0), z0: R.z0 + back, z1: R.z1 };
+    k.span(MODEL_TRIM, [R.x0 - 0.08, H1 - 0.16, R.z0 - 0.08], [R.x1 + 0.08, H1 + 0.02, R.z1 + 0.08]);
+    k.span(tone, [R2.x0, H1, R2.z0], [R2.x1, H1 + DIM.floor, R2.z1]);
+    ring(k, tone, R, H1, 0.95, 0.15);
+    top = H1 + DIM.floor;
   }
-  // simple windows on every face: recessed dark glass + frame + sill + chajja (no holes, cheap)
-  const faces: [V3, "+x" | "-x" | "+z" | "-z", number][] = [
-    [[R.x0, 0, R.z1], "+z", hw], [[R.x1, 0, R.z0], "-z", hw], [[R.x1, 0, R.z1], "+x", hd], [[R.x0, 0, R.z0], "-x", hd],
-  ];
-  for (const [o, n, len] of faces) {
-    k.push(faceFrame(o, n));
-    for (let f = 0; f < floors; f++) {
-      const y0 = 0.45 + f * DIM.floor;
-      const nW = Math.max(1, Math.floor(len / 3.6));
+  const RT = R2 ?? R;
+  ring(k, tone, RT, top, 0.9, 0.15);
+  k.span(MODEL_TRIM, [RT.x0 - 0.03, top + 0.9, RT.z0 - 0.03], [RT.x1 + 0.03, top + 0.95, RT.z0 + 0.15]);
+  k.span(MODEL_TRIM, [RT.x0 - 0.03, top + 0.9, RT.z1 - 0.15], [RT.x1 + 0.03, top + 0.95, RT.z1 + 0.03]);
+  k.plane(MODEL_ROOF, RT.x0 + 0.15, RT.z0 + 0.15, RT.x1 - 0.15, RT.z1 - 0.15, top + 0.01);
+  if (R2) k.plane(MODEL_ROOF, R.x0 + 0.15, R.z0 + 0.15, R.x1 - 0.15, R.z1 - 0.15, H1 + 0.01);
+  // punched windows: tinted glass inset, a trim surround and a slim chajja
+  const win = (rect: Rect, y0: number) => {
+    const faces: [V3, "+x" | "-x" | "+z" | "-z", number][] = [
+      [[rect.x0, 0, rect.z1], "+z", rect.x1 - rect.x0], [[rect.x1, 0, rect.z0], "-z", rect.x1 - rect.x0],
+      [[rect.x1, 0, rect.z1], "+x", rect.z1 - rect.z0], [[rect.x0, 0, rect.z0], "-x", rect.z1 - rect.z0],
+    ];
+    for (const [o, n, len] of faces) {
+      k.push(faceFrame(o, n));
+      const nW = Math.max(1, Math.floor(len / 3.8));
       for (let i = 0; i < nW; i++) {
-        const ww = 1.2 + Math.round(r()) * 0.3;
+        const ww = 1.3 + Math.round(r()) * 0.4;
         const u = (len * (i + 0.5)) / nW - ww / 2;
-        k.span("metal.black", [u - 0.05, y0 + 0.85, 0], [u + ww + 0.05, y0 + 2.15, 0.03], { cast: false });
-        k.span("glass.tinted", [u, y0 + 0.9, 0.03], [u + ww, y0 + 2.1, 0.035], { cast: false });
-        k.span("concrete.exposed", [u - 0.08, y0 + 0.82, 0], [u + ww + 0.08, y0 + 0.87, 0.08], { cast: false });
-        if (f === floors - 1 || r() < 0.5) k.span("paint.white", [u - 0.15, y0 + 2.25, 0], [u + ww + 0.15, y0 + 2.33, 0.45]);
+        k.span(MODEL_TRIM, [u - 0.1, y0 + 0.8, 0], [u + ww + 0.1, y0 + 2.2, 0.04], { cast: false });
+        k.span("glass.tinted", [u, y0 + 0.9, 0.04], [u + ww, y0 + 2.1, 0.045], { cast: false });
+        k.span(MODEL_TRIM, [u - 0.25, y0 + 2.28, 0], [u + ww + 0.25, y0 + 2.36, 0.5]);
       }
+      k.pop();
     }
-    k.pop();
-  }
-  if (!sloped && r() < 0.5) k.cyl("paint.charcoal", [R.x1 - 1, H, R.z0 + 1], 0.55, 1.1, { seg: 14 });
+  };
+  win(R, DIM.plinth);
+  if (R2) win(R2, H1);
+  // greenery in front: a model tree in the yard + soft shrubs by the house
+  const tx = driveRight ? R.x0 + 1.4 : R.x1 - 1.4;
+  modelTree(k, tx, (zf + zh) / 2 - face * 0.3, 5.2 + r() * 1.6, r, TREE[Math.floor(r() * TREE.length)], true);
+  for (const s of [0.3, 0.62]) shrub(k, R.x0 + (R.x1 - R.x0) * s, 0, zh + face * 0.6, 0.9 + r() * 0.4, r);
 }
 
 /* ---------------- empty plot props ---------------- */

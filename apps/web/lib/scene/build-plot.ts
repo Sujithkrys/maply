@@ -6,7 +6,9 @@
 import * as THREE from "three";
 import type { Unit } from "@/lib/mock";
 import type { SceneDoc } from "@/lib/scene/types";
-import { Kit } from "@/lib/scene/arch/kit";
+import { Kit, type Prop, type PropKind } from "@/lib/scene/arch/kit";
+import { ashokaTree, bougainvillea, coconutPalm, neemTree, roundShrub } from "@/lib/scene/vegetation/trees";
+import { scooter } from "@/lib/scene/models/vehicles";
 import { archMats } from "@/lib/scene/arch/finish";
 import { compound, context } from "@/lib/scene/arch/site";
 import { PLOT_BUILDERS, canonical } from "@/lib/scene/arch/plots";
@@ -42,6 +44,29 @@ function boardMaterial(lines: string[]) {
   return m;
 }
 
+/* library items the kit asked for (street trees, flowering shrubs, parked two-wheelers): one prototype per
+   kind per build, cloned (shared geometry + materials); SceneCanvas merges them per material afterwards */
+const PROP_BUILD: Record<PropKind, (color?: string) => THREE.Group> = {
+  neem: neemTree, ashoka: ashokaTree, palm: coconutPalm, bougainvillea, shrub: roundShrub, scooter: (c) => scooter(c),
+};
+function addProps(root: THREE.Group, props: Prop[]) {
+  if (!props.length) return;
+  const g = new THREE.Group();
+  g.name = "props";
+  const proto = new Map<string, THREE.Group>();
+  for (const p of props) {
+    const key = `${p.kind}|${p.color ?? ""}`;
+    let src = proto.get(key);
+    if (!src) { src = PROP_BUILD[p.kind](p.color); proto.set(key, src); }
+    const o = src.clone();
+    o.position.set(...p.pos);
+    o.rotation.y = p.rotY;
+    o.scale.setScalar(p.scale);
+    g.add(o);
+  }
+  root.add(g);
+}
+
 export function buildPlot(unit: Unit, template: TemplateId, materials: SceneDoc["materials"], doc?: Partial<SceneDoc>) {
   const root = new THREE.Group();
   root.name = "plot";
@@ -64,6 +89,7 @@ export function buildPlot(unit: Unit, template: TemplateId, materials: SceneDoc[
   const out = PLOT_BUILDERS[tpl]({ k: ks, M, P: Pc, seed }) as { board?: { x: number; y: number; z: number; w: number; h: number } } | undefined;
   if (mirrored) ks.pop();
   root.add(ks.build("house"));
+  addProps(root, [...kc.props, ...ks.props]);
 
   if (out?.board) {
     const b = out.board;

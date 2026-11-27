@@ -52,9 +52,9 @@ const F = (id: MaterialId, tint?: string): Finish => (tint ? { id, tint } : { id
 
 const MODERN: InteriorScheme = {
   furnished: true,
-  paint: F("paint.white"),
+  paint: F("paint.warmWhite"),
   floor: {
-    living: F("tile.vitrified.800"), dining: F("tile.vitrified.800"), foyer: F("tile.vitrified.800"),
+    living: F("tile.vitrified.800", "#F6EEE4"), dining: F("tile.vitrified.800", "#F6EEE4"), foyer: F("tile.vitrified.800", "#F6EEE4"),
     kitchen: F("tile.vitrified.600"), bedroom: F("floor.wood.planks", "#F2E8DA"), master: F("floor.wood.planks", "#F2E8DA"),
     bath: F("tile.antiskid.300"), balcony: F("floor.wood.planks", "#C9B49A"), utility: F("tile.antiskid.300"), pooja: F("tile.marble.statuario"),
   },

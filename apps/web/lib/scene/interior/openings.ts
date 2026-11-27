@@ -120,7 +120,7 @@ function windowUnit(c: Ctx, o: Opening) {
     const u = o.a + (L * i) / n;
     lineRect(c, o.orient, o.c, u - 0.02, u + 0.02, mid - d, mid + d, y0 + p, y1 - p, F);
   }
-  lineRect(c, o.orient, o.c, o.a + p, o.b - p, mid - 0.004, mid + 0.004, y0 + p, y1 - p, o.y0 >= 1.5 ? { id: "glass.frosted" } : GLASS, { shadow: false });
+  lineRect(c, o.orient, o.c, o.a + p, o.b - p, mid - 0.004, mid + 0.004, y0 + p, y1 - p, GLASS, { shadow: false });
   // inner sill (stone) and outer drip sill
   const inner = o.pos && o.pos.kind !== "balcony" ? 1 : -1;
   const innerFace = inner > 0 ? pos : -neg, outerFace = inner > 0 ? -neg : pos;
@@ -208,19 +208,30 @@ function railings(c: Ctx) {
   const n0 = sgnIn * 0.1, n1 = sgnIn * (0.1 + pd);
   lineRect(c, "h", front.c, u0, u1, n0, n1, -0.025, ph, c.s.planter, { clip: false, round: 0.012 });
   lineRect(c, "h", front.c, u0 + 0.03, u1 - 0.03, n0 + sgnIn * 0.03, n1 - sgnIn * 0.03, ph - 0.04, ph - 0.01, SOIL, { clip: false, shadow: false });
+  // planting: alternating low leafy mounds and upright snake-plant blades
   const ico = new THREE.IcosahedronGeometry(1, 1);
-  const k = Math.max(3, Math.round(pw / 0.28));
-  for (let i = 0; i < k; i++) {
-    const u = u0 + 0.12 + ((pw - 0.24) * i) / Math.max(1, k - 1);
-    const rr = 0.15 + ((i * 37) % 5) * 0.015;
-    const g = ico.clone();
-    const ny = front.c + sgnIn * (0.1 + pd / 2);
-    g.applyMatrix4(new THREE.Matrix4().compose(
-      new THREE.Vector3(wx(c, u), ph + rr * 0.55, wz(c, ny)),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(i * 0.7, i * 1.3, 0)),
-      new THREE.Vector3(rr * 1.1, rr * 0.9, rr),
-    ));
+  const blade = new THREE.ConeGeometry(0.022, 1, 4, 1);
+  const ny = front.c + sgnIn * (0.1 + pd / 2);
+  const k = Math.max(3, Math.round(pw / 0.3));
+  const put = (g: THREE.BufferGeometry, x: number, y: number, z: number, rx: number, ry: number, rz: number, sx: number, sy: number, sz: number) => {
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)));
     c.b.add(g, LEAF);
+  };
+  for (let i = 0; i < k; i++) {
+    const u = u0 + 0.14 + ((pw - 0.28) * i) / Math.max(1, k - 1);
+    const X = wx(c, u), Z = wz(c, ny);
+    if (i % 2 === 0) {
+      for (let j = 0; j < 3; j++) {
+        const rr = 0.09 + ((i * 3 + j * 5) % 4) * 0.012;
+        const ox = (j - 1) * 0.07, oz = ((j * 7) % 3 - 1) * 0.05;
+        put(ico.clone(), X + ox, ph + rr * 0.7 + (j === 1 ? 0.05 : 0), Z + oz, i + j, j * 1.7, 0, rr * 1.15, rr * 0.85, rr);
+      }
+    } else {
+      for (let j = 0; j < 7; j++) {
+        const a = (j / 7) * Math.PI * 2, h = 0.38 + ((j * 13) % 5) * 0.05;
+        put(blade.clone(), X + Math.cos(a) * 0.04, ph + h / 2 - 0.02, Z + Math.sin(a) * 0.04, Math.sin(a) * 0.18, a, Math.cos(a) * 0.18, 1.6, h, 0.6);
+      }
+    }
   }
   void room;
 }

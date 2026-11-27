@@ -9,7 +9,8 @@ import type { Finish } from "@/lib/scene/interior/batch";
 import { CEIL, FACE, T_EXT, edgeNeighbours, edgesOf, openingsOn, rectsMinusOpenings, wallPieces, type Opening } from "@/lib/scene/interior/plan";
 import { faceOff, lineRect, prect, wallFrame, wpos, type Ctx } from "@/lib/scene/interior/kit";
 
-const CAP: Finish = { id: "paint.charcoal" };
+/** dollhouse wall-cut caps: a subtle warm dark section colour */
+export const CAP: Finish = { id: "paint.greige", tint: "#6B635B" };
 const SLAB: Finish = { id: "concrete.exposed" };
 const CEILING: Finish = { id: "paint.white" };
 const LED: Finish = { id: "led.warm" };
@@ -80,6 +81,45 @@ export function buildShell(c: Ctx) {
   }
 
   if (!c.dollhouse) buildCeilings(c);
+  buildLights(c);
+}
+
+/**
+ * Warm 3000K interior light: a few cheap point lights (no shadows), one per main room, tagged
+ * userData.interiorLight with their base intensity so night / Lite can scale or drop them.
+ * Dollhouse: low pools under the cut. Walls up: from the ceiling, brighter. Plus a dining pendant.
+ */
+const WARM = "#FFC88A";
+function buildLights(c: Ctx) {
+  // at most 5 lights (forward shading cost on phones): the biggest living / bedroom / kitchen spaces
+  const rooms = c.plan.rooms
+    .filter((r) => (r.kind === "living" || r.kind === "dining" || r.kind === "bedroom" || r.kind === "kitchen") && r.w * r.h > 6)
+    .sort((p, q) => q.w * q.h - p.w * p.h)
+    .slice(0, 5);
+  const y = c.dollhouse ? 2.3 : CEIL - 0.35;
+  for (const r of rooms) {
+    const area = r.w * r.h;
+    const base = (c.dollhouse ? 1.6 : 2.2) * Math.min(6, Math.max(1.5, area / 4));
+    const L = new THREE.PointLight(WARM, base, Math.max(r.w, r.h) * 1.1 + 1, 2);
+    L.position.set(...wpos(c, [r.x + r.w / 2, r.y + r.h / 2], y));
+    L.castShadow = false;
+    L.userData.interiorLight = true;
+    L.userData.baseIntensity = base;
+    c.b.extra(L);
+  }
+  if (c.dollhouse || !c.s.furnished) return;
+  // pendant cluster over the dining table
+  const din = c.plan.rooms.find((r) => r.kind === "dining");
+  if (!din) return;
+  const cx = din.x + din.w / 2, cy = din.y + din.h / 2;
+  const long = din.w >= din.h;
+  for (const k of [-1, 0, 1]) {
+    const p: [number, number] = long ? [cx + k * 0.45, cy] : [cx, cy + k * 0.45];
+    const top = CEIL, shadeY = 1.62;
+    c.b.cyl(0.004, top - shadeY - 0.2, wpos(c, p, shadeY + 0.2), { id: "metal.black" }, { seg: 6, shadow: false, clip: false, layer: "ceiling" });
+    c.b.cyl(0.16, 0.2, wpos(c, p, shadeY), { id: "brass" }, { seg: 24, rTop: 0.03, clip: false, layer: "ceiling" });
+    c.b.cyl(0.05, 0.02, wpos(c, p, shadeY - 0.005), LED, { seg: 16, shadow: false, clip: false, layer: "ceiling" });
+  }
 }
 
 /* ---------------- ceilings, cove, downlights, lights (Walk) ---------------- */
@@ -121,14 +161,6 @@ function buildCeilings(c: Ctx) {
         const px = r.x + (r.w * (i + 0.5)) / nx, py = r.y + (r.h * (j + 0.5)) / ny;
         b.cyl(0.04, 0.004, wpos(c, [px, py], CEIL - 0.004), LED, { ...ceil, seg: 12 });
       }
-    }
-    // soft warm fill light per habitable room (Walk only; tagged so Lite can drop them)
-    if (r.kind !== "utility" && r.kind !== "pooja" && r.w * r.h > 2.5) {
-      const L = new THREE.PointLight("#FFD9B0", r.kind === "bath" ? 2.5 : Math.min(9, 1.4 * r.w * r.h * 0.5), 0, 2);
-      L.position.set(...wpos(c, [r.x + r.w / 2, r.y + r.h / 2], CEIL - 0.45));
-      L.castShadow = false;
-      L.userData.interiorLight = true;
-      b.extra(L);
     }
   }
 }

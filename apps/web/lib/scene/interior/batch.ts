@@ -71,9 +71,11 @@ export class Batch {
     if (!g.getAttribute("normal")) g.computeVertexNormals();
     worldUV(g, !!o.uvSwap);
     const shadow = o.shadow ?? true, layer = o.layer ?? "main";
-    const k = `${fkey(f)}|${shadow ? 1 : 0}|${layer}`;
+    // one mesh per material (and layer): it casts shadows if any of its parts should
+    const k = `${fkey(f)}|${layer}`;
     let b = this.buckets.get(k);
     if (!b) { b = { f, shadow, layer, geos: [] }; this.buckets.set(k, b); }
+    b.shadow ||= shadow;
     b.geos.push(g);
   }
 
@@ -93,7 +95,7 @@ export class Batch {
     if (o.clip !== false && y0 + h > this.cut) h = this.cut - y0;
     if (h < 0.002 || w < 0.001 || d < 0.001) return 0;
     const r = Math.min(o.round ?? 0, w / 2 - 0.0005, h / 2 - 0.0005, d / 2 - 0.0005);
-    const geo = r > 0.002 ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d);
+    const geo = r > 0.002 ? new RoundedBoxGeometry(w, h, d, 1, r) : new THREE.BoxGeometry(w, h, d);
     const m = new THREE.Matrix4().makeTranslation(0, h / 2, 0);
     if (o.rotY) m.premultiply(new THREE.Matrix4().makeRotationY(o.rotY));
     m.premultiply(new THREE.Matrix4().makeTranslation(pos[0], y0, pos[2]));
@@ -135,6 +137,7 @@ export class Batch {
       g.add(mesh);
     }
     for (const e of this.extras) g.add(e);
+    if (typeof window !== "undefined" && (window as unknown as { __interiorDebug?: boolean }).__interiorDebug !== false) console.info(`[interior] ${name}: ${g.children.filter((c) => (c as THREE.Mesh).isMesh).length} meshes, ${triCount(g)} tris, ${this.extras.length} extras`);
     return g;
   }
 }

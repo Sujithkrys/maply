@@ -83,6 +83,10 @@ function boxUV(g: THREE.BufferGeometry) {
 
 interface Bucket { ref: Mref; cast: boolean; geos: THREE.BufferGeometry[] }
 
+/** library items (trees, flowering shrubs, two-wheelers) a builder asks for; build-plot instantiates them */
+export type PropKind = "neem" | "ashoka" | "palm" | "bougainvillea" | "shrub" | "scooter";
+export interface Prop { kind: PropKind; pos: V3; rotY: number; scale: number; color?: string }
+
 export class Kit {
   private frame = new THREE.Matrix4();
   private stack: THREE.Matrix4[] = [];
@@ -90,6 +94,7 @@ export class Kit {
   /** points of interest for other systems (night lights, street trees) */
   readonly lamps: V3[] = [];
   readonly treeSpots: V3[] = [];
+  readonly props: Prop[] = [];
   tris = 0;
 
   /* ---- frames ---- */
@@ -102,6 +107,13 @@ export class Kit {
   }
   /** world position of a local point (for lamps etc.) */
   world(p: V3): V3 { const v = new THREE.Vector3(...p).applyMatrix4(this.frame); return [v.x, v.y, v.z]; }
+
+  /** request a library item at a local point (world position + mirroring resolved here) */
+  prop(kind: PropKind, pos: V3, rotY = 0, scale = 1, color?: string) {
+    const mirrored = this.frame.determinant() < 0;
+    this.props.push({ kind, pos: this.world(pos), rotY: mirrored ? -rotY : rotY, scale, color });
+    return this;
+  }
 
   /* ---- recording ---- */
   geo(m: Mref, src: THREE.BufferGeometry, local?: THREE.Matrix4, o: AddOpts = {}) {

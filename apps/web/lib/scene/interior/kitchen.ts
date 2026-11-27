@@ -11,7 +11,7 @@ import { CEIL, FACE, edgesOf, freeSpans, openingsOn, rectsMinusOpenings, subtrac
 import { wallFrame, wpos, type Ctx, type WallFrame } from "@/lib/scene/interior/kit";
 
 const STEEL: Finish = { id: "metal.brushed" };
-const STEEL_IN: Finish = { id: "metal.brushed", tint: "#8C9094" };
+const STEEL_IN: Finish = STEEL;
 const CHROME: Finish = { id: "chrome" };
 const BLACK: Finish = { id: "metal.black" };
 const HOBTOP: Finish = { id: "quartz.black" };
@@ -222,7 +222,7 @@ function hob(c: Ctx, f: WallFrame, u: number) {
   }
   // chimney: hood + duct
   f.rect(u - 0.45, u + 0.45, 0, 0.5, 1.62, 1.74, BLACK, { round: 0.006 });
-  f.rect(u - 0.45, u + 0.45, 0.47, 0.5, 1.6, 1.62, { id: "glass.tinted" }, { shadow: false });
+  f.rect(u - 0.45, u + 0.45, 0.47, 0.5, 1.6, 1.62, BLACK, { shadow: false });
   f.rect(u - 0.15, u + 0.15, 0, 0.26, 1.74, CEIL, BLACK);
 }
 

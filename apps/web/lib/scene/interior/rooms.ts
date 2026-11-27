@@ -46,7 +46,7 @@ const BRASS: Finish = { id: "brass" };
 const MARBLE: Finish = { id: "tile.marble.statuario" };
 const SCREEN: Finish = { id: "quartz.black" };
 const BLACK: Finish = { id: "metal.black" };
-const BOOKS: Finish[] = [{ id: "paint.terracotta" }, { id: "paint.sage" }, { id: "paint.charcoal" }, { id: "fabric.linen.beige" }];
+const BOOKS: Finish[] = [{ id: "paint.charcoal" }, { id: "fabric.linen.beige" }, { id: "brass" }];
 
 export function buildFixtures(c: Ctx) {
   const list = FIXTURES[c.plan.type] ?? [];

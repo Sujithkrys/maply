@@ -11,7 +11,6 @@ import { wallFrame, wpos, type Ctx, type WallFrame } from "@/lib/scene/interior/
 import { floorTop } from "@/lib/scene/interior/shell";
 
 const CERAMIC: Finish = { id: "ceramic.white" };
-const CERAMIC_IN: Finish = { id: "ceramic.white", tint: "#DADDDF" };
 const CHROME: Finish = { id: "chrome" };
 const GLASS: Finish = { id: "glass.clear" };
 const LED: Finish = { id: "led.warm" };
@@ -138,7 +137,6 @@ function wcUnit(c: Ctx, room: Room, f: WallFrame, u: number) {
   // wall-hung bowl and seat
   f.rect(u - 0.18, u + 0.18, d0, d0 + 0.52, 0.12, 0.4, CERAMIC, { round: 0.11, clip: false });
   f.rect(u - 0.185, u + 0.185, d0 + 0.01, d0 + 0.5, 0.4, 0.43, CERAMIC, { round: 0.014, clip: false });
-  f.rect(u - 0.12, u + 0.12, d0 + 0.12, d0 + 0.42, 0.4305, 0.4315, CERAMIC_IN, { shadow: false, clip: false });
   // health faucet beside the WC
   f.rect(u + 0.3, u + 0.34, 0, 0.06, 0.62, 0.7, CHROME, { round: 0.008 });
 }
@@ -152,7 +150,6 @@ function vanityUnit(c: Ctx, room: Room, f: WallFrame, u: number) {
     f.rect(u - 0.3, u + 0.3, 0.46, 0.462, 0.6, 0.605, { id: "paint.charcoal" }, { shadow: false, clip: false });
     f.rect(u - 0.33, u + 0.33, 0, 0.48, 0.82, 0.84, s.counter, { round: 0.004, clip: false });
     f.rect(u - 0.22, u + 0.22, 0.1, 0.42, 0.84, 0.97, CERAMIC, { round: 0.05, clip: false });
-    f.rect(u - 0.18, u + 0.18, 0.14, 0.38, 0.971, 0.972, CERAMIC_IN, { shadow: false, clip: false });
     // mixer
     c.b.cyl(0.018, 0.26, wpos(c, f.at(u, 0.06), 0.84), CHROME, { seg: 12, clip: false });
     f.rect(u - 0.012, u + 0.012, 0.06, 0.2, 1.07, 1.095, CHROME, { round: 0.008, clip: false });
@@ -162,7 +159,6 @@ function vanityUnit(c: Ctx, room: Room, f: WallFrame, u: number) {
   } else {
     // wall-hung basin on a pedestal
     f.rect(u - 0.25, u + 0.25, 0, 0.42, 0.68, 0.84, CERAMIC, { round: 0.05, clip: false });
-    f.rect(u - 0.2, u + 0.2, 0.06, 0.36, 0.841, 0.842, CERAMIC_IN, { shadow: false, clip: false });
     f.rect(u - 0.09, u + 0.09, 0.02, 0.2, 0, 0.68, CERAMIC, { round: 0.04, clip: false });
     c.b.cyl(0.016, 0.14, wpos(c, f.at(u, 0.04), 0.84), CHROME, { seg: 10, clip: false });
     f.rect(u - 0.25, u + 0.25, 0.005, 0.012, 1.2, 1.8, CHROME, { shadow: false });
@@ -173,7 +169,7 @@ function towelRail(c: Ctx, f: WallFrame, u: number) {
   f.rect(u - 0.3, u + 0.3, 0.06, 0.08, 1.02, 1.04, CHROME, { round: 0.009 });
   for (const s of [-1, 1]) f.rect(u + s * 0.28 - 0.01, u + s * 0.28 + 0.01, 0, 0.07, 1.02, 1.04, CHROME);
   // folded towel
-  f.rect(u - 0.22, u + 0.22, 0.045, 0.095, 0.62, 1.045, { id: "fabric.linen.grey", tint: "#F4F1EC" }, { round: 0.015 });
+  f.rect(u - 0.22, u + 0.22, 0.045, 0.095, 0.62, 1.045, { id: "fabric.linen.beige" }, { round: 0.015 });
 }
 
 void openingsOn;

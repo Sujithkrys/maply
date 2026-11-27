@@ -1,5 +1,5 @@
 "use client";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Grid, OrbitControls, TransformControls } from "@react-three/drei";
@@ -72,6 +72,10 @@ interface Props {
   onHdChange?: (busy: boolean) => void;
   /** client viewer: no picking, no gizmos, objects are not clickable */
   readOnly?: boolean;
+  /** client viewer (readOnly): extra R3F nodes mounted inside the Canvas (tour camera, annotation pins) */
+  overlay?: ReactNode;
+  /** client viewer (readOnly): the framing subject the camera presets use, whenever it changes */
+  onFramingChange?: (f: Framing) => void;
 }
 
 type OrbitLike = THREE.EventDispatcher & {
@@ -82,7 +86,7 @@ type OrbitLike = THREE.EventDispatcher & {
 const EYE = 1.6;
 const WALK_FOV = 55;
 
-interface Framing { subject: Subject; interior: boolean; lamps?: Vec3[] }
+export interface Framing { subject: Subject; interior: boolean; lamps?: Vec3[] }
 function shotOf(preset: CamPreset, f: Framing, aspect: number): Shot {
   const kind = preset === "top" ? "top" : preset === "front" ? "front" : "iso";
   return shotFor(kind, f.subject, aspect, f.interior);
@@ -611,6 +615,8 @@ export default function SceneCanvas(p: Props) {
 
   const [framing, setFraming] = useState<Framing>(() => ({ subject: { x: 0, z: 0, w: info.bounds.w * 0.6, d: info.bounds.d * 0.6, h: 6 }, interior: unit.kind === "flat" }));
   const onFraming = useCallback((f: Framing) => setFraming((cur) => (JSON.stringify(cur) === JSON.stringify(f) ? cur : f)), []);
+  const onFramingChange = p.onFramingChange;
+  useEffect(() => { onFramingChange?.(framing); }, [framing, onFramingChange]);
   const focus = useMemo(() => {
     if (unit.kind === "flat") { const f = flatGeom(unit); return { x: 0, z: 0, half: Math.max(f.W, f.D) / 2 + 1 }; }
     const g = plotGeom(unit);
@@ -709,6 +715,7 @@ export default function SceneCanvas(p: Props) {
       <CompassSync compassRef={p.compassRef} north={northAngle(unit)} />
       <Pipeline tier={tier} hd={hd} aoRadius={unit.kind === "plot" ? 2.2 : 0.9} handle={pipe} />
       <Director runRef={runRef} R={R} ty={targetY} />
+      {p.readOnly && p.overlay}
       <ApiBridge apiRef={p.apiRef} unit={unit} R={R} ty={targetY} runRef={runRef} pipe={pipe} sunRef={sunRef} lite={lite} setHd={setHd} framing={framing} preset={p.cam.preset} userMoved={userMoved} night={look.night} />
     </Canvas>
   );

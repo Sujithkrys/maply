@@ -1,0 +1,39 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import type { Locale } from "@/lib/i18n";
+import { unitFromSlug } from "@/lib/mock";
+import { isFinishPack } from "@/lib/scene/materials";
+import { defaultDoc } from "@/lib/scene/templates";
+import { useApp } from "@/lib/store";
+import { TourViewer, type Mood, type TourCam } from "@/components/viewer/TourViewer";
+
+const CAMS: Record<string, TourCam> = { hero: "iso", iso: "iso", front: "front", top: "top", walk: "walk" };
+
+export default function DevViewer() {
+  const [q, setQ] = useState<URLSearchParams | null>(null);
+  useEffect(() => { setQ(new URLSearchParams(window.location.search)); }, []);
+  const saved = useApp((s) => s.scenes);
+  const branding = useApp((s) => s.branding);
+  const user = useApp((s) => s.user);
+  const unit = useMemo(() => (q ? unitFromSlug(q.get("unit") ?? "sunrise-meadows~42") : undefined), [q]);
+  const doc = useMemo(() => {
+    if (!unit) return null;
+    const base = saved[unit.id] ?? defaultDoc(unit);
+    const pack = q?.get("pack");
+    return isFinishPack(pack) ? { ...base, finish: pack } : base;
+  }, [unit, saved, q]);
+  if (!q) return null;
+  if (!unit || !doc) return <p style={{ padding: 24 }}>Unknown unit. Use ?unit=sunrise-meadows~42</p>;
+  const time = q.get("time");
+  const mood: Mood = time === "golden" || time === "night" ? time : "morning";
+  const lang = q.get("lang");
+  const L: Locale = lang === "hi" || lang === "te" ? lang : "en";
+  return (
+    <TourViewer
+      unit={unit} doc={doc} L={L}
+      broker={{ name: user?.name ?? "Ravi Kumar", agency: user?.agency ?? "Ravi Realty", color: branding.color, mark: branding.photo?.trim() || branding.logoText || "RR", phone: branding.whatsapp || user?.phone || "+91 98480 12345" }}
+      initial={{ mood, cam: CAMS[q.get("cam") ?? "hero"] ?? "iso", lite: q.get("lite") === "1" ? true : q.get("lite") === "0" ? false : undefined, intro: q.get("intro") !== "0", labels: q.get("labels") !== "0" }}
+      dev
+    />
+  );
+}

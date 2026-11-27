@@ -173,37 +173,85 @@ const TEX: Record<LeafKind, () => THREE.Texture> = {
       blade(c, W / 2, H * (0.95 - t * 0.8), s * (0.9 + r() * 0.4), W * (0.24 - t * 0.08), W * 0.1, hsl(i > 11 ? 330 : 100 + r() * 15, i > 11 ? 18 : 38 + r() * 15, 26 + r() * 10), { round: true });
     }
   }),
-  /** monstera deliciosa: heart-shaped leaf with slits and holes */
-  monstera: () => makeTex("monstera", 512, 512, [40, 80, 40], (c, W, H) => {
-    const cx = W / 2, by = H * 0.97, L = H * 0.92, w = W * 0.46;
-    c.save();
+  /**
+   * monstera deliciosa (mature split-leaf): broad heart-shaped blade with a deep basal sinus, slightly
+   * asymmetric pointed tip, curved lateral veins, deep pinnate splits running in from the margin between
+   * the veins and rows of oval fenestrations near the midrib. Glossy deep green, paler veins.
+   */
+  monstera: () => makeTex("monstera", 512, 512, [34, 72, 36], (c, W, H) => {
+    const r = rng(77);
+    const cx = W / 2, by = H * 0.985, L = H * 0.97, wMax = W * 0.485;
+    // blade half-width along the midrib (t = 0 base of the lobes, 1 tip); petiole attaches at t = 0.16
+    const hwAt = (t: number) => wMax * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.98)), 0.75) * (t > 0.55 ? 1 - Math.pow((t - 0.55) / 0.45, 2.2) * 0.98 : 1);
+    const Y = (t: number) => by - t * L;
+    const t0 = 0.16; // petiole attachment / sinus apex
+    // outline: right margin up to the tip, left margin down, notch to the sinus
     c.beginPath();
-    c.moveTo(cx, by - L * 0.1);
-    c.bezierCurveTo(cx + w * 0.3, by + L * 0.02, cx + w * 1.05, by - L * 0.2, cx + w, by - L * 0.5);
-    c.bezierCurveTo(cx + w * 0.95, by - L * 0.85, cx + w * 0.3, by - L * 1.0, cx, by - L);
-    c.bezierCurveTo(cx - w * 0.3, by - L * 1.0, cx - w * 0.95, by - L * 0.85, cx - w, by - L * 0.5);
-    c.bezierCurveTo(cx - w * 1.05, by - L * 0.2, cx - w * 0.3, by + L * 0.02, cx, by - L * 0.1);
-    const gr = c.createLinearGradient(cx - w, 0, cx + w, 0);
-    gr.addColorStop(0, hsl(132, 42, 24)); gr.addColorStop(0.5, hsl(126, 46, 33)); gr.addColorStop(1, hsl(132, 42, 25));
+    c.moveTo(cx, Y(t0));
+    for (let i = 0; i <= 40; i++) { const t = 0.02 + (i / 40) * 0.98; c.lineTo(cx + hwAt(t) * (1 + 0.04 * Math.sin(t * 7)), Y(t) - (t > 0.97 ? 0 : 0)); }
+    for (let i = 40; i >= 0; i--) { const t = 0.02 + (i / 40) * 0.98; c.lineTo(cx - hwAt(t) * (1 + 0.03 * Math.sin(t * 6 + 1)), Y(t)); }
+    // basal lobes fold in to the sinus
+    c.quadraticCurveTo(cx - wMax * 0.18, Y(0.0), cx - 4, Y(t0));
+    c.closePath();
+    const gr = c.createLinearGradient(cx - wMax, 0, cx + wMax, 0);
+    gr.addColorStop(0, hsl(138, 48, 20)); gr.addColorStop(0.45, hsl(132, 50, 27)); gr.addColorStop(0.5, hsl(128, 46, 30)); gr.addColorStop(0.55, hsl(132, 50, 27)); gr.addColorStop(1, hsl(138, 48, 21));
     c.fillStyle = gr; c.fill();
-    // slits from the margin toward the midrib, and small holes
-    c.globalCompositeOperation = "destination-out";
+    // gloss sheen toward the upper half
+    const sh = c.createRadialGradient(cx + wMax * 0.2, Y(0.6), 10, cx, Y(0.5), wMax * 1.1);
+    sh.addColorStop(0, "rgba(170,210,150,0.18)"); sh.addColorStop(1, "rgba(170,210,150,0)");
+    c.globalCompositeOperation = "source-atop"; c.fillStyle = sh; c.fillRect(0, 0, W, H);
+    // lateral veins: from the midrib, sweeping outward and toward the tip
+    const veins: { s: number; t: number; m: [number, number]; q: [number, number]; e: [number, number] }[] = [];
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        const t = 0.26 + i * 0.17, y = by - L * t;
-        c.beginPath();
-        c.moveTo(cx + s * w * 0.45, y - 3);
-        c.lineTo(cx + s * w * 1.2, y - L * 0.1 - 7);
-        c.lineTo(cx + s * w * 1.2, y - L * 0.1 + 4);
-        c.lineTo(cx + s * w * 0.45, y + 2);
-        c.closePath(); c.fill();
-        if (i > 0) { c.beginPath(); c.ellipse(cx + s * w * 0.25, y - 10, 5, 9, s * 0.5, 0, 7); c.fill(); }
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        const t = t0 + 0.02 + (i / (n - 1)) * 0.68 + (r() - 0.5) * 0.02;
+        const te = Math.min(0.97, t + 0.13 + i * 0.012);
+        const ex = cx + s * hwAt(te) * 1.08, ey = Y(te);
+        veins.push({ s, t, m: [cx, Y(t)], q: [cx + s * hwAt(t) * 0.45, Y(t + 0.03)], e: [ex, ey] });
       }
     }
+    const at = (v: (typeof veins)[number], u: number): [number, number] => {
+      const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, d = u * u;
+      return [a * v.m[0] + b * v.q[0] + d * v.e[0], a * v.m[1] + b * v.q[1] + d * v.e[1]];
+    };
     c.globalCompositeOperation = "source-atop";
-    c.strokeStyle = "rgba(190,220,150,0.45)"; c.lineWidth = 4;
-    c.beginPath(); c.moveTo(cx, by - L * 0.1); c.lineTo(cx, by - L * 0.98); c.stroke();
-    c.restore();
+    for (const v of veins) {
+      c.strokeStyle = "rgba(160,205,120,0.38)"; c.lineWidth = 2.2;
+      c.beginPath(); c.moveTo(...v.m); c.quadraticCurveTo(...v.q, ...v.e); c.stroke();
+    }
+    c.strokeStyle = "rgba(185,220,140,0.55)"; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(cx, Y(t0)); c.quadraticCurveTo(cx + 4, Y(0.6), cx + wMax * 0.04, Y(0.98)); c.stroke();
+    // splits (between neighbouring veins, from beyond the margin in toward the midrib) and fenestrations
+    c.globalCompositeOperation = "destination-out";
+    c.fillStyle = "#000";
+    for (const s of [-1, 1]) {
+      const vs = veins.filter((v) => v.s === s);
+      for (let i = 0; i < vs.length - 1; i++) {
+        const A = vs[i], B = vs[i + 1];
+        const mid = (u: number): [number, number] => { const p = at(A, u), q = at(B, u); return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
+        const gap = (u: number) => { const p = at(A, u), q = at(B, u); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+        // the lowest gaps and the tip stay whole on some leaves; most are split
+        const deep = i < 1 ? 0.62 : 0.32 + r() * 0.22;
+        const pts: [number, number][] = [];
+        const N = 10;
+        for (let k = 0; k <= N; k++) { const u = deep + ((1.15 - deep) * k) / N; pts.push(mid(u)); }
+        const wid = (k: number) => 1.6 + (k / N) * (k / N) * gap(1) * 0.22;
+        c.beginPath();
+        pts.forEach((p, k) => { const nx = (pts[Math.min(N, k + 1)][1] - pts[Math.max(0, k - 1)][1]), ny = -(pts[Math.min(N, k + 1)][0] - pts[Math.max(0, k - 1)][0]); const l = Math.hypot(nx, ny) || 1; const x = p[0] + (nx / l) * wid(k), y = p[1] + (ny / l) * wid(k); if (k) c.lineTo(x, y); else c.moveTo(x, y); });
+        for (let k = N; k >= 0; k--) { const p = pts[k]; const nx = (pts[Math.min(N, k + 1)][1] - pts[Math.max(0, k - 1)][1]), ny = -(pts[Math.min(N, k + 1)][0] - pts[Math.max(0, k - 1)][0]); const l = Math.hypot(nx, ny) || 1; c.lineTo(p[0] - (nx / l) * wid(k), p[1] - (ny / l) * wid(k)); }
+        c.closePath(); c.fill();
+        // fenestrations: one or two oval holes nearer the midrib, elongated along the veins
+        for (const u of deep > 0.45 ? [0.22, 0.42] : [0.18]) {
+          if (r() < 0.15) continue;
+          const p = mid(u), q = mid(u + 0.06), g = gap(u);
+          c.beginPath();
+          c.ellipse(p[0], p[1], Math.max(4, Math.hypot(q[0] - p[0], q[1] - p[1]) * 1.6), Math.max(2.5, g * 0.2), Math.atan2(q[1] - p[1], q[0] - p[0]), 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    }
+    c.globalCompositeOperation = "source-over";
   }),
   /** sansevieria blade: dark green with pale cross-bands and golden margins (opaque; geometry gives the outline) */
   snake: () => makeTex("snake", 128, 512, [40, 70, 35], (c, W, H) => {

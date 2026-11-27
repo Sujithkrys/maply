@@ -121,3 +121,13 @@ img, svg, canvas { display: block; }
   .no-print { display: none !important; }
   body { background: #fff; }
 }
+
+/* Indic scripts: monospace fonts and letter-spacing break conjunct shaping (e.g. Telugu "కి.మీ").
+   Redefine the label tokens inside any Indic-language subtree (app locale on <html>, or a client page/sheet with its own lang). */
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) {
+  --font-mono: var(--f-telugu), var(--f-deva), var(--f-dmsans), system-ui, sans-serif;
+  --label-mono: 500 12px/1.5 var(--f-dmsans), var(--f-telugu), var(--f-deva), system-ui, sans-serif;
+  --eyebrow: 400 12.5px/1.5 var(--f-dmsans), var(--f-telugu), var(--f-deva), system-ui, sans-serif;
+  --label-mono-ls: 0;
+  --eyebrow-ls: 0;
+}

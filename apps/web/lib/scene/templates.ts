@@ -220,12 +220,11 @@ const obj = (kind: string, x: number, z: number, rotationY = 0, color?: string):
 function plotDefaults(unit: Unit, template: TemplateId): SceneObject[] {
   const g = plotGeom(unit);
   const out: SceneObject[] = [];
-  const fz = g.D / 2 - 1.6;
-  out.push(obj("neem", -g.W / 2 + 2.2, fz - 0.4));
+  out.push(obj("neem", -g.W / 2 + 1.2, g.D / 2 + 0.35));
   out.push(obj("shrub", g.gate.x - g.gate.w / 2 - 1, g.D / 2 - 0.8));
   out.push(obj("shrub", g.gate.x + g.gate.w / 2 + 0.9, g.D / 2 - 0.8));
   if (template !== "empty-plot") {
-    if (g.W > 9) out.push(obj("car", g.gate.x, g.D / 2 - 2.6 - (g.D > 14 ? 0 : 0.2), Math.PI / 2));
+    if (g.W > 7) out.push(obj("car", Math.min(g.gate.x, g.W / 2 - 2.4), g.D / 2 - 1.55, Math.PI / 2));
     out.push(obj("palm", g.W / 2 - 1.1, -g.D / 2 + 1.2));
     out.push(obj("plantPot", g.house.x - g.house.w / 2 + 0.8, g.house.z + g.house.d / 2 + 0.5));
   }

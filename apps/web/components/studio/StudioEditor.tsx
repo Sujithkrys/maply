@@ -8,14 +8,14 @@ import { useT, formatNumber } from "@/lib/i18n";
 import { common } from "@/lib/i18n/dict/common";
 import { studio } from "@/lib/i18n/dict/studio";
 import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
-import { applyTemplate, newId, sceneInfo, templatesFor, type TemplateId } from "@/lib/scene/templates";
+import { applyTemplate, newId, sceneInfo, templateById, templatesFor, type TemplateId } from "@/lib/scene/templates";
 import { libById } from "@/lib/scene/library";
 import { applyOps, findFreeSpot, parseCommand, type SceneOp } from "@/lib/scene/ai";
-import { duskHour, hourLabel, sunAt, sunDir, sunMood, type SunState } from "@/lib/scene/sun";
+import { duskHour, hourLabel, sunAt, sunDir, type SunState } from "@/lib/scene/sun";
 import { plotEnvelope, templateFit, type TemplateFit } from "@/lib/scene/bylaws";
 import { firstStop, walkStops, wallClashes, type WalkStop } from "@/lib/scene/fit";
 import type { CamPreset, CanvasApi, PathKind } from "./SceneCanvas";
-import { composePng, downloadUrl, pickVideoMime, recordSceneVideo, type ExportMeta, type VideoAspect, type VideoJob, type VideoResult } from "./exporters";
+import { STILL_SIZE, composePng, downloadUrl, jpegUnder, pickVideoMime, pngBlob, recordSceneVideo, stillRenderSize, type ExportMeta, type StillFormat, type VideoAspect, type VideoJob, type VideoResult } from "./exporters";
 import { UiIcon } from "./icons";
 import { LibraryPanel, TemplatesPanel } from "./LeftPanels";
 import { InspectorPanel, MaterialsPanel } from "./RightPanels";
@@ -70,7 +70,6 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
   const info = useMemo(() => sceneInfo(unit, doc.template), [unit, doc.template]);
   const user = useApp((s) => s.user);
   const branding = useApp((s) => s.branding);
-  const dark = useApp((s) => s.theme) === "dark";
   const reraOk = !!project.rera?.trim();
 
   /* lite mode: auto on low-end devices, user can override (remembered per browser) */
@@ -81,10 +80,11 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
   const toggleLite = () => setLite((v) => { try { localStorage.setItem(LITE_KEY, v ? "0" : "1"); } catch { /* ignore */ } return !v; });
 
   /* sun and time of day */
-  const [sun, setSun] = useState<SunState>(() => ({ hour: 10, month: new Date().getMonth() }));
+  // default to the "hero light": the daytime hour that puts the most sun on the front facade
+  const [sun, setSun] = useState<SunState>(() => ({ hour: heroHour(unit, project.lat, project.lng, new Date().getMonth()), month: new Date().getMonth() }));
   const [sunOpen, setSunOpen] = useState(false);
   const sunPos = useMemo(() => sunAt(project.lat, project.lng, sun), [project.lat, project.lng, sun]);
-  const sunProps = useMemo(() => ({ dir: sunDir(unit, sunPos), mood: sunMood(sunPos.altDeg, dark) }), [unit, sunPos, dark]);
+  const sunProps = useMemo(() => ({ dir: sunDir(unit, sunPos), alt: sunPos.altDeg }), [unit, sunPos]);
   const dusk = useMemo(() => duskHour(project.lat, project.lng, sun.month), [project.lat, project.lng, sun.month]);
 
   /* setback envelope (plots) */
@@ -120,6 +120,16 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
   const vHost = useRef<HTMLDivElement | null>(null);
   useEffect(() => () => { vJob.current?.cancel(); }, []);
   useEffect(() => () => { if (vResult) URL.revokeObjectURL(vResult.url); }, [vResult]);
+
+  /* Render HD stills */
+  const [hdOpen, setHdOpen] = useState(false);
+  const [hdFmt, setHdFmt] = useState<StillFormat>("card");
+  const [hdProg, setHdProg] = useState<number | null>(null);
+  const [hdErr, setHdErr] = useState(false);
+  const [hdRes, setHdRes] = useState<{ url: string; jpg: Blob | null; jpgUrl: string; w: number; h: number } | null>(null);
+  const hdSig = useRef<{ cancelled: boolean } | null>(null);
+  useEffect(() => () => { if (hdRes) { URL.revokeObjectURL(hdRes.url); if (hdRes.jpgUrl) URL.revokeObjectURL(hdRes.jpgUrl); } }, [hdRes]);
+  useEffect(() => () => { if (hdSig.current) hdSig.current.cancelled = true; }, []);
 
   /* voice */
   const [listening, setListening] = useState(false);
@@ -173,7 +183,11 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
     setSelectedId(o.id);
     setTab("inspect");
   }, [doc.objects, info, commit]);
-  const setTemplate = (id: TemplateId) => { commit((d) => applyTemplate(unit, d, id)); setSelectedId(null); };
+  // switching template keeps the chosen finish pack and per-slot overrides
+  const setTemplate = (id: TemplateId) => {
+    commit((d) => { const n = applyTemplate(unit, d, id); return { ...n, finish: d.finish ?? n.finish, slots: d.slots ?? n.slots }; });
+    setSelectedId(null);
+  };
 
   // keyboard shortcuts
   useEffect(() => {
@@ -225,6 +239,48 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
       const out = composePng(src, meta());
       downloadUrl(out.toDataURL("image/png"), `maply-${unit.id.replace(":", "-")}-3d.png`);
     }, 120);
+  };
+
+  const renderHd = async () => {
+    const api = apiRef.current;
+    if (!api || !reraOk || hdProg !== null) return;
+    setSelectedId(null);
+    setSunOpen(false);
+    setHdErr(false);
+    setHdRes(null);
+    const m = meta();
+    const low = detectLowEnd();
+    const size = stillRenderSize(hdFmt, m, low ? 0.6 : 1);
+    const sig = { cancelled: false };
+    hdSig.current = sig;
+    setHdProg(0);
+    try {
+      // dev hook for review renders on software GL: window.__maplyHdFrames = 4
+      const devFrames = (window as unknown as { __maplyHdFrames?: number }).__maplyHdFrames;
+      const src = await api.renderHD({ ...size, frames: devFrames || (low ? 16 : 32), onProgress: (p) => setHdProg(p), signal: sig });
+      if (!src) { if (!sig.cancelled) setHdErr(true); return; }
+      const out = composePng(src, m);
+      const png = await pngBlob(out);
+      const jpg = await jpegUnder(out, STILL_SIZE[hdFmt].wa);
+      if (!png) { setHdErr(true); return; }
+      setHdRes({ url: URL.createObjectURL(png), jpg, jpgUrl: jpg ? URL.createObjectURL(jpg) : "", w: out.width, h: out.height });
+    } catch (e) {
+      console.error(e);
+      setHdErr(true);
+    } finally {
+      hdSig.current = null;
+      setHdProg(null);
+    }
+  };
+  const cancelHd = () => { if (hdSig.current) hdSig.current.cancelled = true; };
+  const closeHd = () => { cancelHd(); setHdOpen(false); };
+  const fileBase = `maply-${unit.id.replace(":", "-")}-${hdFmt}`;
+  const shareHd = async () => {
+    if (!hdRes?.jpg) return;
+    const file = new File([hdRes.jpg], `${fileBase}.jpg`, { type: "image/jpeg" });
+    const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+    if (nav.canShare?.({ files: [file] })) { try { await nav.share({ files: [file], title: meta().title }); } catch { /* user cancelled */ } }
+    else downloadUrl(hdRes.jpgUrl, `${fileBase}.jpg`);
   };
 
   const startVideo = () => {
@@ -338,7 +394,7 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
           <span className="cr" title={tc("credits.n", { n: credits })}>◆ {formatNumber(credits, locale)}</span>
           <button className="btn btn-outline btn-sm" onClick={saveNow}><UiIcon name={flash ? "check" : "save"} /><span className={styles.hideSm}>{flash ? t("tb.saved") : t("tb.save")}</span></button>
           {videoFmt && <button className="btn btn-outline btn-sm" onClick={() => setVideoOpen(true)} disabled={!reraOk} title={t("vid.title")}><UiIcon name="video" /><span className={styles.hideSm}>{t("tb.video")}</span></button>}
-          <button className="btn btn-primary btn-sm" onClick={exportPng} disabled={!reraOk} title={t("tb.export")} aria-label={t("tb.export")}><UiIcon name="image" /><span className={styles.hideSm}>{t("tb.export")}</span></button>
+          <button className="btn btn-primary btn-sm" onClick={() => setHdOpen(true)} disabled={!reraOk} title={t("tb.renderHint")} aria-label={t("tb.render")}><UiIcon name="image" /><span className={styles.hideSm}>{t("tb.render")}</span></button>
         </div>
       </header>
       {!reraOk && <div className={styles.reraBanner} role="alert"><UiIcon name="warn" size={15} />{t("rera.missing")}</div>}
@@ -503,7 +559,15 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
           </section>
           <section className={`${styles.section} ${tab === "materials" ? styles.tabOn : ""}`} data-tab="materials">
             <h2 className={styles.secHead}><span className="mono-label">{t("mat.title")}</span></h2>
-            <MaterialsPanel kind={unit.kind} materials={doc.materials} onChange={(slot, hex) => commit((d) => ({ ...d, materials: { ...d.materials, [slot]: hex } }))} />
+            <MaterialsPanel
+              kind={unit.kind} doc={doc}
+              onFinish={(id) => commit((d) => ({ ...d, finish: id, slots: undefined, materials: { ...templateById(d.template).materials } }))}
+              onSlot={(slot, id) => commit((d) => {
+                const slots = { ...(d.slots ?? {}) };
+                if (id) slots[slot] = id; else delete slots[slot];
+                return { ...d, slots: Object.keys(slots).length ? slots : undefined };
+              })}
+            />
           </section>
         </aside>
 
@@ -513,6 +577,61 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
           ))}
         </nav>
       </div>
+
+      {hdOpen && (
+        <div className={styles.vBackdrop} onClick={(e) => { if (e.target === e.currentTarget && hdProg === null) closeHd(); }}>
+          <div className={styles.vSheet} role="dialog" aria-modal="true" aria-labelledby="hd-title">
+            <div className={styles.vHead}>
+              <div>
+                <span className="mono-label">{t("hd.eyebrow")}</span>
+                <h2 id="hd-title" className={styles.vTitle}>{t("hd.title")}</h2>
+              </div>
+              <button type="button" className={styles.aiClose} onClick={closeHd} aria-label={t("close")}><UiIcon name="close" /></button>
+            </div>
+            {hdProg === null && !hdRes && (
+              <>
+                <div className={styles.vOpts}>
+                  <span className="mono-label">{t("hd.format")}</span>
+                  <div className={`${styles.vSeg} ${styles.hdSeg}`}>
+                    {(["card", "story", "landscape"] as StillFormat[]).map((f) => (
+                      <button key={f} type="button" className={hdFmt === f ? styles.vSegOn : ""} onClick={() => setHdFmt(f)} aria-pressed={hdFmt === f}>
+                        <i className={styles.hdRatio} style={{ width: f === "landscape" ? 15 : f === "card" ? 10 : 8, height: f === "landscape" ? 10 : f === "card" ? 12.5 : 14 }} aria-hidden="true" />
+                        {t(f === "card" ? "hd.card" : f === "story" ? "hd.story" : "hd.land")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className={styles.vNote}>{t("hd.note", { w: STILL_SIZE[hdFmt].w, h: STILL_SIZE[hdFmt].h })}</p>
+                {hdErr && <p className={styles.hdErr} role="alert">{t("hd.fail")}</p>}
+                <button type="button" className="btn btn-primary" onClick={renderHd}><UiIcon name="image" />{t("hd.go")}</button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={exportPng}><UiIcon name="download" />{t("hd.quick")}</button>
+              </>
+            )}
+            {hdProg !== null && (
+              <div className={styles.vProg} role="status">
+                <div className={styles.vBar}><i style={{ width: `${Math.round(hdProg * 100)}%` }} /></div>
+                <div className={styles.vProgRow}>
+                  <span className="caption">{t("hd.rendering", { p: Math.round(hdProg * 100) })}</span>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={cancelHd}>{t("cancel")}</button>
+                </div>
+              </div>
+            )}
+            {hdRes && hdProg === null && (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className={styles.hdShot} src={hdRes.jpgUrl || hdRes.url} alt={meta().title} data-hd-png={hdRes.url} />
+                <p className="caption">{t("hd.done", { w: hdRes.w, h: hdRes.h })}</p>
+                <div className={styles.hdLinks}>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => { URL.revokeObjectURL(hdRes.url); if (hdRes.jpgUrl) URL.revokeObjectURL(hdRes.jpgUrl); setHdRes(null); }}>{t("hd.again")}</button>
+                  {hdRes.jpg && <button type="button" className="btn btn-outline btn-sm" onClick={shareHd}><UiIcon name="image" />{t("hd.share")}</button>}
+                  {hdRes.jpg && <button type="button" className="btn btn-outline btn-sm" onClick={() => downloadUrl(hdRes.jpgUrl, `${fileBase}-whatsapp.jpg`)}><UiIcon name="download" />{t("hd.wa", { kb: Math.round(hdRes.jpg.size / 1024) })}</button>}
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => downloadUrl(hdRes.url, `${fileBase}.png`)}><UiIcon name="download" />{t("hd.png")}</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {videoOpen && (
         <div className={styles.vBackdrop} onClick={(e) => { if (e.target === e.currentTarget && !recording) closeVideo(); }}>
@@ -575,6 +694,18 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
 }
 
 /* ---------------- helpers ---------------- */
+function heroHour(unit: Unit, lat: number, lng: number, month: number) {
+  if (unit.kind !== "plot") return 10;
+  let best = 10, score = -Infinity;
+  for (const h of [9, 10, 11, 14, 15, 16]) {
+    const p = sunAt(lat, lng, { hour: h, month });
+    if (p.altDeg < 18) continue;
+    const d = sunDir(unit, p); // scene +Z = the road-facing front
+    const sc = d[2] - Math.abs(d[0]) * 0.25 + (h === 10 ? 0.05 : 0);
+    if (sc > score) { score = sc; best = h; }
+  }
+  return score > 0.15 ? best : 10;
+}
 const LITE_KEY = "maply.studio.lite";
 const AI_OK_KEY = "maply.studio.aiConfirmed";
 const DIR8 = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;

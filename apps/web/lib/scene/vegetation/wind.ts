@@ -1,0 +1,27 @@
+/**
+ * Global wind for foliage. Leaves sway in the vertex shader; exports, recordings and thumbnails turn it
+ * off so frames are deterministic:
+ *   setWind(false)                 // from code (exporters, Render HD, video recording)
+ *   window.__maplyNoWind = true    // from the console / automation
+ */
+const state = { enabled: true };
+/** shared uniform objects: every foliage material points at these */
+export const WIND = { time: { value: 0 }, amp: { value: 1 } };
+
+declare global {
+  interface Window { __maplyNoWind?: boolean }
+}
+
+export function setWind(on: boolean) {
+  state.enabled = on;
+  tickWind();
+}
+export function windOn() {
+  return state.enabled && !(typeof window !== "undefined" && window.__maplyNoWind);
+}
+/** called from foliage meshes' onBeforeRender (cheap; many calls per frame are fine) */
+export function tickWind() {
+  const on = windOn();
+  WIND.amp.value = on ? 1 : 0;
+  WIND.time.value = on && typeof performance !== "undefined" ? performance.now() / 1000 : 0;
+}

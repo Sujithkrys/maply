@@ -1,6 +1,6 @@
 /**
- * All client-facing studio exports go through here (PNG still + camera-path video), so a later
- * render-quality pass can swap the source frames without touching the compliance footer / end card.
+ * All client-facing studio exports go through here (Render HD stills, quick PNG, camera-path video),
+ * so every image and video carries the same compliance footer / end card.
  */
 import type { CanvasApi, PathKind } from "./SceneCanvas";
 
@@ -43,15 +43,28 @@ function drawLines(c: CanvasRenderingContext2D, text: string, x: number, y: numb
 }
 
 /* ---------------- PNG ---------------- */
+function smallLinesOf(m: ExportMeta, width: number) {
+  const s = width / 1200;
+  const pad = 28 * s;
+  const probe = document.createElement("canvas").getContext("2d")!;
+  probe.font = `400 ${12.5 * s}px ${FONT_U}`;
+  const small = [m.approvalLine, m.aiLabel, m.indicativeLabel].filter(Boolean) as string[];
+  return { small, n: small.reduce((n, t) => n + Math.min(2, wrap(probe, t, width - pad * 2).length), 0) };
+}
+
+/** height (px) of the compliance footer composePng adds under an image of this width */
+export function footerHeight(width: number, m: ExportMeta) {
+  const s = width / 1200, pad = 28 * s;
+  return Math.round(pad * 1.2 + 26 * s + 22 * s * 2 + smallLinesOf(m, width).n * 18 * s + pad * 0.6);
+}
+
+/** 3D image + compliance footer (title, RERA line, agent, approval, AI / indicative labels). */
 export function composePng(src: HTMLCanvasElement, m: ExportMeta): HTMLCanvasElement {
   const s = src.width / 1200;
   const pad = 28 * s;
   const maxW = src.width - pad * 2;
-  const probe = document.createElement("canvas").getContext("2d")!;
-  probe.font = `400 ${12.5 * s}px ${FONT_U}`;
-  const small = [m.approvalLine, m.aiLabel, m.indicativeLabel].filter(Boolean) as string[];
-  const smallLines = small.reduce((n, t) => n + Math.min(2, wrap(probe, t, maxW).length), 0);
-  const foot = Math.round(pad * 1.2 + 26 * s + 22 * s * 2 + smallLines * 18 * s + pad * 0.6);
+  const { small } = smallLinesOf(m, src.width);
+  const foot = footerHeight(src.width, m);
   const out = document.createElement("canvas");
   out.width = src.width; out.height = src.height + foot;
   const c = out.getContext("2d")!;
@@ -81,6 +94,54 @@ export function composePng(src: HTMLCanvasElement, m: ExportMeta): HTMLCanvasEle
   for (const t of small) y = drawLines(c, t, pad, y, maxW, 18 * s, 2);
   return out;
 }
+
+/* ---------------- Render HD formats ---------------- */
+export type StillFormat = "card" | "story" | "landscape";
+/** final PNG size (incl. footer) and the WhatsApp-size variant */
+export const STILL_SIZE: Record<StillFormat, { w: number; h: number; wa: number }> = {
+  card: { w: 2160, h: 2700, wa: 1080 },
+  story: { w: 2160, h: 3840, wa: 1080 },
+  landscape: { w: 3000, h: 2000, wa: 1600 },
+};
+/** size of the 3D render so that render + footer is exactly the format (scaled for weaker devices) */
+export function stillRenderSize(f: StillFormat, m: ExportMeta, scale = 1) {
+  const W = Math.round(STILL_SIZE[f].w * scale), H = Math.round(STILL_SIZE[f].h * scale);
+  return { width: W, height: H - footerHeight(W, m) };
+}
+
+/** high-quality downscale (halving steps) */
+export function downscale(src: HTMLCanvasElement, width: number): HTMLCanvasElement {
+  let cur = src;
+  while (cur.width / 2 >= width) {
+    const n = document.createElement("canvas");
+    n.width = Math.round(cur.width / 2); n.height = Math.round(cur.height / 2);
+    const c = n.getContext("2d")!;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(cur, 0, 0, n.width, n.height);
+    cur = n;
+  }
+  if (cur.width === width) return cur;
+  const out = document.createElement("canvas");
+  out.width = width; out.height = Math.round((cur.height * width) / cur.width);
+  const c = out.getContext("2d")!;
+  c.imageSmoothingQuality = "high";
+  c.drawImage(cur, 0, 0, out.width, out.height);
+  return out;
+}
+
+const toBlob = (c: HTMLCanvasElement, type: string, q?: number) => new Promise<Blob | null>((res) => c.toBlob(res, type, q));
+
+/** JPEG under `maxBytes` (WhatsApp-friendly), lowering quality step by step */
+export async function jpegUnder(src: HTMLCanvasElement, width: number, maxBytes = 400 * 1024): Promise<Blob | null> {
+  const c = downscale(src, width);
+  let best: Blob | null = null;
+  for (const q of [0.9, 0.85, 0.8, 0.74, 0.68, 0.6, 0.52]) {
+    best = await toBlob(c, "image/jpeg", q);
+    if (best && best.size <= maxBytes) return best;
+  }
+  return best;
+}
+export const pngBlob = (c: HTMLCanvasElement) => toBlob(c, "image/png");
 
 export function downloadUrl(url: string, name: string) {
   const a = document.createElement("a");

@@ -1,311 +1,128 @@
 /**
- * Object library: every item is built from primitives (lib/scene/build.ts) at real-world size,
- * front facing +Z, origin at floor centre. Names are i18n keys in the studio dict (obj.<id>).
+ * Object library (docs/product/3d-quality-spec.md §6). Every item is modelled at real-world size from the
+ * kit in lib/scene/models/** and lib/scene/vegetation/** (rounded/bevelled parts, library materials,
+ * leaf cards), front facing +Z, origin at the floor centre.
+ *
+ * Contract used by placement (SceneCanvas, fit.ts, ai.ts findFreeSpot):
+ *   size = [w (x), d (z), h] footprint in metres; build(colour) returns a fresh Group whose meshes share
+ *   cached, per-material merged geometry (one bake per item+colour).
+ * Names are i18n keys `obj.<id>` (lib/i18n/dict/scene-library.ts; old ids also in the studio dict).
  * Production: Claude only emits JSON ops that reference these ids; it never generates geometry.
  */
 import * as THREE from "three";
-import { ball, bar, box, cone, cyl, mat, rod, tcyl, GLASS } from "@/lib/scene/build";
+import { baked } from "@/lib/scene/models/kit";
+import * as living from "@/lib/scene/models/living";
+import * as bedroom from "@/lib/scene/models/bedroom";
+import * as kitchen from "@/lib/scene/models/kitchen";
+import * as decor from "@/lib/scene/models/decor";
+import * as outdoor from "@/lib/scene/models/outdoor";
+import * as vehicles from "@/lib/scene/models/vehicles";
+import * as trees from "@/lib/scene/vegetation/trees";
+import * as plants from "@/lib/scene/vegetation/plants";
 
-export type LibCategory = "living" | "bedroom" | "kitchen" | "decor" | "outdoor";
-export type LibIcon = "sofa" | "chair" | "table" | "tv" | "rug" | "lamp" | "shelf" | "bed" | "wardrobe" | "desk" | "counter" | "fridge" | "pooja" | "plant" | "frame" | "curtain" | "tree" | "palm" | "car" | "bike" | "swing" | "post" | "tank" | "solar" | "gate" | "wall" | "pergola";
+export type LibCategory = "living" | "bedroom" | "kitchen" | "decor" | "plants" | "outdoor" | "vehicles";
+export type LibIcon = "sofa" | "chair" | "table" | "tv" | "rug" | "lamp" | "shelf" | "bed" | "wardrobe" | "desk" | "counter" | "fridge" | "pooja" | "plant" | "frame" | "curtain" | "tree" | "palm" | "car" | "bike" | "swing" | "post" | "tank" | "solar" | "gate" | "wall" | "pergola" | "scooter" | "bollard" | "hedge" | "mirror" | "bunk";
 
 export interface LibItem {
   id: string;
   category: LibCategory;
   icon: LibIcon;
+  /** default colour (also the swatch); passing it to build() gives the designed materials */
   color: string;
   /** footprint [w, d] in metres and height */
   size: [number, number, number];
   /** outdoor items are placed in the plot; indoor items prefer rooms */
   outdoor?: boolean;
+  /** extra search words (English); localised names come from the dict */
+  tags?: string[];
   build: (color: string) => THREE.Group;
 }
 
-const WOOD = "#7A5A40", DARK = "#2B2A29", METAL = "#8E9196", LEAF = "#5E7F45", LEAF2 = "#6F9150", LEAF3 = "#4E6E3A", BARK = "#6B5240";
-const G = () => new THREE.Group();
-const legs4 = (g: THREE.Group, w: number, d: number, h: number, r: number, c: string, inset = 0.05) => {
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(g, r, h, [sx * (w / 2 - inset), 0, sz * (d / 2 - inset)], c, undefined, true);
-};
+type Builder = (c?: string) => THREE.Group;
+function item(id: string, category: LibCategory, icon: LibIcon, color: string, size: [number, number, number], fn: Builder, extra: Partial<LibItem> = {}): LibItem {
+  return {
+    id, category, icon, color, size, ...extra,
+    build: (c: string) => {
+      const col = (c || color).toUpperCase();
+      const g = baked(`${id}|${col}`, () => fn(col === color.toUpperCase() ? undefined : col));
+      g.userData.libId = id;
+      if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") {
+        const w = window as unknown as { __libBuilt?: THREE.Group[] };
+        (w.__libBuilt ??= []).push(g);
+        if (w.__libBuilt.length > 200) w.__libBuilt.shift();
+      }
+      return g;
+    },
+  };
+}
+const OUT = { outdoor: true };
 
 export const LIBRARY: LibItem[] = [
   /* ---------- Living ---------- */
-  { id: "sofa3", category: "living", icon: "sofa", color: "#8A8F87", size: [2.1, 0.9, 0.85], build: (c) => {
-    const g = G(); const soft = mat(c, { rough: 0.95 });
-    legs4(g, 2.0, 0.8, 0.08, 0.025, DARK);
-    box(g, [2.1, 0.32, 0.9], [0, 0.08, 0], soft);
-    box(g, [2.1, 0.45, 0.2], [0, 0.4, -0.35], soft);
-    for (const s of [-1, 1]) box(g, [0.18, 0.22, 0.9], [s * 0.96, 0.4, 0], soft);
-    for (const x of [-0.6, 0, 0.6]) box(g, [0.6, 0.12, 0.6], [x, 0.4, 0.08], mat(c, { rough: 1 }));
-    return g; } },
-  { id: "lsofa", category: "living", icon: "sofa", color: "#9B9488", size: [2.6, 1.8, 0.85], build: (c) => {
-    const g = G(); const soft = mat(c, { rough: 0.95 });
-    box(g, [2.6, 0.4, 0.9], [0, 0.06, -0.45], soft);
-    box(g, [0.9, 0.4, 0.9], [0.85, 0.06, 0.45], soft);
-    box(g, [2.6, 0.42, 0.2], [0, 0.46, -0.8], soft);
-    box(g, [0.2, 0.42, 1.7], [1.2, 0.46, -0.05], soft);
-    box(g, [0.18, 0.2, 0.9], [-1.21, 0.46, -0.45], soft);
-    for (const x of [-0.85, -0.05]) box(g, [0.75, 0.1, 0.65], [x, 0.46, -0.35], mat(c, { rough: 1 }));
-    return g; } },
-  { id: "armchair", category: "living", icon: "chair", color: "#B48A62", size: [0.85, 0.85, 0.85], build: (c) => {
-    const g = G(); const soft = mat(c, { rough: 0.95 });
-    legs4(g, 0.75, 0.75, 0.12, 0.022, WOOD);
-    box(g, [0.85, 0.3, 0.85], [0, 0.12, 0], soft);
-    box(g, [0.85, 0.45, 0.16], [0, 0.42, -0.34], soft);
-    for (const s of [-1, 1]) box(g, [0.14, 0.2, 0.75], [s * 0.36, 0.42, 0.03], soft);
-    return g; } },
-  { id: "coffeeTable", category: "living", icon: "table", color: WOOD, size: [1.1, 0.6, 0.42], build: (c) => {
-    const g = G();
-    box(g, [1.1, 0.05, 0.6], [0, 0.37, 0], mat(c, { rough: 0.6 }));
-    box(g, [1.0, 0.03, 0.5], [0, 0.1, 0], mat(c, { rough: 0.6 }));
-    legs4(g, 1.0, 0.5, 0.37, 0.02, DARK);
-    return g; } },
-  { id: "tvUnit", category: "living", icon: "tv", color: "#5B4636", size: [1.8, 0.42, 1.35], build: (c) => {
-    const g = G();
-    box(g, [1.8, 0.45, 0.42], [0, 0.05, 0], mat(c, { rough: 0.6 }));
-    box(g, [1.7, 0.02, 0.01], [0, 0.27, 0.212], DARK);
-    box(g, [1.4, 0.8, 0.05], [0, 0.55, -0.05], mat("#111214", { rough: 0.3, metal: 0.2 }));
-    box(g, [0.3, 0.05, 0.18], [0, 0.5, -0.05], DARK);
-    return g; } },
-  { id: "rug", category: "living", icon: "rug", color: "#C9B79C", size: [2.4, 1.7, 0.02], build: (c) => {
-    const g = G();
-    box(g, [2.4, 0.015, 1.7], [0, 0.005, 0], mat(c, { rough: 1 }), undefined, false);
-    box(g, [2.0, 0.016, 1.3], [0, 0.006, 0], mat("#8B5E4A", { rough: 1 }), undefined, false);
-    box(g, [1.8, 0.017, 1.1], [0, 0.007, 0], mat(c, { rough: 1 }), undefined, false);
-    return g; } },
-  { id: "floorLamp", category: "living", icon: "lamp", color: "#E8DCC4", size: [0.4, 0.4, 1.65], build: (c) => {
-    const g = G();
-    cyl(g, 0.16, 0.03, [0, 0, 0], DARK);
-    cyl(g, 0.015, 1.35, [0, 0.03, 0], METAL);
-    tcyl(g, 0.22, 0.3, 0.65, [0, 1.35, 0], mat(c, { rough: 1, emissive: "#5A4A2A" }));
-    return g; } },
-  { id: "bookshelf", category: "living", icon: "shelf", color: "#6E5440", size: [1.0, 0.35, 1.9], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.7 });
-    for (const s of [-1, 1]) box(g, [0.03, 1.9, 0.35], [s * 0.485, 0, 0], m);
-    box(g, [1.0, 1.9, 0.02], [0, 0, -0.165], m);
-    const books = ["#A4513A", "#2F5D62", "#D9C8A9", "#3D3B38", "#B08D57"];
-    for (let i = 0; i < 5; i++) {
-      const y = i * 0.46;
-      box(g, [0.97, 0.03, 0.33], [0, y, 0], m);
-      if (i < 4) for (let b = 0; b < 6; b++) box(g, [0.05 + (b % 2) * 0.02, 0.26 + ((b * 7 + i) % 3) * 0.04, 0.24], [-0.38 + b * 0.09 + (i % 2) * 0.12, y + 0.03, 0.02], books[(b + i) % 5]);
-    }
-    return g; } },
+  item("sofa3", "living", "sofa", "#9C9A96", [2.2, 0.95, 0.86], living.sofa3, { tags: ["couch", "three seater"] }),
+  item("lsofa", "living", "sofa", "#CDBFA8", [2.8, 1.65, 0.86], living.lsofa, { tags: ["sectional", "chaise", "corner sofa"] }),
+  item("armchair", "living", "chair", "#9A6A44", [0.86, 0.86, 0.86], living.armchair, { tags: ["leather", "lounge chair"] }),
+  item("accentChair", "living", "chair", "#3E5A47", [0.76, 0.74, 0.74], living.accentChair, { tags: ["tub chair", "velvet"] }),
+  item("coffeeTable", "living", "table", "#8A5A33", [1.2, 0.62, 0.48], living.coffeeTable, { tags: ["centre table", "center table"] }),
+  item("marbleCoffeeTable", "living", "table", "#F1EFEC", [0.9, 0.9, 0.67], living.marbleCoffeeTable, { tags: ["marble", "round table"] }),
+  item("tvUnit", "living", "tv", "#5A3D2B", [1.8, 0.42, 1.45], living.tvUnit, { tags: ["television", "console"] }),
+  item("sideboard", "living", "counter", "#5A3D2B", [1.8, 0.45, 1.2], living.sideboard, { tags: ["crockery", "credenza", "buffet"] }),
+  item("rug", "living", "rug", "#C9B9A0", [2.4, 1.7, 0.02], living.rug, { tags: ["carpet", "dhurrie"] }),
+  item("floorLamp", "living", "lamp", "#CDBFA8", [0.46, 0.46, 1.62], living.floorLamp),
+  item("bookshelf", "living", "shelf", "#C9A77C", [1.0, 0.35, 1.9], living.bookshelf, { tags: ["books", "shelves"] }),
   /* ---------- Bedroom ---------- */
-  { id: "bedKing", category: "bedroom", icon: "bed", color: "#7C6A58", size: [1.95, 2.15, 1.1], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.7 });
-    box(g, [1.95, 0.32, 2.1], [0, 0.05, 0.03], m);
-    box(g, [1.85, 0.22, 2.0], [0, 0.37, 0.05], "#F1EEE8");
-    box(g, [1.87, 0.05, 1.3], [0, 0.57, 0.4], mat("#C9B79C", { rough: 1 }));
-    box(g, [1.95, 1.1, 0.08], [0, 0, -1.03], m);
-    for (const s of [-1, 1]) box(g, [0.7, 0.14, 0.4], [s * 0.45, 0.58, -0.72], "#FFFFFF");
-    return g; } },
-  { id: "bedSingle", category: "bedroom", icon: "bed", color: "#8E7A64", size: [1.0, 2.05, 0.95], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.7 });
-    box(g, [1.0, 0.3, 2.0], [0, 0.05, 0.02], m);
-    box(g, [0.92, 0.2, 1.92], [0, 0.35, 0.04], "#F1EEE8");
-    box(g, [0.94, 0.05, 1.1], [0, 0.53, 0.4], mat("#9FB2B8", { rough: 1 }));
-    box(g, [1.0, 0.95, 0.06], [0, 0, -1.0], m);
-    box(g, [0.6, 0.12, 0.35], [0, 0.55, -0.72], "#FFFFFF");
-    return g; } },
-  { id: "wardrobe", category: "bedroom", icon: "wardrobe", color: "#D8CDBB", size: [1.8, 0.6, 2.1], build: (c) => {
-    const g = G();
-    box(g, [1.8, 2.1, 0.6], [0, 0, 0], mat(c, { rough: 0.6 }));
-    for (const x of [-0.3, 0.3]) box(g, [0.012, 2.0, 0.01], [x, 0.05, 0.302], DARK, undefined, false);
-    for (const x of [-0.36, -0.24, 0.24, 0.36]) box(g, [0.02, 0.35, 0.03], [x, 0.95, 0.31], METAL, undefined, false);
-    return g; } },
-  { id: "sideTable", category: "bedroom", icon: "table", color: "#7A5A40", size: [0.45, 0.4, 0.5], build: (c) => {
-    const g = G();
-    box(g, [0.45, 0.45, 0.4], [0, 0.05, 0], mat(c, { rough: 0.6 }));
-    box(g, [0.43, 0.005, 0.005], [0, 0.3, 0.202], DARK, undefined, false);
-    legs4(g, 0.4, 0.35, 0.05, 0.015, DARK);
-    tcyl(g, 0.08, 0.18, 0.6, [0.08, 0.5, -0.05], mat("#F0E6CF", { emissive: "#5A4A2A" }));
-    return g; } },
-  { id: "studyDesk", category: "bedroom", icon: "desk", color: "#B8A48A", size: [1.2, 0.6, 0.75], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.6 });
-    box(g, [1.2, 0.04, 0.6], [0, 0.71, 0], m);
-    for (const s of [-1, 1]) box(g, [0.04, 0.71, 0.58], [s * 0.58, 0, 0], m);
-    box(g, [0.36, 0.02, 0.25], [0.15, 0.75, 0.02], METAL);
-    box(g, [0.36, 0.23, 0.015], [0.15, 0.76, -0.1], mat("#1F2124", { rough: 0.3 }), [-0.25, 0, 0]);
-    return g; } },
-  { id: "chair", category: "bedroom", icon: "chair", color: "#3D3B38", size: [0.48, 0.5, 0.9], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.7 });
-    legs4(g, 0.42, 0.44, 0.45, 0.015, METAL, 0.03);
-    box(g, [0.48, 0.05, 0.5], [0, 0.45, 0], m);
-    box(g, [0.46, 0.4, 0.04], [0, 0.5, -0.23], m);
-    return g; } },
+  item("bedKing", "bedroom", "bed", "#9C9A96", [1.95, 2.15, 1.15], bedroom.bedKing, { tags: ["double bed", "king size"] }),
+  item("bedQueen", "bedroom", "bed", "#8A5A33", [1.66, 2.12, 1.05], bedroom.bedQueen, { tags: ["double bed", "queen size"] }),
+  item("bedSingle", "bedroom", "bed", "#C9A77C", [1.02, 2.05, 0.92], bedroom.bedSingle, { tags: ["kids bed"] }),
+  item("bunkBed", "bedroom", "bunk", "#C9A77C", [1.1, 2.05, 1.75], bedroom.bunkBed, { tags: ["kids", "double decker"] }),
+  item("wardrobe", "bedroom", "wardrobe", "#C9A77C", [1.8, 0.6, 2.1], bedroom.wardrobe, { tags: ["almirah", "cupboard"] }),
+  item("sideTable", "bedroom", "table", "#5A3D2B", [0.48, 0.4, 0.95], bedroom.sideTable, { tags: ["nightstand", "bedside"] }),
+  item("dressingTable", "bedroom", "mirror", "#C9A77C", [1.02, 0.75, 1.8], bedroom.dressingTable, { tags: ["vanity", "mirror"] }),
+  item("studyDesk", "bedroom", "desk", "#C9A77C", [1.2, 0.6, 1.12], bedroom.studyDesk, { tags: ["work desk", "table"] }),
+  item("studySet", "bedroom", "desk", "#C9A77C", [1.2, 1.2, 1.15], bedroom.studySet, { tags: ["desk and chair", "work from home"] }),
+  item("chair", "bedroom", "chair", "#3A3A3C", [0.48, 0.5, 0.9], bedroom.chair),
+  item("officeChair", "bedroom", "chair", "#3A3A3C", [0.62, 0.62, 1.15], bedroom.officeChair, { tags: ["desk chair", "swivel"] }),
   /* ---------- Kitchen & dining ---------- */
-  { id: "kitchenCounter", category: "kitchen", icon: "counter", color: "#E9E4DA", size: [2.4, 0.6, 2.2], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.6 });
-    box(g, [2.4, 0.86, 0.6], [0, 0, 0], m);
-    box(g, [2.44, 0.04, 0.64], [0, 0.86, 0.01], mat("#2E2C2A", { rough: 0.3 }));
-    box(g, [0.55, 0.02, 0.4], [-0.6, 0.89, 0.02], mat("#B9BDC2", { rough: 0.2, metal: 0.8 }));
-    box(g, [0.6, 0.02, 0.45], [0.55, 0.9, 0.02], "#111111");
-    for (const x of [0.42, 0.68]) for (const z of [-0.1, 0.12]) cyl(g, 0.07, 0.012, [x, 0.92, z], METAL);
-    box(g, [2.4, 0.7, 0.35], [0, 1.5, -0.12], m);
-    for (let i = 0; i < 4; i++) box(g, [0.01, 0.84, 0.005], [-0.9 + i * 0.6, 0, 0.302], DARK, undefined, false);
-    return g; } },
-  { id: "fridge", category: "kitchen", icon: "fridge", color: "#C9CCCF", size: [0.7, 0.7, 1.8], build: (c) => {
-    const g = G();
-    box(g, [0.7, 1.8, 0.7], [0, 0, 0], mat(c, { rough: 0.3, metal: 0.5 }));
-    box(g, [0.69, 0.01, 0.01], [0, 1.2, 0.352], DARK, undefined, false);
-    for (const y of [0.85, 1.35]) box(g, [0.03, 0.3, 0.04], [0.28, y, 0.36], METAL);
-    return g; } },
-  { id: "diningTable6", category: "kitchen", icon: "table", color: "#8A5A35", size: [2.4, 1.9, 0.9], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.55 });
-    box(g, [1.8, 0.05, 0.9], [0, 0.72, 0], m);
-    legs4(g, 1.65, 0.75, 0.72, 0.03, c);
-    const chair = (x: number, z: number, r: number) => {
-      const cg = G(); cg.position.set(x, 0, z); cg.rotation.y = r;
-      legs4(cg, 0.4, 0.4, 0.45, 0.014, c, 0.03);
-      box(cg, [0.44, 0.05, 0.44], [0, 0.45, 0], mat("#D9C8A9", { rough: 0.95 }));
-      box(cg, [0.42, 0.45, 0.04], [0, 0.5, -0.2], m);
-      g.add(cg);
-    };
-    for (const x of [-0.55, 0.55]) { chair(x, 0.7, Math.PI); chair(x, -0.7, 0); }
-    chair(-1.15, 0, Math.PI / 2); chair(1.15, 0, -Math.PI / 2);
-    return g; } },
-  { id: "diningChair", category: "kitchen", icon: "chair", color: "#8A5A35", size: [0.45, 0.45, 0.95], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.55 });
-    legs4(g, 0.4, 0.4, 0.45, 0.014, c, 0.03);
-    box(g, [0.44, 0.05, 0.44], [0, 0.45, 0], mat("#D9C8A9", { rough: 0.95 }));
-    box(g, [0.42, 0.45, 0.04], [0, 0.5, -0.2], m);
-    return g; } },
+  item("kitchenCounter", "kitchen", "counter", "#A9B49A", [2.43, 0.62, 2.22], kitchen.kitchenCounter, { tags: ["modular kitchen", "sink", "hob"] }),
+  item("fridge", "kitchen", "fridge", "#B8BABC", [0.7, 0.7, 1.8], kitchen.fridge, { tags: ["refrigerator"] }),
+  item("diningTable6", "kitchen", "table", "#8A5A33", [2.62, 1.75, 0.92], kitchen.diningTable6, { tags: ["dining set", "6 seater"] }),
+  item("diningChair", "kitchen", "chair", "#8A5A33", [0.46, 0.5, 0.92], kitchen.diningChair),
   /* ---------- Pooja & decor ---------- */
-  { id: "poojaUnit", category: "decor", icon: "pooja", color: "#8B5A2B", size: [0.9, 0.45, 1.7], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.5 }); const gold = mat("#C9A227", { rough: 0.3, metal: 0.7 });
-    box(g, [0.9, 0.75, 0.45], [0, 0, 0], m);
-    box(g, [0.9, 0.95, 0.06], [0, 0.75, -0.2], m);
-    box(g, [0.9, 0.08, 0.45], [0, 1.62, 0], m);
-    for (const s of [-1, 1]) box(g, [0.06, 0.87, 0.4], [s * 0.42, 0.75, 0], m);
-    box(g, [0.5, 0.55, 0.02], [0, 0.95, -0.165], gold);
-    ball(g, [0.07, 0.07, 0.07], [0, 0.86, 0], gold);
-    for (const s of [-1, 1]) { cyl(g, 0.04, 0.03, [s * 0.25, 0.75, 0.1], gold); ball(g, [0.012, 0.03, 0.012], [s * 0.25, 0.8, 0.1], mat("#FFB347", { emissive: "#FF8A00" })); }
-    return g; } },
-  { id: "plantPot", category: "decor", icon: "plant", color: "#B0644A", size: [0.45, 0.45, 1.0], build: (c) => {
-    const g = G();
-    tcyl(g, 0.2, 0.4, 1.25, [0, 0, 0], mat(c, { rough: 0.9 }));
-    ball(g, [0.28, 0.32, 0.28], [0, 0.68, 0], LEAF);
-    ball(g, [0.18, 0.22, 0.18], [0.12, 0.85, 0.06], LEAF2);
-    ball(g, [0.16, 0.2, 0.16], [-0.12, 0.8, -0.05], LEAF3);
-    return g; } },
-  { id: "wallArt", category: "decor", icon: "frame", color: "#2F5D62", size: [1.0, 0.05, 2.1], build: (c) => {
-    const g = G();
-    box(g, [1.0, 0.7, 0.04], [0, 1.35, 0], DARK);
-    box(g, [0.92, 0.62, 0.045], [0, 1.39, 0.002], "#EFE9DD", undefined, false);
-    box(g, [0.5, 0.3, 0.05], [-0.12, 1.55, 0.002], c, undefined, false);
-    box(g, [0.3, 0.2, 0.05], [0.22, 1.45, 0.003], "#C67B5C", undefined, false);
-    return g; } },
-  { id: "curtain", category: "decor", icon: "curtain", color: "#D9C8A9", size: [1.6, 0.12, 2.5], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 1 });
-    rod(g, 0.015, 1.7, [0, 2.45, 0], METAL, [0, 0, Math.PI / 2]);
-    for (let i = 0; i < 9; i++) cyl(g, 0.055, 2.4, [-0.72 + i * 0.18, 0, (i % 2) * 0.04 - 0.02], m, undefined, true);
-    return g; } },
+  item("poojaUnit", "decor", "pooja", "#8A5A33", [0.94, 0.48, 1.98], decor.poojaUnit, { tags: ["mandir", "temple"] }),
+  item("wallArt", "decor", "frame", "#A9B49A", [0.9, 0.04, 1.6], decor.wallArt, { tags: ["painting", "frame"] }),
+  item("curtain", "decor", "curtain", "#CDBFA8", [1.75, 0.12, 2.5], decor.curtain, { tags: ["drapes"] }),
+  /* ---------- Plants & trees ---------- */
+  item("plantPot", "plants", "plant", "#B8664A", [0.6, 0.6, 1.05], living.plantPot, { tags: ["ficus", "indoor plant"] }),
+  item("monstera", "plants", "plant", "#3E6B3A", [1.0, 1.0, 1.2], plants.monstera, { tags: ["indoor plant", "swiss cheese"] }),
+  item("snakePlant", "plants", "plant", "#3E6B3A", [0.45, 0.45, 0.95], plants.snakePlant, { tags: ["sansevieria", "indoor plant"] }),
+  item("arecaPalm", "plants", "palm", "#6F9150", [1.4, 1.4, 1.75], plants.arecaPalm, { tags: ["indoor palm"] }),
+  item("tulsiKota", "plants", "pooja", "#E6E0D6", [0.62, 0.62, 1.35], plants.tulsiKota, { ...OUT, tags: ["tulsi", "holy basil", "brindavan"] }),
+  item("neem", "plants", "tree", "#4F7A3A", [4.6, 4.6, 6.8], trees.neemTree, { ...OUT, tags: ["tree", "shade tree"] }),
+  item("palm", "plants", "palm", "#6F9150", [4.5, 4.5, 7.6], trees.coconutPalm, { ...OUT, tags: ["coconut", "tree"] }),
+  item("ashoka", "plants", "tree", "#3E5E30", [1.5, 1.5, 6.2], trees.ashokaTree, { ...OUT, tags: ["columnar", "polyalthia", "tree"] }),
+  item("bougainvillea", "plants", "plant", "#C2287A", [1.9, 1.9, 1.8], trees.bougainvillea, { ...OUT, tags: ["flowering shrub", "flowers"] }),
+  item("shrub", "plants", "plant", "#5E7F45", [1.0, 1.0, 0.92], trees.roundShrub, { ...OUT, tags: ["bush"] }),
+  item("hedge", "plants", "hedge", "#3F6130", [2.0, 0.6, 1.1], () => trees.hedge(), { ...OUT, tags: ["boundary plants"] }),
+  /* ---------- Vehicles ---------- */
+  item("car", "vehicles", "car", "#B8BCC2", [1.85, 4.5, 1.46], vehicles.sedan, { ...OUT, tags: ["sedan"] }),
+  item("suv", "vehicles", "car", "#2F3A46", [1.95, 4.6, 1.78], vehicles.suv, { ...OUT, tags: ["jeep"] }),
+  item("scooter", "vehicles", "scooter", "#8E2F2B", [0.72, 1.9, 1.3], vehicles.scooter, { ...OUT, tags: ["activa", "two wheeler"] }),
+  item("bike", "vehicles", "bike", "#2F3A46", [0.76, 2.0, 1.3], vehicles.motorbike, { ...OUT, tags: ["motorcycle", "two wheeler"] }),
   /* ---------- Outdoor ---------- */
-  { id: "neem", category: "outdoor", icon: "tree", color: LEAF, outdoor: true, size: [4, 4, 6.5], build: (c) => {
-    const g = G();
-    tcyl(g, 0.22, 2.6, 0.65, [0, 0, 0], BARK);
-    bar(g, [0, 2.2, 0], [0.9, 3.4, 0.3], 0.14, BARK);
-    bar(g, [0, 2.3, 0], [-0.8, 3.5, -0.3], 0.13, BARK);
-    const lm = mat(c, { rough: 1 }), lm2 = mat(LEAF2, { rough: 1 }), lm3 = mat(LEAF3, { rough: 1 });
-    ball(g, [1.7, 1.25, 1.7], [0, 4.2, 0], lm);
-    ball(g, [1.2, 1.0, 1.2], [1.0, 3.8, 0.4], lm2);
-    ball(g, [1.15, 0.95, 1.15], [-1.0, 3.9, -0.5], lm3);
-    ball(g, [1.0, 0.85, 1.0], [0.2, 5.1, -0.3], lm2);
-    return g; } },
-  { id: "palm", category: "outdoor", icon: "palm", color: "#6F9150", outdoor: true, size: [3, 3, 6], build: (c) => {
-    const g = G();
-    for (let i = 0; i < 6; i++) cyl(g, 0.17 - i * 0.012, 0.92, [i * 0.05, i * 0.9, 0], BARK, undefined, true);
-    const top: [number, number, number] = [0.3, 5.4, 0];
-    const fm = mat(c, { rough: 1 });
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      bar(g, top, [top[0] + Math.cos(a) * 1.7, top[1] - 0.55 - (i % 2) * 0.25, Math.sin(a) * 1.7], 0.12, fm);
-    }
-    ball(g, [0.25, 0.25, 0.25], top, "#7A6A3A");
-    return g; } },
-  { id: "shrub", category: "outdoor", icon: "plant", color: LEAF2, outdoor: true, size: [1, 1, 0.8], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 1 });
-    ball(g, [0.5, 0.4, 0.5], [0, 0.38, 0], m);
-    ball(g, [0.34, 0.3, 0.34], [0.28, 0.3, 0.18], mat(LEAF, { rough: 1 }));
-    ball(g, [0.3, 0.28, 0.3], [-0.26, 0.28, -0.12], mat(LEAF3, { rough: 1 }));
-    return g; } },
-  { id: "car", category: "outdoor", icon: "car", color: "#B8BCC2", outdoor: true, size: [1.8, 4.3, 1.45], build: (c) => {
-    const g = G(); const body = mat(c, { rough: 0.35, metal: 0.6 });
-    box(g, [1.78, 0.6, 4.3], [0, 0.3, 0], body);
-    box(g, [1.6, 0.52, 2.2], [0, 0.9, -0.2], body);
-    box(g, [1.62, 0.42, 2.0], [0, 0.94, -0.2], GLASS());
-    for (const sx of [-1, 1]) for (const z of [-1.35, 1.35]) rod(g, 0.33, 0.24, [sx * 0.8, 0.33, z], "#1C1C1E", [0, 0, Math.PI / 2]);
-    for (const sx of [-1, 1]) box(g, [0.3, 0.1, 0.03], [sx * 0.6, 0.65, 2.15], mat("#FFF6DA", { emissive: "#6B5E3A" }), undefined, false);
-    for (const sx of [-1, 1]) box(g, [0.3, 0.1, 0.03], [sx * 0.6, 0.65, -2.15], mat("#C2453A", { emissive: "#5A1010" }), undefined, false);
-    return g; } },
-  { id: "bike", category: "outdoor", icon: "bike", color: "#2F3A46", outdoor: true, size: [0.7, 1.9, 1.1], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.4, metal: 0.5 });
-    for (const z of [-0.65, 0.65]) rod(g, 0.3, 0.1, [0, 0.3, z], "#1C1C1E", [0, 0, Math.PI / 2]);
-    box(g, [0.3, 0.35, 1.0], [0, 0.4, 0], m);
-    box(g, [0.26, 0.08, 0.55], [0, 0.78, -0.25], DARK);
-    bar(g, [0, 0.6, 0.45], [0, 1.05, 0.62], 0.05, METAL);
-    rod(g, 0.02, 0.7, [0, 1.05, 0.62], METAL, [0, 0, Math.PI / 2]);
-    return g; } },
-  { id: "swing", category: "outdoor", icon: "swing", color: "#8A5A35", outdoor: true, size: [2.0, 1.2, 2.2], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.6 });
-    for (const s of [-1, 1]) { bar(g, [s * 0.95, 0, -0.55], [s * 0.95, 2.15, 0], 0.07, m); bar(g, [s * 0.95, 0, 0.55], [s * 0.95, 2.15, 0], 0.07, m); }
-    rod(g, 0.04, 2.0, [0, 2.15, 0], m, [0, 0, Math.PI / 2]);
-    box(g, [1.3, 0.06, 0.5], [0, 0.45, 0], m);
-    box(g, [1.3, 0.4, 0.05], [0, 0.5, -0.23], m);
-    for (const s of [-1, 1]) rod(g, 0.01, 1.66, [s * 0.6, 1.32, 0], METAL, [0, 0, 0]);
-    return g; } },
-  { id: "lampPost", category: "outdoor", icon: "post", color: "#2E2E30", outdoor: true, size: [0.3, 0.3, 4], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.5, metal: 0.4 });
-    cyl(g, 0.12, 0.3, [0, 0, 0], m);
-    cyl(g, 0.05, 3.7, [0, 0.3, 0], m);
-    bar(g, [0, 3.85, 0], [0, 3.9, 0.5], 0.05, m);
-    box(g, [0.25, 0.1, 0.35], [0, 3.75, 0.55], m);
-    box(g, [0.2, 0.02, 0.3], [0, 3.73, 0.55], mat("#FFF3CF", { emissive: "#FFD98A" }), undefined, false);
-    return g; } },
-  { id: "waterTank", category: "outdoor", icon: "tank", color: "#2B2B2B", outdoor: true, size: [1.2, 1.2, 1.4], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.6 });
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, [0.08, 0.3, 0.08], [sx * 0.4, 0, sz * 0.4], METAL);
-    box(g, [1.0, 0.04, 1.0], [0, 0.3, 0], METAL);
-    cyl(g, 0.55, 1.0, [0, 0.34, 0], m);
-    for (const y of [0.55, 0.85, 1.1]) cyl(g, 0.56, 0.03, [0, 0.34 + y - 0.34, 0], mat("#1A1A1A"));
-    cyl(g, 0.2, 0.06, [0, 1.34, 0], m);
-    return g; } },
-  { id: "solarPanel", category: "outdoor", icon: "solar", color: "#1F3550", outdoor: true, size: [1.7, 1.0, 1.0], build: (c) => {
-    const g = G();
-    for (const sx of [-0.75, 0.75]) { box(g, [0.05, 0.4, 0.05], [sx, 0, 0.35], METAL); box(g, [0.05, 0.95, 0.05], [sx, 0, -0.35], METAL); }
-    const p = G(); p.position.set(0, 0.7, 0); p.rotation.x = -0.45; g.add(p);
-    box(p, [1.7, 0.04, 1.0], [0, 0, 0], mat(c, { rough: 0.25, metal: 0.5 }));
-    for (let i = 1; i < 6; i++) box(p, [0.01, 0.045, 0.98], [-0.85 + i * 0.283, 0, 0], "#C9CCCF", undefined, false);
-    return g; } },
-  { id: "gate", category: "outdoor", icon: "gate", color: "#2A2A2A", outdoor: true, size: [3.2, 0.2, 1.6], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.5, metal: 0.4 });
-    box(g, [3.2, 0.06, 0.06], [0, 0.1, 0], m);
-    box(g, [3.2, 0.06, 0.06], [0, 1.5, 0], m);
-    for (let x = -1.55; x <= 1.56; x += 0.16) box(g, [0.035, 1.4, 0.035], [x, 0.1, 0], m);
-    for (const s of [-1, 1]) box(g, [0.3, 1.75, 0.3], [s * 1.75, 0, 0], "#CFC6B6");
-    return g; } },
-  { id: "wallSegment", category: "outdoor", icon: "wall", color: "#CFC6B6", outdoor: true, size: [3, 0.2, 1.5], build: (c) => {
-    const g = G();
-    box(g, [3, 1.5, 0.2], [0, 0, 0], mat(c, { rough: 0.95 }));
-    box(g, [3.04, 0.06, 0.26], [0, 1.5, 0], "#8E877A");
-    return g; } },
-  { id: "pergola", category: "outdoor", icon: "pergola", color: "#8A5A35", outdoor: true, size: [3, 3, 2.6], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.6 });
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, [0.14, 2.5, 0.14], [sx * 1.4, 0, sz * 1.4], m);
-    for (const s of [-1, 1]) box(g, [3.1, 0.16, 0.1], [0, 2.4, s * 1.4], m);
-    for (let i = 0; i < 9; i++) box(g, [0.06, 0.1, 3.1], [-1.4 + i * 0.35, 2.56, 0], m);
-    return g; } },
-  { id: "bench", category: "outdoor", icon: "chair", color: "#8A5A35", outdoor: true, size: [1.6, 0.5, 0.8], build: (c) => {
-    const g = G(); const m = mat(c, { rough: 0.6 });
-    for (const s of [-1, 1]) box(g, [0.06, 0.42, 0.45], [s * 0.7, 0, 0], DARK);
-    for (let i = 0; i < 4; i++) box(g, [1.6, 0.03, 0.09], [0, 0.42, -0.17 + i * 0.11], m);
-    box(g, [1.6, 0.3, 0.03], [0, 0.48, -0.22], m);
-    return g; } },
-  { id: "ashoka", category: "outdoor", icon: "tree", color: "#4E6E3A", outdoor: true, size: [1.2, 1.2, 3], build: (c) => {
-    const g = G();
-    cyl(g, 0.08, 0.6, [0, 0, 0], BARK);
-    cone(g, 0.6, 2.4, [0, 0.5, 0], mat(c, { rough: 1 }));
-    return g; } },
+  item("swing", "outdoor", "swing", "#8A5A33", [2.1, 1.35, 2.25], outdoor.swing, { ...OUT, tags: ["jhula", "oonjal"] }),
+  item("bench", "outdoor", "chair", "#8A5A33", [1.6, 0.6, 0.86], outdoor.bench, { ...OUT, tags: ["garden bench", "seat"] }),
+  item("pergola", "outdoor", "pergola", "#8A5A33", [3.2, 3.2, 2.72], outdoor.pergola, { ...OUT, tags: ["gazebo", "shade"] }),
+  item("lampPost", "outdoor", "post", "#1E1F21", [0.4, 0.4, 4.05], outdoor.lampPost, { ...OUT, tags: ["street light"] }),
+  item("lawnLamp", "outdoor", "lamp", "#1E1F21", [0.15, 0.15, 0.74], outdoor.lawnLamp, { ...OUT, tags: ["garden light", "post light"] }),
+  item("bollard", "outdoor", "bollard", "#5A5C5F", [0.22, 0.22, 0.78], outdoor.bollard, { ...OUT, tags: ["pathway light"] }),
+  item("waterTank", "outdoor", "tank", "#26272A", [1.2, 1.2, 1.52], outdoor.waterTank, { ...OUT, tags: ["sintex", "overhead tank"] }),
+  item("solarPanel", "outdoor", "solar", "#1F3550", [2.05, 1.65, 1.0], outdoor.solarPanel, { ...OUT, tags: ["solar", "pv"] }),
+  item("gate", "outdoor", "gate", "#1E1F21", [3.96, 0.44, 1.96], outdoor.gate, { ...OUT, tags: ["main gate", "sliding gate"] }),
+  item("wallSegment", "outdoor", "wall", "#E6E0D6", [3.06, 0.36, 1.62], outdoor.wallSegment, { ...OUT, tags: ["compound wall", "boundary"] }),
 ];
 
-export const libById = (id: string) => LIBRARY.find((i) => i.id === id);
-export const LIB_CATEGORIES: LibCategory[] = ["living", "bedroom", "kitchen", "decor", "outdoor"];
+/** renamed ids keep working for saved scenes and templates */
+const ALIASES: Record<string, string> = { sedan: "car", motorbike: "bike", motorcycle: "bike", coconut: "palm", coconutPalm: "palm", bush: "shrub", tulsi: "tulsiKota", queenBed: "bedQueen", kingBed: "bedKing" };
+const BY_ID = new Map(LIBRARY.map((i) => [i.id, i]));
+export const libById = (id: string) => BY_ID.get(id) ?? BY_ID.get(ALIASES[id] ?? "");
+export const LIB_CATEGORIES: LibCategory[] = ["living", "bedroom", "kitchen", "decor", "plants", "outdoor", "vehicles"];

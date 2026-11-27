@@ -29,6 +29,11 @@ const LIB: Record<LibIcon, string> = {
   gate: "M3 4v17M21 4v17M3 7h18M3 18h18M7 7v11M11 7v11M15 7v11M19 7v11",
   wall: "M2 8h20v12H2zM2 12h20M2 16h20M8 8v4M15 8v4M5 12v4M12 12v4M18 12v4M9 16v4M16 16v4",
   pergola: "M4 21V8M20 21V8M2 8h20M3 5h18M6 5v3M10 5v3M14 5v3M18 5v3",
+  scooter: "M6 19a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18 19a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8.5 16.5h6.5l2.5-7M16 5h3M17.5 5l.5 4.5M4 13.5h6.5l1-2.5H5",
+  bollard: "M9 21V8a3 3 0 0 1 6 0v13M9 11h6M9 13h6M7.5 21h9",
+  hedge: "M3 20h18M4 20v-7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7M8 10V8.5M12 10V8M16 10V8.5M8 14h.01M12 15h.01M16 14h.01",
+  mirror: "M12 3a4.5 5.5 0 1 0 0 11 4.5 5.5 0 0 0 0-11zM4 21v-4h16v4M6 17v-2h12v2",
+  bunk: "M4 3v18M20 3v18M4 9.5h16M4 17h16M4 7.5h5M4 15h5M16.5 9.5V17",
 };
 
 export function LibGlyph({ icon, size = 22 }: { icon: LibIcon; size?: number }) {

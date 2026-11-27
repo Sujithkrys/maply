@@ -64,11 +64,16 @@ export function plotEnvelope(unit: Unit, project: Project): Envelope {
   };
 }
 
-/** What each plot template builds (matches lib/scene/build.ts). Height = plinth to parapet/ridge, stair room excluded. */
+/**
+ * What each plot template builds (matches lib/scene/build-plot.ts + lib/scene/arch/plots.ts).
+ * Height = ground to the top of the terrace slab, or to the ridge for sloped roofs (parapet and stair room
+ * excluded, as in the Telangana rules). Floors count a stilt level.
+ */
 export const TEMPLATE_SPEC: Partial<Record<TemplateId, { floors: number; bhk: string; height: number }>> = {
-  "compact-g": { floors: 1, bhk: "2BHK", height: 4.7 },
-  "villa-g1": { floors: 2, bhk: "3BHK", height: 8.0 },
-  "duplex-gable": { floors: 2, bhk: "4BHK", height: 9.6 },
+  "compact-g": { floors: 1, bhk: "2BHK", height: 3.6 },
+  "villa-g1": { floors: 2, bhk: "3BHK", height: 6.7 },
+  "duplex-gable": { floors: 2, bhk: "4BHK", height: 9.1 },
+  "urban-g2": { floors: 3, bhk: "3BHK", height: 9.2 },
 };
 
 export type FitIssue = "footprint" | "height" | "floors" | "far";
@@ -79,7 +84,7 @@ export const floorsLabel = (floors: number) => (floors <= 1 ? "G" : `G+${floors 
 export function templateFit(unit: Unit, env: Envelope, tpl: TemplateId): TemplateFit | null {
   const spec = TEMPLATE_SPEC[tpl];
   if (!spec || unit.kind !== "plot") return null;
-  const h = plotGeom(unit).house;
+  const h = plotGeom(unit, tpl).house;
   const r = env.rect, tol = 0.05;
   const issues: FitIssue[] = [];
   if (h.x - h.w / 2 < r.x - r.w / 2 - tol || h.x + h.w / 2 > r.x + r.w / 2 + tol || h.z - h.d / 2 < r.z - r.d / 2 - tol || h.z + h.d / 2 > r.z + r.d / 2 + tol) issues.push("footprint");

@@ -1,18 +1,23 @@
 "use client";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
-import { useApp } from "@/lib/store";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Grid, Html, OrbitControls, TransformControls } from "@react-three/drei";
+import { ContactShadows, Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import type { Unit } from "@/lib/mock";
 import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
 import { buildTemplate } from "@/lib/scene/build";
 import { libById } from "@/lib/scene/library";
-import { northAngle, plotGeom, sceneInfo } from "@/lib/scene/templates";
+import { flatGeom, northAngle, plotGeom, sceneInfo } from "@/lib/scene/templates";
 import type { Envelope } from "@/lib/scene/bylaws";
 import type { WalkStop } from "@/lib/scene/fit";
-import type { Mood } from "@/lib/scene/sun";
-import { SunRig } from "./SunRig";
+import { applyMetricUV, mergeStatic, setMaxAnisotropy, setRenderState, textureMemoryMB, textureReport } from "@/lib/scene/materials";
+import { SunRig, SKY_LAYER } from "./SunRig";
+import { lookAt } from "./render/look";
+import { HtmlLabel } from "./render/HtmlLabel";
+import { Pipeline, toneMode, type PipelineHandle } from "./render/Pipeline";
+import { ToneMappingMode } from "postprocessing";
+import { shotFor, type Shot, type Subject } from "./render/camera";
+import { accumulate } from "./render/hd";
 import styles from "./studio.module.css";
 
 export type CamPreset = "iso" | "top" | "front" | "orbit" | "walk";
@@ -26,9 +31,19 @@ export interface PathRun {
   onFrame: (src: HTMLCanvasElement, t: number) => void;
   onDone: () => void;
 }
+export interface HdRequest {
+  width: number; height: number;
+  /** sub-frames to accumulate (default 32) */
+  frames?: number;
+  onProgress?: (t: number) => void;
+  signal?: { cancelled: boolean };
+}
 export interface CanvasApi {
   getTarget: () => [number, number];
+  /** current frame (Standard look, or Lite) as a canvas; valid until the next frame */
   capture: () => HTMLCanvasElement | null;
+  /** premium still: renders off the interactive loop at the given size (works in Lite too) */
+  renderHD: (r: HdRequest) => Promise<HTMLCanvasElement | null>;
   record: (run: PathRun) => void;
   cancelRecord: () => void;
 }
@@ -43,7 +58,8 @@ interface Props {
   cam: { preset: CamPreset; n: number };
   lite: boolean;
   recording: boolean;
-  sun: { dir: Vec3; mood: Mood };
+  /** sun direction (scene space) and solar altitude in degrees */
+  sun: { dir: Vec3; alt: number };
   envelope: Envelope | null;
   walk: { stops: WalkStop[]; at: WalkStop | null; labelOf: (s: WalkStop) => string; onGo: (s: WalkStop) => void };
   clashIds: Set<string>;
@@ -51,6 +67,8 @@ interface Props {
   onTransform: (id: string, position: Vec3, rotationY: number) => void;
   apiRef: MutableRefObject<CanvasApi | null>;
   compassRef: RefObject<HTMLDivElement | null>;
+  /** HD render running (the editor shows its progress sheet over the canvas) */
+  onHdChange?: (busy: boolean) => void;
 }
 
 type OrbitLike = THREE.EventDispatcher & {
@@ -59,18 +77,19 @@ type OrbitLike = THREE.EventDispatcher & {
 };
 
 const EYE = 1.6;
+const WALK_FOV = 55;
 
-function camPos(preset: CamPreset, R: number): Vec3 {
-  switch (preset) {
-    case "top": return [0, R * 1.25, 0.01];
-    case "front": return [0, R * 0.22, R * 1.05];
-    default: return [R * 0.62, R * 0.58, R * 0.78];
-  }
+interface Framing { subject: Subject; interior: boolean }
+function shotOf(preset: CamPreset, f: Framing, aspect: number): Shot {
+  const kind = preset === "top" ? "top" : preset === "front" ? "front" : "iso";
+  return shotFor(kind, f.subject, aspect, f.interior);
 }
 
-function CameraRig({ cam, R, targetY, walkAt }: { cam: Props["cam"]; R: number; targetY: number; walkAt: WalkStop | null }) {
-  const { camera, controls, invalidate } = useThree();
-  const anim = useRef<{ to: THREE.Vector3; look: THREE.Vector3; t: number } | null>(null);
+/* ---------------- camera presets ---------------- */
+function CameraRig({ cam, framing, walkAt, userMoved }: { cam: Props["cam"]; framing: Framing; walkAt: WalkStop | null; userMoved: MutableRefObject<boolean> }) {
+  const { camera, controls, invalidate, size } = useThree();
+  const anim = useRef<{ to: THREE.Vector3; look: THREE.Vector3; fov: number; t: number } | null>(null);
+  const aspect = size.width / Math.max(1, size.height);
   useEffect(() => {
     if (cam.preset === "walk" && walkAt) {
       const look = new THREE.Vector3(walkAt.x, EYE - 0.05, walkAt.z);
@@ -79,36 +98,46 @@ function CameraRig({ cam, R, targetY, walkAt }: { cam: Props["cam"]; R: number; 
       const dir = new THREE.Vector3(walkAt.x, 0, walkAt.z).sub(from);
       if (dir.lengthSq() < 0.04 || camera.position.y > EYE + 1) dir.set(0, 0, 1);
       dir.normalize();
-      anim.current = { to: new THREE.Vector3(walkAt.x - dir.x * 0.3, EYE, walkAt.z - dir.z * 0.3), look, t: 0 };
+      anim.current = { to: new THREE.Vector3(walkAt.x - dir.x * 0.3, EYE, walkAt.z - dir.z * 0.3), look, fov: WALK_FOV, t: 0 };
     } else if (cam.preset !== "walk") {
-      anim.current = { to: new THREE.Vector3(...camPos(cam.preset, R)), look: new THREE.Vector3(0, targetY, 0), t: 0 };
+      const s = shotOf(cam.preset, framing, aspect);
+      anim.current = { to: new THREE.Vector3(...s.pos), look: new THREE.Vector3(...s.look), fov: s.fov, t: 0 };
     }
+    userMoved.current = false;
     invalidate();
-    // camera intentionally read once per move
+    // camera intentionally read once per move; re-frame when the subject or the viewport shape changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cam.n, cam.preset, R, targetY, walkAt, invalidate]);
+  }, [cam.n, cam.preset, framing, walkAt, invalidate, Math.round(aspect * 20)]);
   useEffect(() => {
     const c = controls as unknown as OrbitLike | null;
     if (!c) return;
-    const stop = () => { anim.current = null; };
+    const stop = () => { anim.current = null; userMoved.current = true; };
     c.addEventListener("start", stop);
     return () => c.removeEventListener("start", stop);
-  }, [controls]);
+  }, [controls, userMoved]);
   useFrame((_, dt) => {
     const a = anim.current;
     const c = controls as unknown as OrbitLike | null;
     if (!a || !c) return;
     a.t += dt;
-    const k = 1 - Math.pow(0.0015, dt);
+    const k = 1 - Math.pow(0.0015, Math.min(dt, 0.1));
+    const R = framing.subject.w + framing.subject.d;
     // free the zoom limits while gliding between the overview and eye level, so the move stays smooth
-    const lim = walkAt ? [0.05, 0.6] : [2, R * 3];
+    const lim = walkAt ? [0.05, 0.6] : [2, R * 6];
     c.minDistance = 0; c.maxDistance = Infinity;
     camera.position.lerp(a.to, k);
     c.target.lerp(a.look, k);
+    const pc = camera as THREE.PerspectiveCamera;
+    pc.fov += (a.fov - pc.fov) * k;
+    pc.updateProjectionMatrix();
     c.update();
     invalidate();
-    const done = a.t > 1.6 || (camera.position.distanceTo(a.to) < 0.02 && c.target.distanceTo(a.look) < 0.02);
-    if (done) anim.current = null;
+    const done = a.t > 1.6 || (camera.position.distanceTo(a.to) < 0.02 && c.target.distanceTo(a.look) < 0.02 && Math.abs(pc.fov - a.fov) < 0.05);
+    if (done) {
+      // slow devices may time out mid-glide: land exactly on the shot
+      anim.current = null;
+      camera.position.copy(a.to); c.target.copy(a.look); pc.fov = a.fov; pc.updateProjectionMatrix(); c.update();
+    }
     const dist = camera.position.distanceTo(c.target);
     if (done || (dist >= lim[0] && dist <= lim[1])) { c.minDistance = lim[0]; c.maxDistance = lim[1]; }
   });
@@ -135,6 +164,7 @@ function CompassSync({ compassRef, north }: { compassRef: Props["compassRef"]; n
 /* ---------------- scripted camera paths for video ---------------- */
 type Key = { p: Vec3; l: Vec3 };
 const ease = (t: number) => t * t * (3 - 2 * t);
+type Run = { run: PathRun; t0: number; keys: Key[]; zoom: number; fov: number };
 
 function pathKeys(kind: PathKind, unit: Unit, R: number, ty: number): Key[] {
   if (kind === "orbit") return [];
@@ -172,8 +202,10 @@ function poseAt(kind: PathKind, keys: Key[], R: number, ty: number, t: number): 
   return { p: L(A.p, B.p), l: L(A.l, B.l) };
 }
 
-function Director({ runRef, unit, R, ty }: { runRef: MutableRefObject<{ run: PathRun; t0: number; keys: Key[]; zoom: number } | null>; unit: Unit; R: number; ty: number }) {
-  const { gl, scene, camera, controls, size, viewport } = useThree();
+/** Video: poses the camera before the frame is drawn (priority 1) and hands the frame over after it (priority 3). */
+function Director({ runRef, R, ty }: { runRef: MutableRefObject<Run | null>; R: number; ty: number }) {
+  const { gl, camera, controls, size, viewport } = useThree();
+  const tRef = useRef(0);
   useFrame((state) => {
     const r = runRef.current;
     if (!r) return;
@@ -181,6 +213,7 @@ function Director({ runRef, unit, R, ty }: { runRef: MutableRefObject<{ run: Pat
     const cam = camera as THREE.PerspectiveCamera;
     if (r.t0 < 0) {
       r.t0 = state.clock.elapsedTime;
+      r.fov = cam.fov;
       if (c) { c.enabled = false; c.autoRotate = false; }
       gl.setPixelRatio(1);
       gl.setSize(r.run.width, r.run.height, false);
@@ -189,61 +222,182 @@ function Director({ runRef, unit, R, ty }: { runRef: MutableRefObject<{ run: Pat
       cam.updateProjectionMatrix();
     }
     const el = state.clock.elapsedTime - r.t0;
-    const t = Math.min(1, el / r.run.totalSec);
+    tRef.current = Math.min(1, el / r.run.totalSec);
     const pose = poseAt(r.run.kind, r.keys, R, ty, Math.min(1, el / r.run.moveSec));
     const z = r.zoom;
     camera.position.set(pose.l[0] + (pose.p[0] - pose.l[0]) * z, pose.l[1] + (pose.p[1] - pose.l[1]) * z, pose.l[2] + (pose.p[2] - pose.l[2]) * z);
     camera.lookAt(pose.l[0], pose.l[1], pose.l[2]);
-    gl.render(scene, camera);
+    if (c) c.target.set(pose.l[0], pose.l[1], pose.l[2]);
+  }, 1);
+  useFrame(() => {
+    const r = runRef.current;
+    if (!r || r.t0 < 0) return;
+    const t = tRef.current;
     r.run.onFrame(gl.domElement, t);
     if (t >= 1) {
       runRef.current = null;
+      const cam = camera as THREE.PerspectiveCamera;
       gl.setPixelRatio(viewport.dpr);
       gl.setSize(size.width, size.height, false);
       cam.aspect = size.width / size.height;
-      cam.fov = 38;
+      cam.fov = r.fov;
       cam.updateProjectionMatrix();
-      if (c) { c.target.set(pose.l[0], pose.l[1], pose.l[2]); c.enabled = true; c.update(); }
+      const c = controls as unknown as OrbitLike | null;
+      if (c) { c.enabled = true; c.update(); }
       r.run.onDone();
     }
-  }, 1);
-  // priority 1 takes over rendering; render normally when not recording
-  useFrame(() => { if (!runRef.current) gl.render(scene, camera); }, 2);
-  void unit;
+  }, 3);
   return null;
 }
 
-function ApiBridge({ apiRef, unit, R, ty, runRef }: { apiRef: Props["apiRef"]; unit: Unit; R: number; ty: number; runRef: MutableRefObject<{ run: PathRun; t0: number; keys: Key[]; zoom: number } | null> }) {
-  const { gl, scene, camera, controls, size, viewport } = useThree();
+function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, framing, preset, userMoved, night }: {
+  apiRef: Props["apiRef"]; unit: Unit; R: number; ty: number; runRef: MutableRefObject<Run | null>;
+  pipe: MutableRefObject<PipelineHandle | null>; sunRef: MutableRefObject<THREE.DirectionalLight | null>; lite: boolean;
+  setHd: (v: boolean) => void; framing: Framing; preset: CamPreset; userMoved: MutableRefObject<boolean>; night: number;
+}) {
+  const { gl, camera, controls, size, viewport, invalidate, get, setFrameloop } = useThree();
   useEffect(() => {
+    const restoreSize = () => {
+      const cam = camera as THREE.PerspectiveCamera;
+      gl.setPixelRatio(viewport.dpr);
+      gl.setSize(size.width, size.height, false);
+      cam.aspect = size.width / size.height; cam.updateProjectionMatrix();
+    };
     apiRef.current = {
       getTarget: () => {
         const c = controls as unknown as OrbitLike | null;
         return c ? [c.target.x, c.target.z] : [0, 0];
       },
-      capture: () => { gl.render(scene, camera); return gl.domElement; },
+      capture: () => { (pipe.current?.renderNow ?? (() => gl.render(get().scene, camera)))(); return gl.domElement; },
+      renderHD: async (req) => {
+        const cam = camera as THREE.PerspectiveCamera;
+        const c = controls as unknown as OrbitLike | null;
+        setHd(true);
+        // wait for the HD composer to mount (Lite has none) and settle
+        for (let i = 0; i < 120 && !pipe.current?.composer(); i++) await new Promise((r) => requestAnimationFrame(r));
+        for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
+        const loop = get().frameloop;
+        setFrameloop("never");
+        const saved = { pos: cam.position.clone(), quat: cam.quaternion.clone(), fov: cam.fov, aspect: cam.aspect, target: c?.target.clone() };
+        const sun = sunRef.current;
+        const savedSun = sun ? { cast: sun.castShadow, size: sun.shadow.mapSize.x, radius: sun.shadow.radius } : null;
+        const maxSide = Math.min(gl.capabilities.maxTextureSize, 8192);
+        const k = Math.min(1, maxSide / Math.max(req.width, req.height));
+        const W = Math.floor(req.width * k), H = Math.floor(req.height * k);
+        try {
+          gl.setPixelRatio(1);
+          gl.setSize(W, H, false);
+          cam.aspect = W / H;
+          if (!userMoved.current && preset !== "walk" && preset !== "orbit") {
+            const s = shotOf(preset, framing, W / H);
+            cam.position.set(...s.pos); cam.fov = s.fov; cam.lookAt(...s.look);
+          } else {
+            // keep the user's view; widen the lens part-way so a taller/wider frame keeps the subject
+            const keepH = 2 * Math.atan(Math.tan((saved.fov * Math.PI) / 360) * (saved.aspect / cam.aspect)) * (180 / Math.PI);
+            cam.fov = Math.sqrt(Math.max(saved.fov, keepH) * saved.fov);
+          }
+          cam.updateProjectionMatrix();
+          pipe.current?.resize();
+          if (sun) {
+            sun.castShadow = true;
+            sun.shadow.mapSize.set(4096, 4096);
+            sun.shadow.radius = 1.5;
+            sun.shadow.map?.dispose();
+            (sun.shadow as unknown as { map: THREE.WebGLRenderTarget | null }).map = null;
+            sun.shadow.needsUpdate = true;
+          }
+          setRenderState({ tier: "hd", night });
+          // warm-up frame compiles the HD shaders (transmission glass, full-res AO)
+          pipe.current?.renderNow();
+          return await accumulate(
+            { gl, camera: cam, sun, renderFrame: () => pipe.current?.renderNow() },
+            { width: W, height: H, frames: req.frames ?? 32, onProgress: req.onProgress, signal: req.signal },
+          );
+        } finally {
+          setRenderState({ tier: lite ? "lite" : "standard", night });
+          if (sun && savedSun) {
+            sun.castShadow = savedSun.cast;
+            sun.shadow.mapSize.set(savedSun.size, savedSun.size);
+            sun.shadow.radius = savedSun.radius;
+            sun.shadow.map?.dispose();
+            (sun.shadow as unknown as { map: THREE.WebGLRenderTarget | null }).map = null;
+            sun.shadow.needsUpdate = true;
+          }
+          cam.position.copy(saved.pos); cam.quaternion.copy(saved.quat); cam.fov = saved.fov;
+          restoreSize();
+          pipe.current?.resize();
+          if (c && saved.target) { c.target.copy(saved.target); c.update(); }
+          setFrameloop(loop);
+          setHd(false);
+          invalidate();
+        }
+      },
       record: (run) => {
         const zoom = run.width < run.height ? 1.35 : 1.08;
-        runRef.current = { run, t0: -1, keys: pathKeys(run.kind, unit, R, ty), zoom };
+        runRef.current = { run, t0: -1, keys: pathKeys(run.kind, unit, R, ty), zoom, fov: 38 };
+        invalidate();
       },
       cancelRecord: () => {
-        if (!runRef.current) return;
+        const r = runRef.current;
+        if (!r) return;
         runRef.current = null;
         const cam = camera as THREE.PerspectiveCamera;
-        gl.setPixelRatio(viewport.dpr);
-        gl.setSize(size.width, size.height, false);
-        cam.aspect = size.width / size.height; cam.fov = 38; cam.updateProjectionMatrix();
+        restoreSize();
+        if (r.t0 >= 0) { cam.fov = r.fov; cam.updateProjectionMatrix(); }
         const c = controls as unknown as OrbitLike | null;
         if (c) { c.enabled = true; c.update(); }
       },
     };
-  }, [apiRef, gl, scene, camera, controls, unit, R, ty, runRef, size, viewport.dpr]);
+  }, [apiRef, gl, camera, controls, unit, R, ty, runRef, size, viewport.dpr, pipe, sunRef, lite, setHd, framing, preset, userMoved, invalidate, get, setFrameloop, night]);
   return null;
 }
 
-function Template({ unit, doc, dollhouse }: { unit: Unit; doc: SceneDoc; dollhouse: boolean }) {
-  const { template, materials } = doc;
-  const group = useMemo(() => buildTemplate(unit, { template, materials, objects: [], updatedAt: 0 }, { dollhouse }), [unit, template, materials, dollhouse]);
+/* ---------------- template ---------------- */
+function disposeMerged(g: THREE.Object3D) {
+  // only geometries the studio pipeline created (builder kits may share cached geometries)
+  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.userData.ownGeo) m.geometry.dispose(); });
+}
+
+/** subject box for camera framing: the house (+ front yard) for plots, the shell for flats */
+function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: boolean): Framing {
+  if (unit.kind === "flat") {
+    const f = flatGeom(unit);
+    return { subject: { x: 0, z: 0, w: f.W, d: f.D, h: dollhouse ? 1.2 : 2.9 }, interior: true };
+  }
+  const g = plotGeom(unit);
+  const H = g.house;
+  const box = new THREE.Box3();
+  const bb = new THREE.Box3(), c = new THREE.Vector3();
+  let hl = 0, hr = 0;
+  group.updateMatrixWorld(true);
+  group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    bb.setFromObject(m);
+    bb.getCenter(c);
+    if (Math.abs(c.x - H.x) < H.w / 2 + 1 && Math.abs(c.z - H.z) < H.d / 2 + 1 && bb.max.y > 0.3) box.union(bb);
+    // context next door (merged meshes span both sides, so look at the bounds' extremes)
+    if (bb.max.z > -g.D / 2 && bb.min.z < g.D / 2) {
+      if (bb.min.x > g.W / 2 + 0.3) hr = Math.max(hr, bb.max.y);
+      if (bb.max.x < -g.W / 2 - 0.3) hl = Math.max(hl, bb.max.y);
+    }
+  });
+  const top = template === "empty-plot" || box.isEmpty() ? 1.6 : Math.min(16, box.max.y);
+  // include the front yard and gate so the hero shows the arrival, not just the box
+  const z0 = H.z - H.d / 2, z1 = g.D / 2;
+  const side = hr > hl + 0.8 ? -1 : 1;
+  return { subject: { x: 0, z: (z0 + z1) / 2, w: Math.max(H.w, g.W * 0.85), d: z1 - z0, h: top, side }, interior: false };
+}
+
+function Template({ unit, doc, dollhouse, onFraming }: { unit: Unit; doc: SceneDoc; dollhouse: boolean; onFraming: (f: Framing) => void }) {
+  const { template, materials, finish, slots } = doc;
+  const group = useMemo(() => {
+    const g = buildTemplate(unit, { template, materials, finish, slots, objects: [], updatedAt: 0 }, { dollhouse });
+    mergeStatic(g);
+    return g;
+  }, [unit, template, materials, finish, slots, dollhouse]);
+  useEffect(() => () => disposeMerged(group), [group]);
+  useLayoutEffect(() => { onFraming(subjectOf(unit, group, template, dollhouse)); }, [group, unit, template, dollhouse, onFraming]);
   return <primitive object={group} />;
 }
 
@@ -270,7 +424,12 @@ const ObjectNode = memo(function ObjectNode({ o, selected, warn, onPick, registe
   o: SceneObject; selected: boolean; warn: boolean; onPick: (id: string) => void; register: (id: string, g: THREE.Group | null) => void;
 }) {
   const item = libById(o.kind);
-  const built = useMemo(() => item?.build(o.color ?? item.color), [item, o.color]);
+  const built = useMemo(() => {
+    const b = item?.build(o.color ?? item.color);
+    if (b) { applyMetricUV(b); mergeStatic(b); }
+    return b;
+  }, [item, o.color]);
+  useEffect(() => () => { if (built) disposeMerged(built); }, [built]);
   const ref = useCallback((g: THREE.Group | null) => register(o.id, g), [o.id, register]);
   if (!item || !built) return null;
   return (
@@ -307,9 +466,9 @@ function EnvelopeVolume({ env }: { env: Envelope }) {
   const f = (v: number) => `${v.toFixed(1)} m`;
   const x0 = r.x - r.w / 2, x1 = r.x + r.w / 2, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2;
   const lbl = (p: Vec3, text: string) => (
-    <Html position={p} center zIndexRange={[4, 0]} style={{ pointerEvents: "none" }}>
+    <HtmlLabel position={p}>
       <span className={styles.envTag}>{text}</span>
-    </Html>
+    </HtmlLabel>
   );
   return (
     <group raycast={() => null}>
@@ -342,13 +501,34 @@ function WalkSpots({ walk }: { walk: Props["walk"] }) {
             <ringGeometry args={[0.2, 0.27, 32]} />
             <meshBasicMaterial color={SEL_COLOR} depthWrite={false} />
           </mesh>
-          <Html position={[0, 0.45, 0]} center zIndexRange={[5, 0]}>
+          <HtmlLabel position={[0, 0.45, 0]} interactive zIndex={5}>
             <button type="button" className={styles.walkTag} onClick={() => walk.onGo(s)}>{walk.labelOf(s)}</button>
-          </Html>
+          </HtmlLabel>
         </group>
       ))}
     </group>
   );
+}
+
+/** main camera also sees the sky layer; renderer gets tone mapping + texture anisotropy; dev stats on window */
+function Setup() {
+  const { camera, gl, scene } = useThree();
+  const n = useRef(0);
+  useEffect(() => { (window as unknown as { __maplyScene?: THREE.Scene }).__maplyScene = scene; }, [scene]);
+  useFrame(() => gl.info.reset(), -10);
+  useFrame(() => {
+    if (++n.current % 30 !== 1) return;
+    const i = gl.info.render;
+    (window as unknown as { __maplyStats?: object }).__maplyStats = { calls: i.calls, triangles: i.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, textureMB: textureMemoryMB(), texReport: textureReport() };
+  }, 4);
+  useLayoutEffect(() => {
+    camera.layers.enable(SKY_LAYER);
+    gl.toneMapping = toneMode() === ToneMappingMode.AGX ? THREE.AgXToneMapping : THREE.NeutralToneMapping;
+    gl.info.autoReset = false;
+    gl.toneMappingExposure = 1;
+    setMaxAnisotropy(gl.capabilities.getMaxAnisotropy());
+  }, [camera, gl]);
+  return null;
 }
 
 export default function SceneCanvas(p: Props) {
@@ -357,12 +537,28 @@ export default function SceneCanvas(p: Props) {
   // plots need a wider frame (house + wall + road + neighbours); flats are framed by their own bounds
   const R = Math.max(info.bounds.w, info.bounds.d) * (unit.kind === "plot" ? 2 : 1);
   const targetY = unit.kind === "plot" ? 1.6 : 0.4;
-  const dark = useApp((st) => st.theme) === "dark";
   const registry = useRef(new Map<string, THREE.Group>());
-  const runRef = useRef<{ run: PathRun; t0: number; keys: Key[]; zoom: number } | null>(null);
+  const runRef = useRef<Run | null>(null);
+  const pipe = useRef<PipelineHandle | null>(null);
+  const sunRef = useRef<THREE.DirectionalLight | null>(null);
+  const userMoved = useRef(false);
   const [target, setTarget] = useState<THREE.Group | null>(null);
+  const [hd, setHdState] = useState(false);
+  const onHdChange = p.onHdChange;
+  const setHd = useCallback((v: boolean) => { setHdState(v); onHdChange?.(v); }, [onHdChange]);
   const dragAt = useRef(0);
   const walking = p.cam.preset === "walk";
+  const look = useMemo(() => lookAt(p.sun.alt), [p.sun.alt]);
+  const tier = lite ? "lite" : "standard";
+  useEffect(() => { setRenderState({ tier, night: look.night }); }, [tier, look.night]);
+
+  const [framing, setFraming] = useState<Framing>(() => ({ subject: { x: 0, z: 0, w: info.bounds.w * 0.6, d: info.bounds.d * 0.6, h: 6 }, interior: unit.kind === "flat" }));
+  const onFraming = useCallback((f: Framing) => setFraming((cur) => (JSON.stringify(cur) === JSON.stringify(f) ? cur : f)), []);
+  const focus = useMemo(() => {
+    if (unit.kind === "flat") { const f = flatGeom(unit); return { x: 0, z: 0, half: Math.max(f.W, f.D) / 2 + 1 }; }
+    const g = plotGeom(unit);
+    return { x: 0, z: 0, half: Math.max(g.W, g.D) / 2 + 5 };
+  }, [unit]);
 
   const register = useCallback((id: string, g: THREE.Group | null) => {
     if (g) registry.current.set(id, g); else registry.current.delete(id);
@@ -382,28 +578,35 @@ export default function SceneCanvas(p: Props) {
     onTransform(selected.id, [snap(target.position.x), 0, snap(target.position.z)], target.rotation.y);
   };
 
-  const shadows = !lite;
   const continuous = p.recording || p.cam.preset === "orbit";
+  const clean = p.recording || hd;
+  const contactSize = unit.kind === "plot" ? Math.max(plotGeom(unit).W, plotGeom(unit).D) + 2 : Math.max(info.bounds.w, info.bounds.d);
+  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}`, [doc.template, doc.objects, p.dollhouse, doc.finish]);
+  const initial = useMemo(() => shotOf("iso", framing, 1.4), [framing]);
 
   return (
     <Canvas
       key={lite ? "lite" : "full"}
-      shadows={shadows}
+      shadows="percentage"
       dpr={lite ? [1, 1.25] : [1, 1.75]}
       frameloop={lite && !continuous ? "demand" : "always"}
-      gl={{ preserveDrawingBuffer: !lite, antialias: !lite, alpha: false }}
-      camera={{ fov: 38, near: 0.05, far: 600, position: camPos("iso", R) }}
+      gl={{ preserveDrawingBuffer: !lite, antialias: lite, alpha: false, powerPreference: "high-performance", stencil: false }}
+      camera={{ fov: initial.fov, near: 0.05, far: 900, position: initial.pos }}
       onPointerMissed={() => { if (performance.now() - dragAt.current > 250) onSelect(null); }}
       style={{ touchAction: "none" }}
     >
-      <SunRig unit={unit} R={R} dir={p.sun.dir} mood={p.sun.mood} dark={dark} shadows={shadows} />
-      <Template unit={unit} doc={doc} dollhouse={p.dollhouse} />
+      <Setup />
+      <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} />
+      <Template unit={unit} doc={doc} dollhouse={p.dollhouse} onFraming={onFraming} />
       {doc.objects.map((o) => (
-        <ObjectNode key={o.id} o={o} selected={o.id === selectedId} warn={p.clashIds.has(o.id) && !p.recording} onPick={onPick} register={register} />
+        <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean} warn={p.clashIds.has(o.id) && !clean} onPick={onPick} register={register} />
       ))}
-      {p.envelope && !p.recording && <EnvelopeVolume env={p.envelope} />}
-      {walking && !p.recording && <WalkSpots walk={p.walk} />}
-      {target && selected && !selected.locked && !p.recording && (
+      {!lite && (
+        <ContactShadows key={contactKey} position={[0, 0.012, 0]} scale={contactSize} resolution={1024} far={unit.kind === "plot" ? 3 : 1.6} blur={2.4} opacity={unit.kind === "plot" ? 0.35 : 0.5} frames={1} color="#1d1a17" />
+      )}
+      {p.envelope && !clean && <EnvelopeVolume env={p.envelope} />}
+      {walking && !clean && <WalkSpots walk={p.walk} />}
+      {target && selected && !selected.locked && !clean && (
         <TransformControls
           object={target}
           mode={mode}
@@ -417,7 +620,7 @@ export default function SceneCanvas(p: Props) {
           onMouseUp={commit}
         />
       )}
-      {p.showGrid && !p.recording && (
+      {p.showGrid && !clean && (
         <Grid
           position={[0, unit.kind === "plot" ? 0.004 : 0.006, 0]}
           args={[R * 2, R * 2]}
@@ -444,10 +647,11 @@ export default function SceneCanvas(p: Props) {
         autoRotate={p.cam.preset === "orbit" && !p.recording}
         autoRotateSpeed={0.7}
       />
-      <CameraRig cam={p.cam} R={R} targetY={targetY} walkAt={walking ? p.walk.at : null} />
+      <CameraRig cam={p.cam} framing={framing} walkAt={walking ? p.walk.at : null} userMoved={userMoved} />
       <CompassSync compassRef={p.compassRef} north={northAngle(unit)} />
-      <Director runRef={runRef} unit={unit} R={R} ty={targetY} />
-      <ApiBridge apiRef={p.apiRef} unit={unit} R={R} ty={targetY} runRef={runRef} />
+      <Pipeline tier={tier} hd={hd} aoRadius={unit.kind === "plot" ? 2.2 : 0.9} handle={pipe} />
+      <Director runRef={runRef} R={R} ty={targetY} />
+      <ApiBridge apiRef={p.apiRef} unit={unit} R={R} ty={targetY} runRef={runRef} pipe={pipe} sunRef={sunRef} lite={lite} setHd={setHd} framing={framing} preset={p.cam.preset} userMoved={userMoved} night={look.night} />
     </Canvas>
   );
 }

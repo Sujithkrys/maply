@@ -4,9 +4,16 @@
  */
 export type RoomKind = "living" | "dining" | "kitchen" | "bedroom" | "bath" | "balcony" | "utility" | "pooja" | "foyer";
 export interface Room { id: string; kind: RoomKind; label: string; x: number; y: number; w: number; h: number }
-/** door: centre point on a wall line, orientation of that wall, width in m */
-export interface Door { x: number; y: number; orient: "h" | "v"; w: number }
-export interface FloorPlan { type: "2BHK" | "3BHK"; width: number; depth: number; rooms: Room[]; doors: Door[]; entry: Door }
+/** door: centre point on a wall line, orientation of that wall, width in m.
+ *  `arch` (optional): an open archway / cased opening with no door leaf (e.g. living to dining). */
+export interface Door { x: number; y: number; orient: "h" | "v"; w: number; arch?: boolean }
+/** window on an exterior wall: centre point on the wall line, width, sill and head heights in m (3D interior kit). */
+export interface PlanWindow { x: number; y: number; orient: "h" | "v"; w: number; sill?: number; head?: number }
+export interface FloorPlan {
+  type: "2BHK" | "3BHK"; width: number; depth: number; rooms: Room[]; doors: Door[]; entry: Door;
+  /** optional: exterior windows (3D). Older consumers can ignore them. */
+  windows?: PlanWindow[];
+}
 
 export const FLOORPLANS: Record<"2BHK" | "3BHK", FloorPlan> = {
   "2BHK": {
@@ -30,8 +37,17 @@ export const FLOORPLANS: Record<"2BHK" | "3BHK", FloorPlan> = {
       { x: 5.1, y: 6.0, orient: "h", w: 0.75 },
       { x: 6.0, y: 8.9, orient: "v", w: 0.75 },
       { x: 7.6, y: 6.0, orient: "h", w: 0.9 },
+      { x: 5.2, y: 5.2, orient: "v", w: 1.3, arch: true },
     ],
     entry: { x: 10, y: 5.2, orient: "v", w: 1.0 },
+    windows: [
+      { x: 0, y: 3.9, orient: "v", w: 1.5 },
+      { x: 6.6, y: 1.4, orient: "h", w: 1.2, sill: 1.05 },
+      { x: 9.0, y: 1.4, orient: "h", w: 0.9, sill: 1.05 },
+      { x: 2.1, y: 9.9, orient: "h", w: 1.8 },
+      { x: 5.1, y: 9.9, orient: "h", w: 0.6, sill: 1.6 },
+      { x: 8.0, y: 9.9, orient: "h", w: 1.5 },
+    ],
   },
   "3BHK": {
     type: "3BHK", width: 12.4, depth: 10.5,
@@ -60,7 +76,17 @@ export const FLOORPLANS: Record<"2BHK" | "3BHK", FloorPlan> = {
       { x: 6, y: 9.3, orient: "v", w: 0.75 },
       { x: 7.6, y: 6, orient: "h", w: 0.9 },
       { x: 10.6, y: 6, orient: "h", w: 0.9 },
+      { x: 6, y: 5.2, orient: "v", w: 1.3, arch: true },
+      { x: 11.7, y: 4.4, orient: "h", w: 0.9, arch: true },
     ],
     entry: { x: 12.4, y: 3.0, orient: "v", w: 1.0 },
+    windows: [
+      { x: 0, y: 3.7, orient: "v", w: 1.5 },
+      { x: 10.7, y: 1.4, orient: "h", w: 1.2, sill: 1.05 },
+      { x: 2.1, y: 10.5, orient: "h", w: 1.8 },
+      { x: 5.1, y: 10.5, orient: "h", w: 0.6, sill: 1.6 },
+      { x: 7.7, y: 10.5, orient: "h", w: 1.5 },
+      { x: 10.9, y: 10.5, orient: "h", w: 1.5 },
+    ],
   },
 };

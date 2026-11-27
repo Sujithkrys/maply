@@ -119,5 +119,5 @@ import { buildFlat } from "@/lib/scene/build-flat";
 import type { TemplateId } from "@/lib/scene/templates";
 
 export function buildTemplate(unit: Unit, doc: SceneDoc, opts: BuildOpts): THREE.Group {
-  return unit.kind === "plot" ? buildPlot(unit, doc.template as TemplateId, doc.materials) : buildFlat(unit, doc.materials, opts);
+  return unit.kind === "plot" ? buildPlot(unit, doc.template as TemplateId, doc.materials, doc) : buildFlat(unit, doc.materials, opts);
 }

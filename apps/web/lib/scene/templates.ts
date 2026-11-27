@@ -6,30 +6,38 @@
 import type { Facing, Unit } from "@/lib/mock";
 import { FLOORPLANS, type FloorPlan, type RoomKind } from "@/lib/floorplans";
 import type { SceneDoc, SceneObject } from "@/lib/scene/types";
+import { BYLAW_TABLE } from "@/lib/scene/bylaws";
+import type { FinishPackId } from "@/lib/scene/materials";
+import { FLAT_TEMPLATES, flatFurniture, type FlatTemplateId } from "@/lib/scene/interior/catalog";
 
 export const FT = 0.3048;
 export type Pt = [number, number];
 
-export type TemplateId =
-  | "villa-g1" | "duplex-gable" | "compact-g" | "empty-plot"
-  | "interior-modern" | "interior-warm" | "interior-bare";
+export type PlotTemplateId = "villa-g1" | "duplex-gable" | "compact-g" | "urban-g2" | "empty-plot";
+export type TemplateId = PlotTemplateId | FlatTemplateId;
 
 export interface TemplateDef {
   id: TemplateId;
   kind: "plot" | "flat";
-  /** i18n key in studio dict: tpl.<id> and tpl.<id>.desc */
+  /** i18n key: tpl.<id> and tpl.<id>.desc (plots: lib/i18n/dict/scene-arch.ts, flats: the interior namespace) */
   materials: SceneDoc["materials"];
 }
 
-export const TEMPLATES: TemplateDef[] = [
+/** Plot templates (architecture kit, spec §4). Colours here only seed the Materials panel; the look comes from the finish pack. */
+export const PLOT_TEMPLATES: (TemplateDef & { id: PlotTemplateId; kind: "plot" })[] = [
   { id: "villa-g1", kind: "plot", materials: { wall: "#F4F1EA", floor: "#CFC6B6", roof: "#3D3B38", accent: "#8A5A35" } },
   { id: "duplex-gable", kind: "plot", materials: { wall: "#EDE4D3", floor: "#C9BBA4", roof: "#A4513A", accent: "#5B3E2B" } },
-  { id: "compact-g", kind: "plot", materials: { wall: "#E9E5DC", floor: "#BDB4A5", roof: "#6E6B66", accent: "#2F5D62" } },
+  { id: "compact-g", kind: "plot", materials: { wall: "#EFE7DA", floor: "#BDB4A5", roof: "#6E6B66", accent: "#C9A77C" } },
+  { id: "urban-g2", kind: "plot", materials: { wall: "#CFC6B8", floor: "#55524E", roof: "#3D3B38", accent: "#8C6A43" } },
   { id: "empty-plot", kind: "plot", materials: { wall: "#DDD5C6", floor: "#BDB4A5", roof: "#6E6B66", accent: "#3A3A3A" } },
-  { id: "interior-modern", kind: "flat", materials: { wall: "#F3F1EC", floor: "#E2DCD2", roof: "#9A948A", accent: "#2E3A3F" } },
-  { id: "interior-warm", kind: "flat", materials: { wall: "#EFE4D2", floor: "#B98B5E", roof: "#9A948A", accent: "#7A4A2A" } },
-  { id: "interior-bare", kind: "flat", materials: { wall: "#ECEAE6", floor: "#CFCAC2", roof: "#9A948A", accent: "#555555" } },
 ];
+/** the finish pack each plot template is designed around (it works in all five) */
+export const TEMPLATE_PACK: Record<string, FinishPackId> = {
+  "villa-g1": "contemporary", "duplex-gable": "warmEarthy", "compact-g": "japandi", "urban-g2": "monochromeLuxe", "empty-plot": "contemporary",
+};
+export const isPlotTemplate = (id: string): id is PlotTemplateId => PLOT_TEMPLATES.some((t) => t.id === id);
+
+export const TEMPLATES: TemplateDef[] = [...PLOT_TEMPLATES, ...FLAT_TEMPLATES];
 export const templateById = (id: string) => TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
 export const templatesFor = (kind: "plot" | "flat") => TEMPLATES.filter((t) => t.kind === kind);
 
@@ -65,15 +73,36 @@ export function bearingDir(unit: Unit, bearingDeg: number): Pt {
 }
 
 /* ---------------- plots ---------------- */
+export interface XZRect { x: number; z: number; w: number; d: number }
 export interface PlotGeom {
   W: number; D: number; roadM: number;
+  /** vehicle gate (front compound wall): centre x + width */
   gate: { x: number; w: number };
+  /** pedestrian wicket gate centre x (front wall), if there is room */
+  wicket?: number;
   /** side road for corner plots: -1 = -X side, 1 = +X side, 0 none */
   sideRoad: -1 | 0 | 1;
-  house: { x: number; z: number; w: number; d: number };
+  /** setbacks (m) from the bye-law table (lib/scene/bylaws.ts), and the buildable rectangle they leave */
+  setbacks: { front: number; rear: number; left: number; right: number };
+  env: XZRect;
+  /** ground-floor footprint the template builds (within env) */
+  house: XZRect;
+  /** car porch / stilt bay on the gate side (x range) */
+  bay: { x0: number; x1: number };
 }
 
-export function plotGeom(unit: Unit): PlotGeom {
+/** Front/rear/side setbacks for a plot, from the same versioned table plotEnvelope() uses. */
+export function plotSetbacks(W: number, D: number, roadM: number, sideRoad: -1 | 0 | 1) {
+  const areaSqm = W * D;
+  const rows = BYLAW_TABLE.rows;
+  const row = rows.find((r) => areaSqm <= r.maxSqm) ?? rows[rows.length - 1];
+  const roadMin = BYLAW_TABLE.roadFront.find((r) => roadM >= r.minRoadM)?.front ?? 0;
+  const front = Math.max(row.front, roadMin);
+  const roadSide = Math.max(row.side, Math.min(front, 1.5));
+  return { front, rear: row.rear, left: sideRoad === -1 ? roadSide : row.side, right: sideRoad === 1 ? roadSide : row.side };
+}
+
+export function plotGeom(unit: Unit, template?: string): PlotGeom {
   const W = (unit.widthFt ?? 40) * FT;
   const D = (unit.depthFt ?? 60) * FT;
   const roadM = Math.max(6, (unit.roadWidthFt ?? 30) * FT);
@@ -82,16 +111,25 @@ export function plotGeom(unit: Unit): PlotGeom {
     const [dx] = bearingDir(unit, BEARING[unit.facing[1]]);
     sideRoad = dx > 0 ? 1 : -1;
   }
-  // setbacks: front 3m, sides 1.5m, rear 2m, clamped for small plots
-  const side = W < 9 ? 1 : 1.5;
-  const front = D < 12 ? 2 : 3;
-  const rear = D < 12 ? 1.2 : 2;
-  const w = Math.max(W * 0.55, W - side * 2);
-  const d = Math.max(D * 0.5, D - front - rear);
-  const z = D / 2 - front - d / 2;
-  const gw = Math.min(3.4, W * 0.35);
-  const gx = Math.min(W / 2 - gw / 2 - 0.6, W * 0.22);
-  return { W, D, roadM, sideRoad, gate: { x: gx, w: gw }, house: { x: 0, z, w, d } };
+  const sb = plotSetbacks(W, D, (unit.roadWidthFt ?? 30) * FT, sideRoad);
+  const x0 = -W / 2 + sb.left, x1 = W / 2 - sb.right, z0 = -D / 2 + sb.rear, z1 = D / 2 - sb.front;
+  const env: XZRect = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: Math.max(3, x1 - x0), d: Math.max(4, z1 - z0) };
+  // template footprint (always inside the envelope)
+  let house = { ...env };
+  if (template === "compact-g") {
+    const d = Math.min(env.d, Math.max(7, env.d * 0.72));
+    house = { x: env.x, z: z0 + d / 2, w: env.w, d };
+  }
+  // car porch / stilt bay on the +x side (away from a -x corner road it stays put; on a +x corner it flips)
+  const side = sideRoad === 1 ? -1 : 1;
+  const bw = template === "urban-g2" ? Math.min(3.2, env.w * 0.5) : Math.min(3.3, Math.max(2.9, env.w * 0.4));
+  const bay = side > 0 ? { x0: env.x + env.w / 2 - bw, x1: env.x + env.w / 2 } : { x0: env.x - env.w / 2, x1: env.x - env.w / 2 + bw };
+  const gw = Math.min(3.6, W * 0.36);
+  const lim = W / 2 - gw / 2 - 0.45;
+  const gx = Math.max(-lim, Math.min(lim, (bay.x0 + bay.x1) / 2));
+  const wk = gx - side * (gw / 2 + 1.25);
+  const wicket = Math.abs(wk) < W / 2 - 0.9 && template !== "empty-plot" ? wk : undefined;
+  return { W, D, roadM, sideRoad, setbacks: sb, env, house, bay, gate: { x: gx, w: gw }, wicket };
 }
 
 /* ---------------- flats ---------------- */
@@ -184,20 +222,23 @@ export interface SceneInfo {
 
 export function sceneInfo(unit: Unit, template?: string): SceneInfo {
   if (unit.kind === "plot") {
-    const g = plotGeom(unit);
+    const g = plotGeom(unit, template);
+    const h = g.house;
+    const lawnX = g.bay.x0 > g.env.x ? -g.W / 2 + 1.4 : g.W / 2 - 1.4;
     return {
       kind: "plot",
       bounds: { w: g.W + 6, d: g.D + 6 },
       anchors: {
         gate: [g.gate.x, g.D / 2 - 1.4],
-        front: [-g.W / 4, g.D / 2 - 1.3],
-        garden: [-g.W / 2 + 1.4, g.D / 2 - 1.6],
-        rear: [0, -g.D / 2 + 1],
-        house: [g.house.x, g.house.z],
-        entry: [g.house.x, g.house.z + g.house.d / 2 + 0.8],
+        front: [lawnX * 0.5, g.D / 2 - Math.min(1.3, g.setbacks.front / 2)],
+        garden: [lawnX, g.D / 2 - Math.min(1.6, g.setbacks.front / 2)],
+        rear: [0, -g.D / 2 + Math.max(0.5, g.setbacks.rear / 2)],
+        house: [h.x, h.z],
+        entry: [(g.bay.x0 + g.bay.x1) / 2, h.z + h.d / 2 - 1.2],
+        roof: [h.x, h.z],
       },
       area: { x: 0, z: 0, w: g.W - 0.5, d: g.D - 0.5 },
-      blocked: template === "empty-plot" ? [] : [{ x: g.house.x, z: g.house.z, w: g.house.w + 0.6, d: g.house.d + 0.6 }],
+      blocked: template === "empty-plot" ? [] : [{ x: h.x, z: h.z, w: h.w + 0.3, d: h.d + 0.3 }],
     };
   }
   const f = flatGeom(unit);
@@ -218,91 +259,41 @@ export function sceneInfo(unit: Unit, template?: string): SceneInfo {
 /* ---------------- default documents ---------------- */
 let n = 0;
 export const newId = () => `o${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+/** template-seeded objects get a "t" id so a template switch can replace them and keep the user's own */
+const seedId = () => `t${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const obj = (kind: string, x: number, z: number, rotationY = 0, color?: string): SceneObject => ({
-  id: newId(), kind, position: [Math.round(x * 10) / 10, 0, Math.round(z * 10) / 10], rotationY, scale: 1, ...(color ? { color } : {}),
+  id: seedId(), kind, position: [Math.round(x * 10) / 10, 0, Math.round(z * 10) / 10], rotationY, scale: 1, ...(color ? { color } : {}),
 });
 
+/** Loose objects for plot templates (trees, car, pots). The architecture itself lives in lib/scene/build-plot.ts. */
 function plotDefaults(unit: Unit, template: TemplateId): SceneObject[] {
-  const g = plotGeom(unit);
+  const g = plotGeom(unit, template);
   const out: SceneObject[] = [];
-  out.push(obj("neem", -g.W / 2 + 1.2, g.D / 2 + 0.35));
-  out.push(obj("shrub", g.gate.x - g.gate.w / 2 - 1, g.D / 2 - 0.8));
-  out.push(obj("shrub", g.gate.x + g.gate.w / 2 + 0.9, g.D / 2 - 0.8));
-  if (template !== "empty-plot") {
-    if (g.W > 7) out.push(obj("car", Math.min(g.gate.x, g.W / 2 - 2.4), g.D / 2 - 1.55, Math.PI / 2));
-    out.push(obj("palm", g.W / 2 - 1.1, -g.D / 2 + 1.2));
-    out.push(obj("plantPot", g.house.x - g.house.w / 2 + 0.8, g.house.z + g.house.d / 2 + 0.5));
+  const side = g.bay.x0 > g.env.x ? 1 : -1; // bay side
+  const fy = g.D / 2; // front boundary
+  // street light on the footpath
+  out.push(obj("lampPost", side * (g.W / 2 - 0.6), fy + 1.15));
+  if (template === "empty-plot") {
+    out.push(obj("neem", -side * (g.W / 2 + 0.2), fy + 0.75));
+    return out;
   }
-  out.push(obj("lampPost", g.W / 2 + 0.6, g.D / 2 + 0.6));
-  return out;
-}
-
-function flatDefaults(unit: Unit, template: TemplateId): SceneObject[] {
-  if (template === "interior-bare") return [];
-  const warm = template === "interior-warm";
-  const info = sceneInfo(unit);
-  const out: SceneObject[] = [];
-  const master = info.anchors.bedroom;
-  for (const r of info.roomRects ?? []) {
-    const { x, z, w, d } = r;
-    const back = z - d / 2, front = z + d / 2, left = x - w / 2, right = x + w / 2;
-    switch (r.kind) {
-      case "living":
-        out.push(obj("rug", x, z + 0.2, 0, warm ? "#B9845A" : undefined));
-        out.push(obj("sofa3", x, back + 0.6, 0, warm ? "#8C6A4F" : undefined));
-        out.push(obj("coffeeTable", x, z + 0.1));
-        out.push(obj("tvUnit", x, front - 0.4, Math.PI));
-        out.push(obj("armchair", right - 0.7, z + 0.3, -Math.PI / 2));
-        out.push(obj("floorLamp", left + 0.4, back + 0.4));
-        out.push(obj("plantPot", left + 0.45, front - 0.45));
-        break;
-      case "bedroom": {
-        const isMaster = master && master[0] === x && master[1] === z;
-        if (isMaster) {
-          out.push(obj("bedKing", x, back + 1.15));
-          out.push(obj("sideTable", x - 1.3, back + 0.3));
-          out.push(obj("sideTable", x + 1.3, back + 0.3));
-          out.push(obj("wardrobe", left + 0.42, front - 1.2, Math.PI / 2));
-        } else {
-          out.push(obj("bedSingle", left + 0.65, back + 1.1));
-          out.push(obj("studyDesk", right - 0.4, z + 0.2, -Math.PI / 2));
-          out.push(obj("chair", right - 1.0, z + 0.2, Math.PI / 2));
-          out.push(obj("wardrobe", x + 0.3, front - 0.35, Math.PI));
-        }
-        break;
-      }
-      case "kitchen":
-        out.push(obj("kitchenCounter", x + Math.max(0, w / 2 - 1.3), back + 0.35));
-        out.push(obj("fridge", right - 0.45, front - 0.45, Math.PI));
-        break;
-      case "dining": {
-        // the 6-seater (2.4 x 1.9 m with chairs) is scaled down to a 4-seater when the dining bay is narrow
-        const long = Math.max(w, d), short = Math.min(w, d);
-        const sc = Math.min(1, (short - 0.25) / 1.9, (long - 0.25) / 2.4);
-        const t = obj("diningTable6", x, z, w > d ? 0 : Math.PI / 2, warm ? "#7A4A2A" : undefined);
-        out.push(sc < 1 ? { ...t, scale: Math.round(sc * 100) / 100 } : t);
-        break;
-      }
-      case "pooja":
-        out.push(obj("poojaUnit", x, back + 0.3));
-        break;
-      case "balcony":
-        out.push(obj("plantPot", left + 0.4, z));
-        out.push(obj("plantPot", right - 0.4, z));
-        out.push(obj("swing", x, z - 0.05, 0));
-        break;
-      case "foyer":
-        out.push(obj("plantPot", right - 0.4, front - 0.4));
-        break;
-      default:
-        break;
-    }
-  }
+  const h = g.house, bayX = (g.bay.x0 + g.bay.x1) / 2;
+  const hz1 = h.z + h.d / 2;
+  // car in the porch / stilt bay / carport, nose to the gate
+  if (template === "urban-g2") out.push(obj("car", bayX, hz1 - 2.7, 0));
+  else if (template === "compact-g") out.push(obj("car", bayX, g.env.z + g.env.d / 2 - 2.45, 0));
+  else out.push(obj("car", bayX, hz1 - 2.8, 0));
+  // tree in the front lawn (opposite the bay); columnar ashokas along the far side wall when the setback allows
+  const lawnX = -side * (g.W / 2 - 1.3);
+  if (g.setbacks.front >= 2.5 || template === "compact-g") out.push(obj("neem", lawnX, fy - Math.min(1.6, (fy - hz1) / 2)));
+  else out.push(obj("ashoka", lawnX, fy - 0.8));
+  const far = side > 0 ? g.setbacks.left : g.setbacks.right;
+  if (far >= 1.5) for (const f of [0.15, 0.38]) out.push(obj("ashoka", -side * (g.W / 2 - far / 2 - 0.1), h.z - h.d * f));
   return out;
 }
 
 export function defaultTemplateFor(unit: Unit): TemplateId {
-  return unit.kind === "plot" ? ((unit.widthFt ?? 40) * FT < 9 ? "compact-g" : "villa-g1") : "interior-modern";
+  return unit.kind === "plot" ? ((unit.widthFt ?? 40) * FT < 7.5 ? "urban-g2" : "villa-g1") : "interior-modern";
 }
 
 export function defaultDoc(unit: Unit, template?: TemplateId): SceneDoc {
@@ -311,7 +302,8 @@ export function defaultDoc(unit: Unit, template?: TemplateId): SceneDoc {
   return {
     template: t,
     materials: { ...def.materials },
-    objects: unit.kind === "plot" ? plotDefaults(unit, t) : flatDefaults(unit, t),
+    ...(unit.kind === "plot" && TEMPLATE_PACK[t] ? { finish: TEMPLATE_PACK[t] } : {}),
+    objects: unit.kind === "plot" ? plotDefaults(unit, t) : flatFurniture(unit, t),
     updatedAt: Date.now(),
   };
 }
@@ -319,5 +311,6 @@ export function defaultDoc(unit: Unit, template?: TemplateId): SceneDoc {
 /** Switching template: plots keep the user's objects; flats re-furnish from the template. */
 export function applyTemplate(unit: Unit, doc: SceneDoc, template: TemplateId): SceneDoc {
   const fresh = defaultDoc(unit, template);
-  return unit.kind === "plot" ? { ...fresh, objects: doc.objects } : fresh;
+  // plots: replace the previous template's seeded objects, keep everything the user added
+  return unit.kind === "plot" ? { ...fresh, objects: [...doc.objects.filter((o) => !o.id.startsWith("t")), ...fresh.objects] } : fresh;
 }

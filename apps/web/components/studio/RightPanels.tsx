@@ -1,9 +1,10 @@
 "use client";
+import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { studio } from "@/lib/i18n/dict/studio";
 import type { SceneDoc, SceneObject } from "@/lib/scene/types";
 import { libById } from "@/lib/scene/library";
-import { MATERIAL_PRESETS } from "@/lib/scene/templates";
+import { FINISH_PACKS, SLOT_CHOICES, finishPack, materialColor, materialSwatch, slotMaterialId, type FinishPackId, type FinishSlot, type MaterialId } from "@/lib/scene/materials";
 import { LibGlyph, UiIcon } from "./icons";
 import styles from "./studio.module.css";
 
@@ -79,26 +80,70 @@ export function InspectorPanel({ obj, clash = false, onChange, onDelete, onDupli
   );
 }
 
-export function MaterialsPanel({ kind, materials, onChange }: {
+/** textured swatch tile: the procedural texture preview is generated lazily after mount */
+function MatSwatch({ id, on, title, onClick }: { id: MaterialId; on: boolean; title: string; onClick: () => void }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    let live = true;
+    const h = setTimeout(() => { if (live) setUrl(materialSwatch(id, 64)); }, 0);
+    return () => { live = false; clearTimeout(h); };
+  }, [id]);
+  return (
+    <button
+      type="button" className={`${styles.sw} ${styles.swLg} ${styles.finSw} ${on ? styles.swOn : ""}`}
+      style={{ backgroundColor: materialColor(id), backgroundImage: url ? `url(${url})` : undefined }}
+      onClick={onClick} title={title} aria-label={title} aria-pressed={on}
+    />
+  );
+}
+
+const PLOT_SLOTS: FinishSlot[] = ["wall", "accentWall", "cladding", "roof", "floor", "frame", "door", "railing"];
+const FLAT_SLOTS: FinishSlot[] = ["wall", "accentWall", "floor", "door", "frame", "railing"];
+
+/** Finish pack picker + per-surface overrides (spec §3). */
+export function MaterialsPanel({ kind, doc, onFinish, onSlot }: {
   kind: "plot" | "flat";
-  materials: SceneDoc["materials"];
-  onChange: (slot: keyof SceneDoc["materials"], hex: string) => void;
+  doc: SceneDoc;
+  onFinish: (id: FinishPackId) => void;
+  /** null clears the override (back to the pack) */
+  onSlot: (slot: FinishSlot, id: MaterialId | null) => void;
 }) {
   const t = useT(studio);
-  const slots = (kind === "plot" ? ["wall", "roof", "floor", "accent"] : ["wall", "floor", "accent"]) as (keyof SceneDoc["materials"])[];
+  const active = doc.finish ?? "contemporary";
+  const pack = finishPack(active);
+  const name = (id: MaterialId) => { const k = `m.${id}`; const v = t(k); return v === k ? id.split(".").slice(-1)[0] : v; };
   return (
     <div className={styles.mats}>
-      {slots.map((slot) => {
-        const current = MATERIAL_PRESETS[slot].find((p) => p.hex.toLowerCase() === materials[slot].toLowerCase());
+      <div className={styles.matRow}>
+        <span className={styles.matName}>{t("fin.title")}</span>
+        <div className={styles.finPacks} role="radiogroup" aria-label={t("fin.title")}>
+          {FINISH_PACKS.map((id) => {
+            const p = finishPack(id);
+            return (
+              <button key={id} type="button" role="radio" aria-checked={active === id} className={`${styles.finPack} ${active === id ? styles.finPackOn : ""}`} onClick={() => onFinish(id)}>
+                <span className={styles.finDots} aria-hidden="true">
+                  {([p.wall, kind === "plot" ? p.cladding : p.accentWall, kind === "plot" ? p.roof : p.floor, p.door] as MaterialId[]).map((m, i) => <i key={i} style={{ background: materialColor(m) }} />)}
+                </span>
+                <span className={styles.finText}><b>{t(`fin.${id}`)}</b><small>{t(`fin.${id}.d`)}</small></span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <span className={styles.matName}>{t("fin.slots")}</span>
+      {(kind === "plot" ? PLOT_SLOTS : FLAT_SLOTS).map((slot) => {
+        const cur = slotMaterialId(doc, slot);
+        const custom = !!doc.slots?.[slot];
+        const choices = SLOT_CHOICES[slot].includes(pack[slot]) ? SLOT_CHOICES[slot] : [pack[slot], ...SLOT_CHOICES[slot]];
         return (
           <div key={slot} className={styles.matRow}>
             <div className={styles.fieldHead}>
-              <span className={styles.matName}>{t(`mat.${slot}`)}</span>
-              <span className="caption">{current ? t(`sw.${current.id}`) : materials[slot].toUpperCase()}</span>
+              <span className={styles.finSlot}>{t(`slot.${slot}`)}</span>
+              <span className="caption">{name(cur)} · {custom ? t("fin.custom") : t("fin.pack")}</span>
             </div>
             <div className={styles.swatches}>
-              {MATERIAL_PRESETS[slot].map((p) => (
-                <button key={p.id} className={`${styles.sw} ${styles.swLg} ${current?.id === p.id ? styles.swOn : ""}`} style={{ background: p.hex }} onClick={() => onChange(slot, p.hex)} title={t(`sw.${p.id}`)} aria-label={`${t(`mat.${slot}`)}: ${t(`sw.${p.id}`)}`} aria-pressed={current?.id === p.id} />
+              {choices.map((id) => (
+                <MatSwatch key={id} id={id} on={cur === id} title={name(id)} onClick={() => onSlot(slot, id === pack[slot] ? null : id)} />
               ))}
             </div>
           </div>

@@ -21,12 +21,6 @@
   gap: 4px;
   min-height: 30px;
 }
-.topbarStart {
-  position: absolute;
-  top: 18px;
-  inset-inline-start: 20px;
-  display: none;
-}
 
 .card {
   position: relative;
@@ -203,7 +197,6 @@
 .linkBtn:hover:not(:disabled) { text-decoration-color: var(--text); }
 .linkBtn:disabled { color: var(--text-4); cursor: default; text-decoration: none; }
 
-.back { align-self: flex-start; margin: -6px 0 14px -10px; color: var(--text-3); }
 
 /* ---------- OTP ---------- */
 .otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-width: 360px; }
@@ -254,7 +247,8 @@
 /* ---------- skeleton ---------- */
 .skel { display: flex; flex-direction: column; gap: 14px; }
 
-/* ---------- spinner ---------- */
+/* ---------- icons ---------- */
+:global(html[dir="rtl"]) .dirIcon { transform: scaleX(-1); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin .8s linear infinite; }
 
@@ -359,7 +353,6 @@
 /* ---------- responsive ---------- */
 @media (max-width: 880px) {
   .page { justify-content: flex-start; padding-top: 64px; }
-  .topbarStart { display: block; }
   .card { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
   .panel {
     border-inline-start: 0;

@@ -1,0 +1,974 @@
+[
+ {
+  "kind": "desktop",
+  "p": "",
+  "status": 200,
+  "title": "Okara: The Only AI CMO That Puts Marketing on Autopilot",
+  "failed": [
+   "www.googletagmanager.com",
+   "pbs.twimg.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "i.pravatar.cc",
+   "track.okara.ai",
+   "static.ads-twitter.com",
+   "connect.facebook.net",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "pricing",
+  "status": 200,
+  "title": "Pricing - Simple, Transparent Plans | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "agency",
+  "status": 200,
+  "title": "Okara for Agencies | Grow Without Growing Your Headcount",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "static.ads-twitter.com",
+   "track.okara.ai",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "connect.facebook.net",
+   "cdn.sanity.io",
+   "okara.ai",
+   "i.pravatar.cc"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "customers",
+  "status": 200,
+  "title": "Customers | Okara — Customer Stories",
+  "failed": [
+   "cdn.sanity.io",
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "static.ads-twitter.com",
+   "connect.facebook.net",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "track.okara.ai",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "about",
+  "status": 200,
+  "title": "About Okara: Our Story",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "cdn.sanity.io",
+   "static.ads-twitter.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "agent",
+  "status": 200,
+  "title": "AI Marketing Agents: Reddit, SEO, GEO, Social & More | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "i.pravatar.cc",
+   "connect.facebook.net",
+   "o4512481470840832.ingest.us.sentry.io",
+   "track.okara.ai",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "agent/seo",
+  "status": 200,
+  "title": "AI SEO Agent: Daily Audits, Fixes & AI Visibility | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "static.ads-twitter.com",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "mcp",
+  "status": 200,
+  "title": "Marketing MCP Server for ChatGPT, Claude & Grok | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "cdn.sanity.io",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "marketing-automation/real-estate",
+  "status": 200,
+  "title": "Marketing Automation for Real Estate Firms | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "i.pravatar.cc",
+   "o4512481470840832.ingest.us.sentry.io",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "static.ads-twitter.com",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "tools/utm-builder",
+  "status": 200,
+  "title": "Free UTM Builder & Campaign URL Generator | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "static.ads-twitter.com",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "tools/meta-tag-checker",
+  "status": 200,
+  "title": "Free Meta Tag Checker & Analyzer | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "track.okara.ai",
+   "snap.licdn.com",
+   "cdn.sanity.io",
+   "connect.facebook.net",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "skills",
+  "status": 200,
+  "title": "Marketing Skills for AI Agents | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "www.google.com",
+   "bzrcdn.openai.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "static.ads-twitter.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "skills/seo",
+  "status": 200,
+  "title": "SEO Skill: The Full SEO Playbook, Free to Download | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "static.ads-twitter.com",
+   "www.redditstatic.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "cdn.sanity.io",
+   "snap.licdn.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "prompts",
+  "status": 200,
+  "title": "Prompt Library for Professionals | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "static.ads-twitter.com",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "ai-image-generator",
+  "status": 200,
+  "title": "AI Image Generator - Text to Image Converter Online",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "static.ads-twitter.com",
+   "www.redditstatic.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "o4512481470840832.ingest.us.sentry.io",
+   "snap.licdn.com",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "launch-library",
+  "status": 200,
+  "title": "Launch Library: 450+ of the Best Product Launches on X",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "pbs.twimg.com",
+   "ycjvjlkxkfopguxymwci.supabase.co",
+   "o4512481470840832.ingest.us.sentry.io",
+   "static.ads-twitter.com",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "platform.twitter.com",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "creators",
+  "status": 200,
+  "title": "Get Paid to Post on X, LinkedIn & TikTok | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "pbs.twimg.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "unavatar.io",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "snap.licdn.com",
+   "cdn.sanity.io",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "affiliates",
+  "status": 200,
+  "title": "Affiliate Program - Okara AI CMO | Earn 20% Commission",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.instagram.com",
+   "www.google.com",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "blog",
+  "status": 200,
+  "title": "Blog | Okara - AI Insights, Guides & Tutorials",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "www.redditstatic.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "o4512481470840832.ingest.us.sentry.io",
+   "cdn.sanity.io",
+   "snap.licdn.com",
+   "static.ads-twitter.com",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "blog/marketing-ai-agents-handbook",
+  "status": 200,
+  "title": "The Marketing to AI Agents Handbook",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "o4512481470840832.ingest.us.sentry.io",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "snap.licdn.com",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "docs/introduction",
+  "status": 200,
+  "title": "Introduction - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "docs/dashboard/overview",
+  "status": 200,
+  "title": "Dashboard Overview - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "docs/dashboard/terminal",
+  "status": 200,
+  "title": "AI CMO Terminal - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "docs/dashboard/agents-feed",
+  "status": 200,
+  "title": "Agents Feed - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "docs/credits",
+  "status": 200,
+  "title": "Credits - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "docs/plans",
+  "status": 200,
+  "title": "Plans - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "login",
+  "status": 200,
+  "title": "Login — Sign In to Your AI CMO | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "static.ads-twitter.com",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "desktop",
+  "p": "refund-policy",
+  "status": 200,
+  "title": "Refund Policy: Cancellations & Refunds | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "cdn.sanity.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "",
+  "status": 200,
+  "title": "Okara: The Only AI CMO That Puts Marketing on Autopilot",
+  "failed": [
+   "pbs.twimg.com",
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "i.pravatar.cc",
+   "cdn.sanity.io"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "pricing",
+  "status": 200,
+  "title": "Pricing - Simple, Transparent Plans | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "www.google.com",
+   "cdn.sanity.io"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "agency",
+  "status": 200,
+  "title": "Okara for Agencies | Grow Without Growing Your Headcount",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "snap.licdn.com",
+   "static.ads-twitter.com",
+   "www.redditstatic.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "i.pravatar.cc",
+   "cdn.sanity.io"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "customers",
+  "status": 200,
+  "title": "Customers | Okara — Customer Stories",
+  "failed": [
+   "www.googletagmanager.com",
+   "cdn.sanity.io",
+   "bzrcdn.openai.com",
+   "static.ads-twitter.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "www.google.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "about",
+  "status": 200,
+  "title": "About Okara: Our Story",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "static.ads-twitter.com",
+   "connect.facebook.net",
+   "o4512481470840832.ingest.us.sentry.io",
+   "track.okara.ai",
+   "okara.ai",
+   "cdn.sanity.io"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "agent",
+  "status": 200,
+  "title": "AI Marketing Agents: Reddit, SEO, GEO, Social & More | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "i.pravatar.cc",
+   "static.ads-twitter.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "o4512481470840832.ingest.us.sentry.io",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "agent/seo",
+  "status": 200,
+  "title": "AI SEO Agent: Daily Audits, Fixes & AI Visibility | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "static.ads-twitter.com",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "cdn.sanity.io"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "mcp",
+  "status": 200,
+  "title": "Marketing MCP Server for ChatGPT, Claude & Grok | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.google.com",
+   "connect.facebook.net",
+   "static.ads-twitter.com",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "track.okara.ai",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "cdn.sanity.io"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "marketing-automation/real-estate",
+  "status": 200,
+  "title": "Marketing Automation for Real Estate Firms | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.google.com",
+   "static.ads-twitter.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "okara.ai",
+   "i.pravatar.cc",
+   "cdn.sanity.io"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "tools/utm-builder",
+  "status": 200,
+  "title": "Free UTM Builder & Campaign URL Generator | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "static.ads-twitter.com",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "www.google.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "tools/meta-tag-checker",
+  "status": 200,
+  "title": "Free Meta Tag Checker & Analyzer | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "static.ads-twitter.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "okara.ai",
+   "www.google.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "skills",
+  "status": 200,
+  "title": "Marketing Skills for AI Agents | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "static.ads-twitter.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "www.google.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "skills/seo",
+  "status": 200,
+  "title": "SEO Skill: The Full SEO Playbook, Free to Download | Okara",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "track.okara.ai",
+   "static.ads-twitter.com",
+   "snap.licdn.com",
+   "connect.facebook.net",
+   "www.redditstatic.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "www.google.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "prompts",
+  "status": 200,
+  "title": "Prompt Library for Professionals | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "static.ads-twitter.com",
+   "www.redditstatic.com",
+   "okara.ai",
+   "www.google.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "ai-image-generator",
+  "status": 200,
+  "title": "AI Image Generator - Text to Image Converter Online",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "www.redditstatic.com",
+   "connect.facebook.net",
+   "static.ads-twitter.com",
+   "www.google.com",
+   "track.okara.ai",
+   "snap.licdn.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "launch-library",
+  "status": 200,
+  "title": "Launch Library: 450+ of the Best Product Launches on X",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "pbs.twimg.com",
+   "ycjvjlkxkfopguxymwci.supabase.co",
+   "o4512481470840832.ingest.us.sentry.io",
+   "static.ads-twitter.com",
+   "platform.twitter.com",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "snap.licdn.com",
+   "www.redditstatic.com",
+   "okara.ai",
+   "www.google.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "creators",
+  "status": 200,
+  "title": "Get Paid to Post on X, LinkedIn & TikTok | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "pbs.twimg.com",
+   "bzrcdn.openai.com",
+   "unavatar.io",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "static.ads-twitter.com",
+   "www.redditstatic.com",
+   "track.okara.ai",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "affiliates",
+  "status": 200,
+  "title": "Affiliate Program - Okara AI CMO | Earn 20% Commission",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "www.instagram.com",
+   "static.ads-twitter.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "www.redditstatic.com",
+   "snap.licdn.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "okara.ai",
+   "cdn.sanity.io"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "blog",
+  "status": 200,
+  "title": "Blog | Okara - AI Insights, Guides & Tutorials",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "track.okara.ai",
+   "o4512481470840832.ingest.us.sentry.io",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "static.ads-twitter.com",
+   "www.redditstatic.com",
+   "okara.ai",
+   "www.google.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "blog/marketing-ai-agents-handbook",
+  "status": 200,
+  "title": "The Marketing to AI Agents Handbook",
+  "failed": [
+   "bzrcdn.openai.com",
+   "www.googletagmanager.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "snap.licdn.com",
+   "okara.ai",
+   "www.google.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "docs/introduction",
+  "status": 200,
+  "title": "Introduction - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "docs/dashboard/overview",
+  "status": 200,
+  "title": "Dashboard Overview - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "docs/dashboard/terminal",
+  "status": 200,
+  "title": "AI CMO Terminal - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "docs/dashboard/agents-feed",
+  "status": 200,
+  "title": "Agents Feed - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "docs/credits",
+  "status": 200,
+  "title": "Credits - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "docs/plans",
+  "status": 200,
+  "title": "Plans - Okara",
+  "failed": [
+   "mintcdn.com",
+   "d3gk2c5xim1je2.cloudfront.net",
+   "www.googletagmanager.com"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "login",
+  "status": 200,
+  "title": "Login — Sign In to Your AI CMO | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "connect.facebook.net",
+   "track.okara.ai",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "snap.licdn.com",
+   "okara.ai"
+  ]
+ },
+ {
+  "kind": "mobile",
+  "p": "refund-policy",
+  "status": 200,
+  "title": "Refund Policy: Cancellations & Refunds | Okara",
+  "failed": [
+   "www.googletagmanager.com",
+   "bzrcdn.openai.com",
+   "o4512481470840832.ingest.us.sentry.io",
+   "www.redditstatic.com",
+   "static.ads-twitter.com",
+   "track.okara.ai",
+   "connect.facebook.net",
+   "snap.licdn.com",
+   "okara.ai",
+   "www.google.com"
+  ]
+ }
+]

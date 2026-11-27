@@ -1,5 +1,7 @@
 # maply: research report
 
+> **Update, 27 Nov 2026 (founder decisions):** the first customer is **brokers**, served by several small credit-priced services. See [`../product/broker-studio-v1.md`](../product/broker-studio-v1.md). That replaces the "plot owner" wedge in §0.4 and §3. The **Okara design system is adopted**, with maply's own accent, art and copy; see [`../../design/`](../../design/). "maply" is a pilot name. Everything else below still stands.
+
 **Date:** 27 Nov 2026. **Scope:** MapBhoomi and related platforms, the Okara design reference, the tech stack for maps and 3D, the Claude-powered credits model, and Indian market, legal and regulatory constraints.
 
 **Method.** Seven research agents worked in parallel, and an adversarial fact-checker reviewed each one. A completeness critic then looked for gaps. After that, I captured mapbhoomi.com and okara.ai directly (Playwright screenshots, computed styles, page text, pricing pages), because the agents could not reach either site. The raw track reports and fact-check verdicts are in [`raw/`](raw/). Labels:

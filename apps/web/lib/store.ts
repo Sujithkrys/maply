@@ -16,6 +16,11 @@ import { MOCK_BROKER } from "@/lib/mock";
 export interface User { name: string; email: string; phone?: string; agency: string; reraAgentNo?: string }
 export interface LedgerEntry { id: string; ts: number; delta: number; reason: string }
 export interface Output { id: string; unitId: string; service: ServiceId; createdAt: number; credits: number }
+/** Broker branding applied to every output (set once in /app/settings). */
+export interface Branding { color: string; photo?: string; logoText?: string; whatsapp?: string; reraExpiry?: string; outputLocale: Locale; showDeveloperName: boolean }
+export interface LinkView { ts: number; seconds: number; sections: string[] }
+/** A client-facing share link ("Unit Room"): /s/<token>. View tracking is mock (same browser). */
+export interface ShareLink { token: string; unitIds: string[]; clientName: string; clientLocale: Locale; createdAt: number; views: LinkView[]; note?: string }
 
 interface AppState {
   user: User | null;
@@ -26,6 +31,10 @@ interface AppState {
   outputs: Output[];
   scenes: Record<string, SceneDoc>;
   shortlist: string[] | null; // null = use MY_UNIT_IDS default
+  branding: Branding;
+  links: ShareLink[];
+  /** set true after the first-run language screen */
+  onboarded: boolean;
 
   signIn: (email: string) => void;
   signUp: (u: Partial<User> & { email: string; name: string }) => void;
@@ -39,6 +48,11 @@ interface AppState {
   addOutput: (o: Omit<Output, "id" | "createdAt">) => Output;
   saveScene: (unitId: string, doc: SceneDoc) => void;
   toggleShortlist: (unitId: string, defaults: string[]) => void;
+  setBranding: (b: Partial<Branding>) => void;
+  createLink: (l: Omit<ShareLink, "token" | "createdAt" | "views">) => ShareLink;
+  recordView: (token: string, v: LinkView) => void;
+  deleteLink: (token: string) => void;
+  setOnboarded: (v: boolean) => void;
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -68,6 +82,15 @@ export const useApp = create<AppState>()(
       ],
       scenes: {},
       shortlist: null,
+      branding: { color: "#0F766E", logoText: "RR", whatsapp: "+91 98480 12345", reraExpiry: "2029-03-31", outputLocale: "te", showDeveloperName: false },
+      links: [
+        { token: "k7p2m9", unitIds: ["sunrise-meadows:42"], clientName: "Suresh (Dubai)", clientLocale: "te", createdAt: Date.UTC(2026, 10, 25, 9), views: [
+          { ts: Date.UTC(2026, 10, 25, 14, 10), seconds: 96, sections: ["layout", "facing", "map"] },
+          { ts: Date.UTC(2026, 10, 26, 18, 2), seconds: 212, sections: ["layout", "3d", "cost"] },
+        ] },
+        { token: "q4w8z1", unitIds: ["kokapet-heights:1201", "kokapet-heights:1503"], clientName: "Anitha & family", clientLocale: "en", createdAt: Date.UTC(2026, 10, 26, 11), views: [] },
+      ],
+      onboarded: false,
 
       signIn: (email) => set({ user: { ...MOCK_BROKER, email } }),
       signUp: (u) => set((s) => ({
@@ -94,12 +117,21 @@ export const useApp = create<AppState>()(
         return out;
       },
       saveScene: (unitId, doc) => set((s) => ({ scenes: { ...s.scenes, [unitId]: { ...doc, updatedAt: Date.now() } } })),
+      setBranding: (b) => set((s) => ({ branding: { ...s.branding, ...b } })),
+      createLink: (l) => {
+        const link: ShareLink = { ...l, token: uid().slice(0, 6), createdAt: Date.now(), views: [] };
+        set((s) => ({ links: [link, ...s.links] }));
+        return link;
+      },
+      recordView: (token, v) => set((s) => ({ links: s.links.map((x) => (x.token === token ? { ...x, views: [...x.views, v] } : x)) })),
+      deleteLink: (token) => set((s) => ({ links: s.links.filter((x) => x.token !== token) })),
+      setOnboarded: (onboarded) => set({ onboarded }),
       toggleShortlist: (unitId, defaults) => set((s) => {
         const cur = s.shortlist ?? defaults;
         return { shortlist: cur.includes(unitId) ? cur.filter((x) => x !== unitId) : [...cur, unitId] };
       }),
     }),
-    { name: "maply-mock-v1" },
+    { name: "maply-mock-v1", version: 2, migrate: (p) => p as AppState, merge: (persisted, current) => ({ ...current, ...(persisted as Partial<AppState>) }) },
   ),
 );
 

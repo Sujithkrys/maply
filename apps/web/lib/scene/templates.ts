@@ -273,7 +273,7 @@ function flatDefaults(unit: Unit, template: TemplateId): SceneObject[] {
       }
       case "kitchen":
         out.push(obj("kitchenCounter", x + Math.max(0, w / 2 - 1.3), back + 0.35));
-        out.push(obj("fridge", left + 0.45, back + 0.4));
+        out.push(obj("fridge", right - 0.45, front - 0.45, Math.PI));
         break;
       case "dining":
         out.push(obj("diningTable6", x, z, w > d ? 0 : Math.PI / 2, warm ? "#7A4A2A" : undefined));

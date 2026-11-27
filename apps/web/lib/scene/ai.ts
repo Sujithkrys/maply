@@ -12,7 +12,8 @@ export type SceneOp =
   | { op: "add"; kind: string; count: number; near?: AnchorId }
   | { op: "remove"; kind: string; count: number | "all" }
   | { op: "setMaterial"; target: MaterialSlot; color: string; name: string }
-  | { op: "move"; kind: string; near: AnchorId };
+  | { op: "move"; kind: string; near: AnchorId }
+  | { op: "setColor"; kind: string; color: string; name: string };
 
 const has = (t: string, words: string[]) => words.some((w) => t.includes(w));
 
@@ -112,22 +113,25 @@ export function parseCommand(text: string): SceneOp[] {
     const color = COLORS.find(([, , w]) => has(c, w));
     const target = TARGETS.find(([, w]) => has(c, w));
     // "make walls white" / "दीवारें सफ़ेद करो" / "గోడలు తెలుపు"
-    if (color && target && !KINDS.some(([k, w]) => k !== "gate" && has(c, w) && !has(c, target[1]))) {
+    if (color && target) {
       ops.push({ op: "setMaterial", target: target[0], color: color[1], name: color[0] });
       continue;
     }
-    // match anchor first so "near the gate" doesn't add a gate
-    const anchor = ANCHORS.find(([, w]) => has(c, w))?.[0];
-    const nearIdx = Math.max(c.indexOf("near"), c.indexOf(" in "), c.indexOf("पास"), c.indexOf("దగ్గర"), c.indexOf(" में"), c.indexOf("లో"));
-    const head = nearIdx > 0 ? c.slice(0, nearIdx) : c;
-    const kind = KINDS.find(([, w]) => has(head, w))?.[0] ?? KINDS.find(([, w]) => has(c, w))?.[0];
+    // match the place first and strip its words, so "near the gate" / "गेट के पास" never adds a gate
+    const anchorHit = ANCHORS.find(([, w]) => has(c, w));
+    const anchor = anchorHit?.[0];
+    let rest = c;
+    if (anchorHit) for (const w of anchorHit[1]) rest = rest.split(w).join(" ");
+    const kind = KINDS.find(([, w]) => has(rest, w))?.[0] ?? KINDS.find(([, w]) => has(c, w))?.[0];
     if (!kind) continue;
-    if (has(c, REMOVE)) {
-      ops.push({ op: "remove", kind, count: has(c, ALL) ? "all" : count(head) });
+    if (color) {
+      ops.push({ op: "setColor", kind, color: color[1], name: color[0] });
+    } else if (has(c, REMOVE)) {
+      ops.push({ op: "remove", kind, count: has(c, ALL) ? "all" : count(rest) });
     } else if (has(c, MOVE) && anchor) {
       ops.push({ op: "move", kind, near: anchor });
     } else {
-      ops.push({ op: "add", kind, count: count(head), ...(anchor && !(kind === "gate" && anchor === "gate") ? { near: anchor } : {}) });
+      ops.push({ op: "add", kind, count: count(rest), ...(anchor ? { near: anchor } : {}) });
     }
   }
   return ops;
@@ -139,6 +143,7 @@ export function applyOps(doc: SceneDoc, ops: SceneOp[], info: SceneInfo, fallbac
   const materials = { ...doc.materials };
   for (const o of ops) {
     if (o.op === "setMaterial") materials[o.target] = o.color;
+    else if (o.op === "setColor") objects = objects.map((x) => (x.kind === o.kind && !x.locked ? { ...x, color: o.color } : x));
     else if (o.op === "remove") {
       const idx = objects.map((x, i) => (x.kind === o.kind && !x.locked ? i : -1)).filter((i) => i >= 0);
       const drop = new Set(o.count === "all" ? idx : idx.slice(-o.count));
@@ -171,22 +176,28 @@ export function findFreeSpot(objects: SceneObject[], kind: string, near: [number
   const r = item ? Math.max(item.size[0], item.size[1]) / 2 : 0.5;
   const snap = (v: number) => Math.round(v * 10) / 10;
   const A = info.area;
-  const inside = (x: number, z: number) => Math.abs(x - A.x) <= A.w / 2 - r * 0.6 && Math.abs(z - A.z) <= A.d / 2 - r * 0.6;
-  const blocked = (x: number, z: number) =>
-    (item?.outdoor !== false && info.kind === "plot" ? info.blocked : []).some((b) => Math.abs(x - b.x) < b.w / 2 + r * 0.5 && Math.abs(z - b.z) < b.d / 2 + r * 0.5) ||
-    objects.some((o) => {
-      const it = libById(o.kind);
-      if (!it || it.id === "rug") return false;
-      const or = (Math.max(it.size[0], it.size[1]) / 2) * o.scale;
-      return Math.hypot(o.position[0] - x, o.position[2] - z) < (or + r) * 0.72;
-    });
-  for (let ring = 0; ring < 40; ring++) {
-    const steps = Math.max(1, ring * 6);
-    for (let i = 0; i < steps; i++) {
-      const a = (i / steps) * Math.PI * 2 + ring * 0.37;
-      const x = snap(near[0] + Math.cos(a) * ring * 0.35), z = snap(near[1] + Math.sin(a) * ring * 0.35);
-      if (inside(x, z) && !blocked(x, z)) return [x, z];
+  // pass 0: strict; pass 1: allow canopy overlap and edge placement; pass 2: only avoid exact stacking
+  const passes = [{ margin: r * 0.6, overlap: 0.72, house: true }, { margin: 0.2, overlap: 0.4, house: true }, { margin: 0, overlap: 0.15, house: false }];
+  for (const P of passes) {
+    const inside = (x: number, z: number) => Math.abs(x - A.x) <= A.w / 2 - P.margin && Math.abs(z - A.z) <= A.d / 2 - P.margin;
+    const blocked = (x: number, z: number) =>
+      (P.house && item?.outdoor !== false && info.kind === "plot" ? info.blocked : []).some((b) => Math.abs(x - b.x) < b.w / 2 + r * 0.5 && Math.abs(z - b.z) < b.d / 2 + r * 0.5) ||
+      objects.some((o) => {
+        const it = libById(o.kind);
+        if (!it || it.id === "rug") return false;
+        const or = (Math.max(it.size[0], it.size[1]) / 2) * o.scale;
+        return Math.hypot(o.position[0] - x, o.position[2] - z) < (or + r) * P.overlap;
+      });
+    for (let ring = 0; ring < 40; ring++) {
+      const steps = Math.max(1, ring * 6);
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2 + ring * 0.37;
+        const x = snap(near[0] + Math.cos(a) * ring * 0.35), z = snap(near[1] + Math.sin(a) * ring * 0.35);
+        if (inside(x, z) && !blocked(x, z)) return [x, z];
+      }
     }
   }
-  return [snap(near[0]), snap(near[1])];
+  // last resort: offset by how many objects already sit here, so nothing is ever stacked exactly
+  const k = objects.filter((o) => Math.hypot(o.position[0] - near[0], o.position[2] - near[1]) < 0.5).length;
+  return [snap(near[0] + (k % 3) * 0.8), snap(near[1] - Math.floor(k / 3) * 0.8)];
 }

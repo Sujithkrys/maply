@@ -1,5 +1,6 @@
 "use client";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from "react";
+import { useApp } from "@/lib/store";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
@@ -147,8 +148,10 @@ const ObjectNode = memo(function ObjectNode({ o, selected, onPick, register }: {
 export default function SceneCanvas(p: Props) {
   const { unit, doc, selectedId, mode, onSelect, onTransform } = p;
   const info = useMemo(() => sceneInfo(unit, doc.template), [unit, doc.template]);
-  const R = Math.max(info.bounds.w, info.bounds.d);
+  // plots need a wider frame (house + wall + road + neighbours); flats are framed by their own bounds
+  const R = Math.max(info.bounds.w, info.bounds.d) * (unit.kind === "plot" ? 2 : 1);
   const targetY = unit.kind === "plot" ? 1.6 : 0.4;
+  const dark = useApp((st) => st.theme) === "dark";
   const registry = useRef(new Map<string, THREE.Group>());
   const [target, setTarget] = useState<THREE.Group | null>(null);
   const dragAt = useRef(0);
@@ -175,11 +178,14 @@ export default function SceneCanvas(p: Props) {
     <Canvas
       shadows
       dpr={[1, 1.75]}
-      gl={{ preserveDrawingBuffer: true, antialias: true, alpha: true }}
+      gl={{ preserveDrawingBuffer: true, antialias: true, alpha: false }}
       camera={{ fov: 38, near: 0.1, far: 600, position: camPos("iso", R) }}
       onPointerMissed={() => { if (performance.now() - dragAt.current > 250) onSelect(null); }}
       style={{ touchAction: "none" }}
     >
+      {/* opaque sky: a transparent canvas let low-alpha pixels show the page through as white slabs */}
+      <color attach="background" args={[dark ? "#1C1A17" : "#EEEBE4"]} />
+      <fog attach="fog" args={[dark ? "#1C1A17" : "#EEEBE4", R * 2.2, R * 5]} />
       <hemisphereLight args={["#FFFFFF", "#B9AE98", 1.1]} />
       <ambientLight intensity={0.18} />
       <directionalLight

@@ -76,7 +76,7 @@ function tvWall(c: Ctx, f: WallFrame, u0: number, u1: number) {
     f.rect(a + 0.003, a + fw - 0.003, 0.018, 0.04, 0.12, top, s.tvPanel, { round: 0.011, uvSwap: true });
   }
   // feature slab behind the screen
-  f.rect(um - 0.72, um + 0.72, 0.04, 0.055, 0.62, 1.72, s.tvFeature);
+  if (s.tvFeature.id !== s.tvPanel.id) f.rect(um - 0.72, um + 0.72, 0.04, 0.055, 0.62, 1.72, s.tvFeature);
   // warm LED washes at both panel edges
   f.rect(u0 - 0.012, u0, 0.01, 0.03, 0.12, top, LED, { shadow: false });
   f.rect(u1, u1 + 0.012, 0.01, 0.03, 0.12, top, LED, { shadow: false });

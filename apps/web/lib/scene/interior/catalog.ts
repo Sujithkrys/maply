@@ -64,7 +64,7 @@ const MODERN: InteriorScheme = {
   windowFrame: F("metal.black"), sill: F("stone.granite.black"), curtain: F("fabric.linen.beige"), sheer: F("glass.frosted"),
   kitchenBase: F("paint.sage"), kitchenWall: F("paint.white"), tall: F("paint.white"), counter: F("quartz.white"),
   wardrobe: F("paint.greige"), wardrobeInset: F("wood.oak.light"),
-  joinery: F("wood.oak.light"), tvPanel: F("wood.oak.light"), tvFeature: F("paint.charcoal"), headboard: F("fabric.linen.grey"),
+  joinery: F("wood.oak.light"), tvPanel: F("wood.oak.light"), tvFeature: F("wood.oak.light"), headboard: F("fabric.linen.grey"),
   railing: F("metal.black"), planter: F("concrete.exposed"),
   cove: true,
 };

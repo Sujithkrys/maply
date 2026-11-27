@@ -1,259 +1,689 @@
 /**
- * Vehicles: sedan, SUV, scooter, motorcycle. Bodies are side profiles extruded across the width with a
- * deep rounded bevel (so flanks curve like real panels), a dark-glass greenhouse with body-colour roof and
- * pillars, tyres with sidewall profile, 5-spoke alloys, lamps with emissive DRL / tail strips.
- * Front = +Z, origin at the ground centre.
+ * Vehicles: modern compact sedan, compact SUV, step-through scooter, commuter motorcycle (generic designs,
+ * no brands). Front = +Z, origin at the ground centre.
+ *
+ * Bodies are "pillow" surfaces: a closed side outline (z, y) with a per-edge rounding radius, inflated
+ * across the width by a half-width field hw(z, y) through a superellipse edge roll. One smooth, crease-free
+ * mesh per panel (hood crown, wrapped nose, tumblehome, shoulder, tucked sills, rolled arch lips), and an
+ * analytic surface we can project details onto: lamps, grille, shut lines, cladding and trim are thin
+ * conforming patches, so everything sits ON the body instead of floating boxes.
  */
 import * as THREE from "three";
-import { M, beam, blackGlass, cachedGeo, cylGeo, carPaint, cush, dye, finish, glow, latheGeo, put, rb, rcylGeo, strut, torusGeo, worldUV, type Mat } from "./kit";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { M, blackGlass, cachedGeo, carPaint, cylGeo, dye, finish, glow, latheGeo, put, rb, rcylGeo, strut, tubeGeo, worldUV, type Mat, type V3 } from "./kit";
 
 const G = () => new THREE.Group();
 type P2 = [number, number];
+const sm = THREE.MathUtils.smoothstep;
+const clamp = THREE.MathUtils.clamp;
+const gauss = (t: number, s: number) => Math.exp(-(t * t) / (s * s));
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-/** Extrude a side profile (x = along the car, y = up) across width w with a rounded bevel; mapped so profile x -> world +Z. */
-function sideExtrude(key: string, pts: () => THREE.Shape, w: number, bevelT: number, bevelS: number, seg = 5, taper?: (y: number) => number) {
-  return cachedGeo(`veh|${key}|${w}|${bevelT}|${bevelS}|${taper ? "t" : ""}`, () => {
-    const g = new THREE.ExtrudeGeometry(pts(), { depth: w - 2 * bevelT, bevelEnabled: true, bevelThickness: bevelT, bevelSize: bevelS, bevelSegments: seg, curveSegments: 6 });
-    g.translate(0, 0, -(w - 2 * bevelT) / 2);
-    g.rotateY(-Math.PI / 2); // shape +x -> world +z
-    if (taper) {
-      // tumblehome: pull the upper part of the section inward
-      const p = g.getAttribute("position");
-      for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * taper(p.getY(i)));
+/* ================================================================== outlines */
+/** closed side outline in (z, y) with a rounding radius per point (how far the edge rolls in) */
+class Outline {
+  p: P2[] = [];
+  r: number[] = [];
+  private lp() { return this.p[this.p.length - 1]; }
+  private lr() { return this.r[this.r.length - 1]; }
+  m(z: number, y: number, r: number) { this.p.push([z, y]); this.r.push(r); return this; }
+  l(z: number, y: number, r: number) { return this.m(z, y, r); }
+  q(cz: number, cy: number, z: number, y: number, r: number, n = 6) {
+    const [z0, y0] = this.lp(), r0 = this.lr();
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
+      this.m(a * z0 + b * cz + c * z, a * y0 + b * cy + c * y, r0 + (r - r0) * t);
+    }
+    return this;
+  }
+  c(c1z: number, c1y: number, c2z: number, c2y: number, z: number, y: number, r: number, n = 8) {
+    const [z0, y0] = this.lp(), r0 = this.lr();
+    for (let i = 1; i <= n; i++) {
+      const t = i / n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+      this.m(a * z0 + b * c1z + c * c2z + d * z, a * y0 + b * c1y + c * c2y + d * y, r0 + (r - r0) * t);
+    }
+    return this;
+  }
+  arc(cz: number, cy: number, R: number, a0: number, a1: number, r: number, n = 12) {
+    for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; this.m(cz + R * Math.cos(a), cy + R * Math.sin(a), r); }
+    return this;
+  }
+}
+
+/** polygon helpers for patch outlines (u, v) */
+function rrect(u0: number, v0: number, u1: number, v1: number, rad: number, n = 3): P2[] {
+  const r = Math.min(rad, (u1 - u0) / 2, (v1 - v0) / 2);
+  const out: P2[] = [];
+  const corner = (cu: number, cv: number, a0: number) => { for (let i = 0; i <= n; i++) { const a = a0 + (Math.PI / 2) * (i / n); out.push([cu + Math.cos(a) * r, cv + Math.sin(a) * r]); } };
+  corner(u1 - r, v0 + r, -Math.PI / 2); corner(u1 - r, v1 - r, 0); corner(u0 + r, v1 - r, Math.PI / 2); corner(u0 + r, v0 + r, Math.PI);
+  return out;
+}
+function polySpan(poly: P2[], u: number): [number, number] | null {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    if ((a[0] - u) * (b[0] - u) > 0 || a[0] === b[0]) continue;
+    const v = a[1] + ((u - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+    lo = Math.min(lo, v); hi = Math.max(hi, v);
+  }
+  return lo <= hi ? [lo, hi] : null;
+}
+
+/* ================================================================== pillow surfaces */
+interface Seg { az: number; ay: number; bz: number; by: number; r: number }
+interface GeoOpts { step?: number; endF?: number; endR?: number; dense?: [number, number, number][]; rows?: [number, number, number] }
+type Hit = { p: THREE.Vector3; n: THREE.Vector3 } | null;
+
+class Pillow {
+  segs: Seg[] = [];
+  poly: P2[] = [];
+  zmin = Infinity; zmax = -Infinity;
+  constructor(o: Outline, public hw: (z: number, y: number) => number, public n = 3) {
+    const p: P2[] = [], r: number[] = [];
+    o.p.forEach((q, i) => { const l = p[p.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) > 1e-5) { p.push(q); r.push(o.r[i]); } });
+    if (Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 1e-5) { p.pop(); r.pop(); }
+    this.poly = p;
+    for (let i = 0; i < p.length; i++) {
+      const j = (i + 1) % p.length;
+      this.segs.push({ az: p[i][0], ay: p[i][1], bz: p[j][0], by: p[j][1], r: Math.max(0.004, (r[i] + r[j]) / 2) });
+      this.zmin = Math.min(this.zmin, p[i][0]); this.zmax = Math.max(this.zmax, p[i][0]);
+    }
+  }
+  /** signed distance to the outline in units of the local rounding radius (>0 inside) */
+  q(z: number, y: number) {
+    let best = Infinity, inside = false;
+    for (const s of this.segs) {
+      if ((s.ay > y) !== (s.by > y) && z < s.az + ((y - s.ay) * (s.bz - s.az)) / (s.by - s.ay)) inside = !inside;
+      const dz = s.bz - s.az, dy = s.by - s.ay, L2 = dz * dz + dy * dy;
+      const t = L2 > 0 ? clamp(((z - s.az) * dz + (y - s.ay) * dy) / L2, 0, 1) : 0;
+      const d = Math.hypot(z - s.az - t * dz, y - s.ay - t * dy) / s.r;
+      if (d < best) best = d;
+    }
+    return inside ? best : -best;
+  }
+  /** half-width of the surface at (z, y): superellipse roll-off near the outline */
+  X(z: number, y: number) {
+    const q = this.q(z, y), a = Math.min(1, Math.abs(q));
+    return Math.sign(q) * Math.pow(1 - Math.pow(1 - a, this.n), 1 / this.n) * this.hw(z, y);
+  }
+  private vspan(z: number): [number, number, number, number] | null {
+    let lo = Infinity, hi = -Infinity, rlo = 0.05, rhi = 0.05;
+    for (const s of this.segs) {
+      if ((s.az - z) * (s.bz - z) > 0 || s.az === s.bz) continue;
+      const y = s.ay + ((z - s.az) / (s.bz - s.az)) * (s.by - s.ay);
+      if (y < lo) { lo = y; rlo = s.r; }
+      if (y > hi) { hi = y; rhi = s.r; }
+    }
+    return lo < hi ? [lo, hi, rlo, rhi] : null;
+  }
+  private hspan(y: number): [number, number] | null {
+    let lo = Infinity, hi = -Infinity;
+    for (const s of this.segs) {
+      if ((s.ay - y) * (s.by - y) > 0 || s.ay === s.by) continue;
+      const z = s.az + ((y - s.ay) / (s.by - s.ay)) * (s.bz - s.az);
+      lo = Math.min(lo, z); hi = Math.max(hi, z);
+    }
+    return lo < hi ? [lo, hi] : null;
+  }
+  private grad(z: number, y: number) {
+    const e = 0.002;
+    return [(this.X(z, y + e) - this.X(z, y - e)) / (2 * e), (this.X(z + e, y) - this.X(z - e, y)) / (2 * e)];
+  }
+  private hit(x: number, y: number, z: number, off: number): Hit {
+    const [gy, gz] = this.grad(z, y);
+    const n = V(Math.sign(x), -gy, -gz).normalize();
+    return { p: V(x, y, z).addScaledVector(n, off), n };
+  }
+  /** point on the side s (+1 = +x) at (z, y), pushed out by off along the normal */
+  side(z: number, y: number, s: number, off = 0.003): Hit {
+    const x = this.X(z, y);
+    if (x < -1e-4) return null;
+    const [gy, gz] = this.grad(z, y);
+    const n = V(s, -gy, -gz).normalize();
+    return { p: V(s * Math.max(0, x), y, z).addScaledVector(n, off), n };
+  }
+  /** point on the front (dir +1) or rear (dir -1) face at (x, y) */
+  end(x: number, y: number, dir: 1 | -1, off = 0.003): Hit {
+    const sp = this.hspan(y);
+    if (!sp) return null;
+    const zb = dir > 0 ? sp[1] : sp[0];
+    const ax = Math.abs(x), lim = Math.min(0.9, (sp[1] - sp[0]) * 0.5);
+    // march inward from the outline until the surface is wide enough, then bisect
+    let b = zb, a = zb, found = false;
+    for (let t = 0.01; t <= lim; t += 0.01) { a = zb - dir * t; if (this.X(a, y) >= ax) { found = true; break; } b = a; }
+    if (!found) return null;
+    for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (this.X(m, y) >= ax) a = m; else b = m; }
+    return this.hit(x, y, (a + b) / 2, off);
+  }
+  /** point on the top at (x, z) */
+  top(x: number, z: number, off = 0.003): Hit {
+    const sp = this.vspan(z);
+    if (!sp) return null;
+    let a = sp[1] - Math.min(0.5, (sp[1] - sp[0]) * 0.5), b = sp[1];
+    const ax = Math.abs(x);
+    if (this.X(z, a) < ax) return null;
+    for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (this.X(z, m) >= ax) a = m; else b = m; }
+    return this.hit(x, (a + b) / 2, z, off);
+  }
+  /** the closed, smooth-shaded mesh (both halves merged on the centre seam) */
+  geo(key: string, o: GeoOpts = {}) {
+    return cachedGeo(`pillow|${key}`, () => {
+      const step = o.step ?? 0.1, eF = o.endF ?? 0.25, eR = o.endR ?? 0.25, K = 6;
+      const span = this.zmax - this.zmin;
+      let zs: number[] = [];
+      for (let k = 0; k <= K; k++) { zs.push(this.zmax - Math.min(eF, span / 2) * (k / K) ** 2); zs.push(this.zmin + Math.min(eR, span / 2) * (k / K) ** 2); }
+      for (let z = this.zmin + eR; z < this.zmax - eF; z += step) zs.push(z);
+      for (const [a, b, s] of o.dense ?? []) for (let z = a; z <= b; z += s) zs.push(z);
+      const eps = span * 1e-4;
+      zs = zs.map((z) => clamp(z, this.zmin + eps, this.zmax - eps)).sort((a, b) => a - b);
+      const cols: number[] = [];
+      for (const z of zs) if (!cols.length || z - cols[cols.length - 1] > 0.004) cols.push(z);
+      const [KB, KM, KT] = o.rows ?? [3, 3, 5];
+      const R = KB + 1 + KM + KT + 1;
+      const pos: number[] = [];
+      const colY: number[][] = [];
+      for (const z of cols) {
+        const sp = this.vspan(z)!;
+        const [yb, yt, rb_, rt] = sp ?? [0, 0, 0.05, 0.05];
+        const h = yt - yb, bb = Math.min(rb_, 0.4 * h), bt = Math.min(rt, 0.4 * h);
+        const ys: number[] = [];
+        for (let k = 0; k <= KB; k++) ys.push(yb + bb * (k / KB) ** 2);
+        for (let k = 1; k <= KM; k++) ys.push(yb + bb + ((h - bb - bt) * k) / (KM + 1));
+        for (let k = KT; k >= 0; k--) ys.push(yt - bt * (k / KT) ** 2);
+        colY.push(ys);
+      }
+      for (const s of [1, -1]) cols.forEach((z, i) => { for (const y of colY[i]) pos.push(s * Math.max(0, this.X(z, y)), y, z); });
+      const idx: number[] = [];
+      const C = cols.length, half = C * R;
+      for (let i = 0; i < C - 1; i++) for (let j = 0; j < R - 1; j++) {
+        const a = i * R + j, b = (i + 1) * R + j, c = b + 1, d = a + 1;
+        idx.push(a, c, b, a, d, c);
+        idx.push(half + a, half + b, half + c, half + a, half + c, half + d);
+      }
+      let g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g = mergeVertices(g, 1e-5);
+      g.computeVertexNormals();
+      return worldUV(g, false);
+    });
+  }
+}
+
+/** thin conforming sheet over a (u, v) outline mapped onto a surface by `surf` (already offset) */
+function patchGeo(key: string, surf: (u: number, v: number) => Hit, out: P2[], cols = 10, rows = 2) {
+  return cachedGeo(`vpatch|${key}`, () => {
+    let umin = Infinity, umax = -Infinity;
+    for (const p of out) { umin = Math.min(umin, p[0]); umax = Math.max(umax, p[0]); }
+    const e = (umax - umin) * 1e-3;
+    const pos: number[] = [], ok: boolean[] = [], nr: THREE.Vector3[] = [];
+    for (let i = 0; i <= cols; i++) {
+      const u = clamp(umin + ((umax - umin) * i) / cols, umin + e, umax - e);
+      const sp = polySpan(out, u);
+      for (let j = 0; j <= rows; j++) {
+        const h = sp ? surf(u, sp[0] + ((sp[1] - sp[0]) * j) / rows) : null;
+        ok.push(!!h);
+        pos.push(h ? h.p.x : 0, h ? h.p.y : 0, h ? h.p.z : 0);
+        nr.push(h ? h.n : V(0, 1, 0));
+      }
+    }
+    const R = rows + 1, idx: number[] = [];
+    const A = V(), B = V(), Cc = V();
+    const tri = (a: number, b: number, c: number) => {
+      A.fromArray(pos, a * 3); B.fromArray(pos, b * 3).sub(A); Cc.fromArray(pos, c * 3).sub(A);
+      if (B.cross(Cc).dot(nr[a]) >= 0) idx.push(a, b, c); else idx.push(a, c, b);
+    };
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const a = i * R + j, b = (i + 1) * R + j, c = b + 1, d = a + 1;
+      if (ok[a] && ok[b] && ok[c]) tri(a, b, c);
+      if (ok[a] && ok[c] && ok[d]) tri(a, c, d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return worldUV(g, false);
+  });
+}
+/** both-side patch: outline in (z, y) on the pillow's flanks */
+function sidePatch(g: THREE.Object3D, key: string, body: Pillow, out: P2[], m: Mat, off = 0.003, cols = 10, rows = 2, sides: number[] = [1, -1]) {
+  for (const s of sides) put(g, patchGeo(`${key}|${s}|${off}`, (z, y) => body.side(z, y, s, off), out, cols, rows), m, [0, 0, 0], undefined, undefined, false);
+}
+/** front (+1) / rear (-1) patch: outline in (x, y) */
+function endPatch(g: THREE.Object3D, key: string, body: Pillow, dir: 1 | -1, out: P2[], m: Mat, off = 0.003, cols = 10, rows = 2) {
+  put(g, patchGeo(`${key}|${dir}|${off}`, (x, y) => body.end(x, y, dir, off), out, cols, rows), m, [0, 0, 0], undefined, undefined, false);
+}
+const mirrorX = (pts: P2[]): P2[] => pts.map(([u, v]) => [-u, v] as P2).reverse();
+/** place a small part on a surface hit, oriented so its +Y follows the normal */
+function onSurf(g: THREE.Object3D, h: Hit, geo: THREE.BufferGeometry, m: Mat) {
+  if (!h) return;
+  const me = put(g, geo, m, [h.p.x, h.p.y, h.p.z], undefined, undefined, false);
+  me.quaternion.setFromUnitVectors(V(0, 1, 0), h.n);
+}
+
+/* ================================================================== materials */
+const RUBBER = () => finish("paint.charcoal", "#18181A", { rough: 0.9, flat: true });
+const MATTE = () => finish("paint.charcoal", "#1B1C1E", { rough: 0.62, flat: true });
+const GLOSS = () => finish("paint.charcoal", "#08090A", { rough: 0.14, flat: true });
+const GLASS = () => blackGlass("#18212A");
+const SMOKE = () => blackGlass("#2A3138");
+const ALLOY = () => finish("metal.brushed", "#C9CDD2", { rough: 0.26, metal: 0.92, flat: true });
+const GUNMETAL = () => finish("metal.brushed", "#4E5258", { rough: 0.32, metal: 0.88, flat: true });
+const SILVER = () => finish("metal.brushed", "#AEB2B7", { rough: 0.38, metal: 0.7, flat: true });
+const DARKMETAL = () => finish("metal.brushed", "#2A2C2F", { rough: 0.45, metal: 0.7, flat: true });
+const PLATE = () => finish("paint.white", "#F2F2EE", { rough: 0.45, flat: true });
+const SHUT = () => finish("paint.charcoal", "#0B0B0C", { rough: 0.8, flat: true });
+const LED = () => glow("#F2F6FF", 2.2);
+const TAIL = () => glow("#C2161A", 1.4);
+const TAILGLASS = () => finish("paint.charcoal", "#5A0D10", { rough: 0.12, metal: 0.1, flat: true });
+const AMBER = () => glow("#FF9A1F", 1.0);
+let linerM: THREE.Material | null = null;
+const LINER = () => {
+  if (!linerM) { linerM = (finish("paint.charcoal", "#0D0D0E", { rough: 0.95, flat: true }) as THREE.Material).clone(); linerM.side = THREE.DoubleSide; linerM.userData = { derivedFrom: "paint.charcoal" }; }
+  return linerM;
+};
+
+/* ================================================================== wheels */
+/** tyre with bulged sidewall and squared shoulder, axis along Y (rotate to X when placing) */
+function tyreGeo(R: number, w: number, rimR: number, seg = 22) {
+  const h = w / 2;
+  return latheGeo(`vtyre|${R}|${w}|${rimR}`, [
+    [rimR - 0.004, -h + 0.012], [rimR + 0.03, -h], [R - 0.05, -h - 0.007], [R - 0.006, -h + 0.02],
+    [R - 0.006, h - 0.02], [R - 0.05, h + 0.007], [rimR + 0.03, h], [rimR - 0.004, h - 0.012],
+  ], seg);
+}
+/** alloy face: disc with n tapered windows between spokes, dished toward the hub; outer face at z = 0, extends to -d */
+function rimFaceGeo(rimR: number, n: number, d: number, dish: number, split = false) {
+  return cachedGeo(`vrim|${rimR}|${n}|${d}|${dish}|${split}`, () => {
+    const s = new THREE.Shape();
+    const N = n * 3;
+    for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; if (i === 0) s.moveTo(rimR * Math.cos(a), rimR * Math.sin(a)); else s.lineTo(rimR * Math.cos(a), rimR * Math.sin(a)); }
+    s.closePath();
+    const ri = rimR * 0.34, ro = rimR * 0.86;
+    const wi = rimR * (split ? 0.1 : 0.13), wo = rimR * (split ? 0.07 : 0.09);
+    const holes = split ? n * 2 : n;
+    for (let i = 0; i < holes; i++) {
+      // split spokes: alternate narrow gaps (between the twin arms) and wide windows
+      const a0 = (i / holes) * Math.PI * 2, a1 = ((i + 1) / holes) * Math.PI * 2;
+      if (split && i % 2 === 1) {
+        const am = (a0 + a1) / 2;
+        const hp = new THREE.Path();
+        const pts: P2[] = [[ri * 1.7, am - 0.03], [ro, am - 0.06], [ro, am + 0.06], [ri * 1.7, am + 0.03]];
+        pts.forEach(([r, a], k) => (k ? hp.lineTo(r * Math.cos(a), r * Math.sin(a)) : hp.moveTo(r * Math.cos(a), r * Math.sin(a))));
+        hp.closePath(); s.holes.push(hp);
+        continue;
+      }
+      const b0i = a0 + wi / ri, b1i = a1 - wi / ri, b0o = a0 + wo / ro, b1o = a1 - wo / ro;
+      const hp = new THREE.Path();
+      hp.moveTo(ri * Math.cos(b0i), ri * Math.sin(b0i));
+      hp.lineTo(ri * Math.cos(b1i), ri * Math.sin(b1i));
+      for (let k = 0; k <= 3; k++) { const a = b1o + ((b0o - b1o) * k) / 3; hp.lineTo(ro * Math.cos(a), ro * Math.sin(a)); }
+      hp.closePath();
+      s.holes.push(hp);
+    }
+    const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 2 });
+    const p = g.getAttribute("position");
+    for (let i = 0; i < p.count; i++) {
+      const r = Math.hypot(p.getX(i), p.getY(i)) / rimR;
+      p.setZ(i, p.getZ(i) - d - dish * (1 - r * r));
     }
     g.computeVertexNormals();
     return worldUV(g, false);
   });
 }
+/** a car / bike wheel on side s (outer face toward s * x); axle at (x, y, z) */
+function wheel(g: THREE.Object3D, x: number, y: number, z: number, R: number, w: number, rimR: number, s: number, face: Mat, o: { spokes?: number; split?: boolean; disc?: boolean; seg?: number } = {}) {
+  put(g, tyreGeo(R, w, rimR, o.seg ?? 22), RUBBER(), [x, y, z], [0, 0, Math.PI / 2]);
+  const d = 0.022, dish = Math.min(0.03, w * 0.18), outer = w / 2 - 0.012;
+  // dark barrel behind the spokes
+  put(g, cylGeo(rimR - 0.004, rimR - 0.004, w * 0.6, 16), DARKMETAL(), [x + s * (outer - d - dish - w * 0.3 - 0.01), y, z], [0, 0, Math.PI / 2]);
+  if (o.disc !== false) put(g, cylGeo(rimR * 0.66, rimR * 0.66, 0.012, 16), SILVER(), [x + s * (outer - d - dish - 0.02), y, z], [0, 0, Math.PI / 2]);
+  put(g, rimFaceGeo(rimR, o.spokes ?? 5, d, dish, o.split), face, [x + s * outer, y, z], [0, s * Math.PI / 2, 0]);
+  put(g, rcylGeo(rimR * 0.2, 0.014, 0.006, 12), face, [x + s * (outer - dish - 0.006), y, z], [0, 0, -s * Math.PI / 2]);
+}
 
-function shapeFrom(pts: (P2 | ["q", number, number, number, number] | ["arc", number, number, number])[]) {
-  const s = new THREE.Shape();
-  let first = true;
-  for (const p of pts) {
-    if (p[0] === "q") { const q = p as ["q", number, number, number, number]; s.quadraticCurveTo(q[1], q[2], q[3], q[4]); }
-    else if (p[0] === "arc") { const a = p as ["arc", number, number, number]; s.absarc(a[1], a[2], a[3], Math.PI, 0, true); }
-    else { const pp = p as P2; if (first) { s.moveTo(pp[0], pp[1]); first = false; } else s.lineTo(pp[0], pp[1]); }
+/* ================================================================== cars */
+interface CarDims { L: number; zf: number; zr: number; R: number; w: number; rimR: number; track: number }
+
+/** wheel-well liners + shadowed underbody so the car never looks hollow */
+function underbody(g: THREE.Object3D, d: CarDims, Ra: number, hw: number, yBot: number) {
+  rb(g, [hw * 2 - 0.5, 0.42, d.L - 0.7], [0, yBot - 0.08, 0], MATTE(), 0.015);
+  for (const z of [d.zf, d.zr]) {
+    const geo = cachedGeo(`vliner|${Ra}|${hw}`, () => worldUV(new THREE.CylinderGeometry(Ra - 0.012, Ra - 0.012, hw * 2 - 0.04, 12, 1, true, -0.15, Math.PI + 0.3), false));
+    put(g, geo, LINER(), [0, d.R, z], [0, 0, Math.PI / 2], undefined, false);
   }
-  s.closePath();
-  return s;
+  for (const z of [d.zf, d.zr]) for (const s of [-1, 1]) wheel(g, s * d.track / 2, d.R, z, d.R, d.w, d.rimR, s, ALLOY(), { spokes: 5, split: true });
 }
 
-/* ------------------------------------------------------------------ wheels */
-function wheel(g: THREE.Object3D, x: number, y: number, z: number, R: number, w: number, side: number) {
-  const rim = R * 0.66;
-  const tyre = latheGeo(`tyre|${R}|${w}`, [
-    [rim, -w / 2], [R - 0.03, -w / 2], [R - 0.008, -w / 2 + 0.02], [R, -w / 2 + 0.05], [R, w / 2 - 0.05], [R - 0.008, w / 2 - 0.02], [R - 0.03, w / 2], [rim, w / 2], [rim, -w / 2],
-  ], 16);
-  put(g, tyre, dye("paint.charcoal", "#1C1C1E"), [x, y, z], [0, 0, Math.PI / 2]);
-  const alloy = M("metal.brushed");
-  // rim barrel + dish, facing outward
-  const dish = latheGeo(`dish|${R}`, [[0, 0.0], [rim * 0.25, 0.0], [rim * 0.3, 0.012], [rim * 0.95, 0.02], [rim, 0.0], [rim, -0.08], [0, -0.06]], 12);
-  put(g, dish, dye("metal.brushed", "#6E7276"), [x + side * (w / 2 - 0.04), y, z], [0, 0, -side * Math.PI / 2]);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const sp = rb(g, [0.014, rim * 0.95, 0.05], [0, 0, 0], alloy, 0.001);
-    sp.position.set(x + side * (w / 2 - 0.02), y + Math.cos(a) * rim * 0.5, z + Math.sin(a) * rim * 0.5);
-    sp.rotation.set(a, 0, 0);
+/** side mirror: body-colour cap on a black arm, with an LED repeater */
+function mirrors(g: THREE.Object3D, x: number, y: number, z: number, paint: Mat) {
+  for (const s of [-1, 1]) {
+    rb(g, [0.07, 0.06, 0.12], [s * (x - 0.05), y - 0.03, z], MATTE(), 0.02, [0, 0, 0], 1);
+    const cap = rb(g, [0.15, 0.1, 0.085], [0, 0, 0], paint, 0.035, undefined, 1);
+    cap.position.set(s * (x + 0.035), y, z - 0.02); cap.rotation.set(0, s * 0.18, s * 0.06);
+    const rp = rb(g, [0.1, 0.008, 0.01], [0, 0, 0], AMBER(), 0.003, undefined, 1);
+    rp.position.set(s * (x + 0.045), y + 0.01, z + 0.023); rp.rotation.set(0, s * 0.18, 0);
   }
-  put(g, rcylGeo(rim * 0.22, 0.03, 0.008, 10), alloy, [x + side * (w / 2 - 0.04), y, z], [0, 0, -side * Math.PI / 2]);
-  // brake disc behind
-  put(g, cylGeo(rim * 0.8, rim * 0.8, 0.012, 12), M("metal.brushed"), [x + side * (w / 2 - 0.1), y, z], [0, 0, -side * Math.PI / 2]);
 }
 
-/* ------------------------------------------------------------------ cars */
-interface CarSpec {
-  key: string; L: number; W: number; R: number; wheelbase: number; frontAxle: number; track: number;
-  body: (P2 | ["q", number, number, number, number] | ["arc", number, number, number])[];
-  cabin: (P2 | ["q", number, number, number, number])[];
-  cabinW: number; roofY: number; beltY: number;
-  aBase: P2; aTop: P2; cTop: P2; cBase: P2; bX: number;
-  /** front: headlamp centre (y, z), grille (y bottom, height, z), lower intake z, plate (y, z) */
-  front: { lampY: number; lampZ: number; grilleY: number; grilleH: number; grilleZ: number; intakeZ: number; plateY: number; plateZ: number };
-  /** rear: tail lamp centre (y, z), plate (y, z), bumper z */
-  rear: { tailY: number; tailZ: number; plateY: number; plateZ: number; bumperZ: number };
-  suv?: boolean;
-}
-
-function car(spec: CarSpec, paint: Mat) {
-  const g = G();
-  const { W, R, front: F, rear: Rr } = spec;
-  const blk = finish("paint.charcoal", "#17181A", { rough: 0.55, flat: true });
-  const trim = finish("paint.charcoal", "#202124", { rough: 0.35, flat: true });
-  const glass = blackGlass("#0E1318");
-  const chrome = M("chrome");
-  // greenhouse tumblehome: the cabin narrows ~16% from belt to roof
-  const tumble = (y: number) => 1 - 0.2 * THREE.MathUtils.clamp((y - spec.beltY) / (spec.roofY - spec.beltY), 0, 1);
-  // body shoulder rolls in a little toward the belt line
-  const shoulder = (y: number) => 1 - 0.035 * THREE.MathUtils.clamp((y - (spec.beltY - 0.22)) / 0.22, 0, 1);
-  const bodyMesh = put(g, sideExtrude(`${spec.key}.body`, () => shapeFrom(spec.body), W, 0.17, 0.035, 4, shoulder), paint, [0, 0, 0]);
-  // find the real body surface (bevels and curves) so lamps, grille and plates sit ON it
-  bodyMesh.updateMatrixWorld(true);
-  const ray = new THREE.Raycaster();
-  const surf = (x: number, y: number, dir: 1 | -1) => {
-    ray.set(new THREE.Vector3(x, y, dir * 10), new THREE.Vector3(0, 0, -dir));
-    const h = ray.intersectObject(bodyMesh, false)[0];
-    return h ? h.point.z : (dir * spec.L) / 2;
+/* ------------------------------------------------------------------ sedan */
+const SD: CarDims = { L: 4.5, zf: 1.36, zr: -1.26, R: 0.31, w: 0.195, rimR: 0.2, track: 1.5 };
+function sedanBody() {
+  const { zf, zr } = SD;
+  const Ra = 0.372, yc = 0.31, ys = 0.29, a = Math.asin((ys - yc) / Ra);
+  const o = new Outline()
+    .m(2.08, 0.31, 0.06)
+    .l(zf + Ra * Math.cos(a), ys, 0.03)
+    .arc(zf, yc, Ra, a, Math.PI - a, 0.022, 14)
+    .l(zr + Ra * Math.cos(a), ys, 0.06)
+    .arc(zr, yc, Ra, a, Math.PI - a, 0.022, 14)
+    .l(-2.1, 0.33, 0.06)
+    .q(-2.215, 0.36, -2.235, 0.52, 0.14, 4)
+    .c(-2.255, 0.7, -2.24, 0.86, -2.17, 0.935, 0.1, 5)
+    .q(-2.12, 0.972, -2.02, 0.968, 0.07, 3)
+    .l(-1.46, 0.958, 0.12)
+    .l(-1.32, 0.945, 0.035)
+    .l(0.94, 0.875, 0.035)
+    .l(1.02, 0.868, 0.2)
+    .q(1.72, 0.838, 2.06, 0.765, 0.22, 5)
+    .c(2.2, 0.735, 2.255, 0.65, 2.255, 0.53, 0.28, 5)
+    .q(2.255, 0.36, 2.08, 0.31, 0.1, 4);
+  const hw = (z: number, y: number) => {
+    const plan = 0.855 + 0.014 * gauss(z - zr, 0.55) + 0.007 * gauss(z - zf, 0.45) - 0.05 * sm(z, 1.45, 2.25) - 0.04 * sm(-z, 1.55, 2.25);
+    const ysh = 0.8;
+    const prof = y < ysh ? 1 - 0.05 * Math.pow((ysh - y) / 0.5, 1.6) : 1 - 0.03 * Math.min(1, ((y - ysh) / 0.15) ** 2);
+    return plan * prof;
   };
-  put(g, sideExtrude(`${spec.key}.cabin`, () => shapeFrom(spec.cabin), spec.cabinW, 0.1, 0.008, 3, tumble), glass, [0, 0, 0]);
-  const roofLen = spec.aTop[0] - spec.cTop[0];
-  const roofW = spec.cabinW * tumble(spec.roofY) - 0.02;
-  rb(g, [roofW, 0.03, roofLen + 0.06], [0, spec.roofY - 0.012, (spec.aTop[0] + spec.cTop[0]) / 2], paint, 0.014);
-  // pillars follow the tumblehome (both sides)
-  const pillarM = spec.suv ? trim : paint;
+  return new Pillow(o, hw, 3);
+}
+function sedanCabin() {
+  const o = new Outline()
+    .m(1.08, 0.84, 0.01)
+    .l(1.0, 0.868, 0.3)
+    .c(0.72, 1.06, 0.38, 1.33, 0.06, 1.428, 0.3, 8)
+    .q(-0.36, 1.475, -0.82, 1.43, 0.11, 6)
+    .c(-1.0, 1.37, -1.24, 1.14, -1.44, 0.975, 0.24, 7)
+    .l(-1.5, 0.93, 0.01)
+    .l(-1.45, 0.9, 0.01);
+  const hw = (z: number, y: number) => {
+    const t = clamp((y - 0.9) / 0.56, 0, 1);
+    return (0.822 - 0.165 * Math.pow(t, 1.15)) * (1 - 0.05 * sm(-z, 0.5, 1.5) - 0.02 * sm(z, 0.4, 1.0));
+  };
+  return new Pillow(o, hw, 3);
+}
+
+export function sedan(c?: string) {
+  const g = G();
+  const paint = carPaint(c ?? "#B8BCC2");
+  const body = sedanBody(), cab = sedanCabin();
+  put(g, body.geo("sedan.body", { step: 0.11, endF: 0.3, endR: 0.3, dense: [[SD.zf - 0.4, SD.zf + 0.4, 0.06], [SD.zr - 0.4, SD.zr + 0.4, 0.06]], rows: [3, 3, 5] }), paint, [0, 0, 0]);
+  put(g, cab.geo("sedan.cabin", { step: 0.14, endF: 0.35, endR: 0.35, rows: [1, 2, 5] }), GLASS(), [0, 0, 0]);
+  // roof skin (body colour) over the glasshouse: same surface, 5 mm proud, down to the window line
+  const yc = 1.39;
+  const roof = new Pillow(
+    new Outline().m(0.2, yc, 0.01).l(0.16, 1.402, 0.3).c(0.1, 1.42, 0.06, 1.428, 0.06, 1.433, 0.3, 2).q(-0.36, 1.481, -0.82, 1.436, 0.11, 6).l(-0.93, 1.4, 0.24).l(-0.96, yc, 0.01),
+    (z, y) => cab.hw(z, y) + 0.005, 3);
+  put(g, roof.geo("sedan.roof", { step: 0.15, endF: 0.12, endR: 0.1, rows: [1, 1, 4] }), paint, [0, 0, 0]);
+  // C-pillars in body colour (fastback sweep), leaving the backlight glass dark
+  const cp: P2[] = [[-0.86, 1.385], [-0.7, 1.385], [-1.02, 0.965], [-1.38, 0.975], [-1.22, 1.13]];
+  sidePatch(g, "sedan.cpillar", cab, cp, paint, 0.004, 8, 4);
+  // B-pillar piano black + chrome window line
+  sidePatch(g, "sedan.bpillar", cab, [[-0.06, 0.9], [0.02, 0.9], [-0.03, 1.39], [-0.11, 1.39]], GLOSS(), 0.003, 2, 4);
+  sidePatch(g, "sedan.dlo", cab, [[0.92, 0.905], [-1.02, 0.925], [-1.02, 0.94], [0.9, 0.92]], M("chrome"), 0.004, 14, 1);
+  // mirrors, handles, shut lines, dark sill
+  mirrors(g, 0.84, 0.97, 0.78, paint);
+  for (const z of [0.5, -0.5]) sidePatch(g, `sedan.handle${z}`, body, rrect(z - 0.07, 0.785, z + 0.07, 0.808, 0.01, 2), M("chrome"), 0.004, 4, 1);
+  sidePatch(g, "sedan.shutA", body, [[0.935, 0.36], [0.94, 0.36], [0.97, 0.872], [0.965, 0.872]], SHUT(), 0.0015, 1, 8);
+  sidePatch(g, "sedan.shutB", body, [[-0.08, 0.31], [-0.074, 0.31], [-0.06, 0.92], [-0.066, 0.92]], SHUT(), 0.0015, 1, 8);
+  sidePatch(g, "sedan.shutC", body, [[-0.93, 0.47], [-0.924, 0.47], [-0.97, 0.935], [-0.976, 0.935]], SHUT(), 0.0015, 1, 8);
+  sidePatch(g, "sedan.sill", body, [[0.95, 0.296], [-0.86, 0.296], [-0.86, 0.36], [0.95, 0.36]], GLOSS(), 0.003, 12, 2);
+  sidePatch(g, "sedan.fuel", body, rrect(-1.62, 0.77, -1.48, 0.86, 0.02, 2), SHUT(), 0.0012, 4, 2, [1]);
+  // ---- front: slim LED headlamps joined by a chrome bar, gloss-black grille, lower intake, fogs, plate
   for (const s of [-1, 1]) {
-    const X = (y: number) => s * ((spec.cabinW / 2) * tumble(y) - 0.02);
-    const pil = (a: P2, b: P2, t: number, t2: number) => beam(g, [X(a[1]), a[1], a[0]], [X(b[1]), b[1], b[0]], t, pillarM, t2, 0.012);
-    pil(spec.aBase, spec.aTop, 0.05, 0.07);
-    pil(spec.cBase, spec.cTop, 0.05, 0.18);
-    pil([spec.bX, spec.beltY], [spec.bX - 0.05, spec.roofY - 0.02], 0.05, 0.08);
-    // roof side rail (drip)
-    beam(g, [X(spec.roofY - 0.02), spec.roofY - 0.02, spec.aTop[0]], [X(spec.roofY - 0.02), spec.roofY - 0.02, spec.cTop[0]], 0.035, pillarM, 0.035, 0.012);
-    // belt chrome strip
-    beam(g, [X(spec.beltY) * 1.005, spec.beltY + 0.01, spec.aBase[0] - 0.04], [X(spec.beltY) * 1.005, spec.beltY + 0.01, spec.cBase[0] + 0.04], 0.012, chrome, 0.012, 0.004);
-    // mirrors on stalks
-    const mz = spec.aBase[0] - 0.1, my = spec.beltY + 0.02;
-    rb(g, [0.07, 0.04, 0.08], [s * (W / 2 - 0.05), my - 0.02, mz], trim, 0.01);
-    rb(g, [0.17, 0.11, 0.1], [s * (W / 2 + 0.06), my, mz - 0.02], paint, 0.035);
-    // door handles + shut lines
-    for (const zx of [spec.bX + 0.55, spec.bX - 0.45]) rb(g, [0.012, 0.025, 0.14], [s * (W / 2 - 0.012) * shoulder(spec.beltY - 0.17), spec.beltY - 0.17, zx], chrome, 0.006);
-    for (const zx of [spec.bX + 0.95, spec.bX, spec.bX - 0.85]) rb(g, [0.006, spec.beltY - 0.45, 0.005], [s * (W / 2 - 0.003), 0.42, zx], blk, 0.001);
-    // side skirt
-    rb(g, [0.03, 0.06, spec.wheelbase - 0.85], [s * (W / 2 - 0.03), R - 0.02, spec.frontAxle - spec.wheelbase / 2], blk, 0.01);
+    const hl: P2[] = s > 0 ? [[0.36, 0.665], [0.84, 0.69], [0.82, 0.735], [0.4, 0.725]] : mirrorX([[0.36, 0.665], [0.84, 0.69], [0.82, 0.735], [0.4, 0.725]]);
+    endPatch(g, `sedan.hl${s}`, body, 1, hl, SMOKE(), 0.004, 10, 2);
+    const drl: P2[] = s > 0 ? [[0.38, 0.71], [0.83, 0.722], [0.82, 0.732], [0.4, 0.724]] : mirrorX([[0.38, 0.71], [0.83, 0.722], [0.82, 0.732], [0.4, 0.724]]);
+    endPatch(g, `sedan.drl${s}`, body, 1, drl, LED(), 0.007, 10, 1);
+    for (const x of [0.52, 0.66]) onSurf(g, body.end(s * x, 0.688, 1, 0.004), cylGeo(0.026, 0.026, 0.01, 12), M("chrome"));
+    endPatch(g, `sedan.fog${s}`, body, 1, s > 0 ? rrect(0.6, 0.4, 0.74, 0.44, 0.015) : rrect(-0.74, 0.4, -0.6, 0.44, 0.015), LED(), 0.005, 4, 1);
+    endPatch(g, `sedan.foghole${s}`, body, 1, s > 0 ? rrect(0.56, 0.37, 0.78, 0.47, 0.04) : rrect(-0.78, 0.37, -0.56, 0.47, 0.04), GLOSS(), 0.003, 6, 2);
   }
-  // wheels
-  const zf = spec.frontAxle, zr = spec.frontAxle - spec.wheelbase;
-  for (const z of [zf, zr]) for (const s of [-1, 1]) wheel(g, s * (spec.track / 2), R, z, R, 0.21, s);
-  // front: headlamps (chrome reflector + glass + DRL), grille with chrome bar, intake, plate, fogs
+  endPatch(g, "sedan.bar", body, 1, [[-0.38, 0.69], [0.38, 0.69], [0.38, 0.703], [-0.38, 0.703]], M("chrome"), 0.005, 10, 1);
+  endPatch(g, "sedan.grille", body, 1, [[-0.5, 0.42], [0.5, 0.42], [0.42, 0.655], [-0.42, 0.655]], GLOSS(), 0.003, 10, 3);
+  for (const y of [0.5, 0.56, 0.62]) endPatch(g, `sedan.slat${y}`, body, 1, [[-0.46 + (y - 0.42) * 0.3, y], [0.46 - (y - 0.42) * 0.3, y], [0.46 - (y - 0.42) * 0.3, y + 0.008], [-0.46 + (y - 0.42) * 0.3, y + 0.008]], SILVER(), 0.006, 8, 1);
+  endPatch(g, "sedan.intake", body, 1, [[-0.62, 0.33], [0.62, 0.33], [0.56, 0.39], [-0.56, 0.39]], GLOSS(), 0.003, 10, 1);
+  endPatch(g, "sedan.plateF", body, 1, rrect(-0.25, 0.44, 0.25, 0.555, 0.008), PLATE(), 0.008, 6, 1);
+  // ---- rear: wraparound LED tail lamps + full-width light bar, plate on the boot, black diffuser, reflectors
   for (const s of [-1, 1]) {
-    const lx = s * (W / 2 - 0.3);
-    const hl = rb(g, [0.44, 0.12, 0.1], [0, 0, 0], trim, 0.04);
-    const lz = surf(lx, F.lampY, 1) - 0.035;
-    hl.position.set(lx, F.lampY, lz); hl.rotation.y = -s * 0.28;
-    const lens = rb(g, [0.34, 0.075, 0.02], [0, 0, 0], chrome, 0.015);
-    lens.position.set(lx - s * 0.02, F.lampY + 0.005, lz + 0.05); lens.rotation.y = -s * 0.28;
-    const drl = rb(g, [0.4, 0.018, 0.02], [0, 0, 0], glow("#F4F7FF", 1.6), 0.008);
-    drl.position.set(lx, F.lampY - 0.05, lz + 0.045); drl.rotation.y = -s * 0.28;
-    rb(g, [0.12, 0.05, 0.03], [s * (W / 2 - 0.24), 0.3, surf(s * (W / 2 - 0.24), 0.325, 1) - 0.005], glow("#FFF3D6", 0.7), 0.015);
+    const tl: P2[] = s > 0 ? [[0.4, 0.83], [0.85, 0.82], [0.85, 0.9], [0.4, 0.905]] : mirrorX([[0.4, 0.83], [0.85, 0.82], [0.85, 0.9], [0.4, 0.905]]);
+    endPatch(g, `sedan.tl${s}`, body, -1, tl, TAILGLASS(), 0.004, 10, 2);
+    const tll: P2[] = s > 0 ? [[0.42, 0.875], [0.85, 0.87], [0.85, 0.884], [0.42, 0.888]] : mirrorX([[0.42, 0.875], [0.85, 0.87], [0.85, 0.884], [0.42, 0.888]]);
+    endPatch(g, `sedan.tll${s}`, body, -1, tll, TAIL(), 0.007, 10, 1);
+    sidePatch(g, `sedan.tls${s}`, body, [[-2.08, 0.85], [-2.22, 0.83], [-2.2, 0.9], [-2.06, 0.915]], TAILGLASS(), 0.004, 4, 2, [s]);
+    endPatch(g, `sedan.refl${s}`, body, -1, s > 0 ? rrect(0.62, 0.43, 0.76, 0.455, 0.008) : rrect(-0.76, 0.43, -0.62, 0.455, 0.008), glow("#7A1410", 0.5), 0.004, 4, 1);
   }
-  const gz = surf(0, F.grilleY + F.grilleH / 2, 1) - 0.01;
-  rb(g, [0.66, F.grilleH, 0.05], [0, F.grilleY, gz], trim, 0.025);
-  for (let i = 1; i < 4; i++) rb(g, [0.6, 0.008, 0.02], [0, F.grilleY + (F.grilleH * i) / 4, gz + 0.02], spec.suv ? trim : chrome, 0.003);
-  rb(g, [0.7, 0.014, 0.02], [0, F.grilleY + F.grilleH - 0.02, gz + 0.025], chrome, 0.005);
-  rb(g, [0.08, 0.05, 0.02], [0, F.grilleY + F.grilleH / 2 - 0.025, gz + 0.03], chrome, 0.012);
-  rb(g, [0.95, 0.09, 0.05], [0, 0.27, surf(0, 0.315, 1) - 0.012], trim, 0.03);
-  rb(g, [0.52, 0.12, 0.012], [0, F.plateY, surf(0, F.plateY + 0.06, 1) + 0.004], dye("paint.white", "#F4F4F0"), 0.006);
-  // rear: wraparound tail lamps + light bar, plate, bumper, reflectors, exhaust tip
-  for (const s of [-1, 1]) {
-    const tl = rb(g, [0.42, 0.09, 0.07], [0, 0, 0], glow("#B81E19", 1.1), 0.03);
-    tl.position.set(s * (W / 2 - 0.25), Rr.tailY, surf(s * (W / 2 - 0.25), Rr.tailY, -1) + 0.02); tl.rotation.y = s * 0.3;
-    rb(g, [0.1, 0.03, 0.02], [s * (W / 2 - 0.22), 0.36, surf(s * (W / 2 - 0.22), 0.375, -1) - 0.004], glow("#7A1410", 0.5), 0.008);
-  }
-  rb(g, [W - 0.75, 0.025, 0.03], [0, Rr.tailY + 0.01, surf(0, Rr.tailY + 0.022, -1) - 0.008], glow("#B81E19", 0.8), 0.01);
-  rb(g, [0.52, 0.12, 0.012], [0, Rr.plateY, surf(0, Rr.plateY + 0.06, -1) - 0.004], dye("paint.white", "#F4F4F0"), 0.006);
-  const bz = surf(0, 0.3, -1);
-  rb(g, [1.2, 0.08, 0.05], [0, 0.26, bz + 0.012], trim, 0.03);
-  strut(g, [0.45, 0.24, bz + 0.1], [0.45, 0.24, bz - 0.03], 0.03, chrome, 12);
-  if (spec.suv) {
-    // black cladding on arches, roof rails, skid plates
-    for (const s of [-1, 1]) {
-      for (const z of [zf, zr]) put(g, torusGeo(R + 0.07, 0.04, 6, 20, Math.PI), trim, [s * (W / 2 - 0.035), R, z], [0, Math.PI / 2, 0]);
-      const rx = s * (roofW / 2 - 0.08);
-      beam(g, [rx, spec.roofY + 0.045, spec.aTop[0] - 0.1], [rx, spec.roofY + 0.045, spec.cTop[0] + 0.1], 0.035, M("metal.brushed"), 0.03, 0.012);
-      for (const z of [spec.aTop[0] - 0.12, spec.cTop[0] + 0.12]) rb(g, [0.04, 0.05, 0.06], [rx, spec.roofY, z], trim, 0.01);
-    }
-    rb(g, [0.8, 0.035, 0.12], [0, 0.24, surf(0, 0.28, 1) - 0.04], M("metal.brushed"), 0.01);
-    rb(g, [0.8, 0.035, 0.12], [0, 0.24, bz + 0.04], M("metal.brushed"), 0.01);
-  }
-  // shadowed underbody so the car never looks hollow from low angles
-  rb(g, [W - 0.25, 0.1, spec.L - 0.8], [0, 0.17, 0], blk, 0.02);
+  endPatch(g, "sedan.bar.r", body, -1, [[-0.4, 0.876], [0.4, 0.876], [0.4, 0.886], [-0.4, 0.886]], TAIL(), 0.006, 10, 1);
+  endPatch(g, "sedan.plateR", body, -1, rrect(-0.25, 0.66, 0.25, 0.775, 0.008), PLATE(), 0.007, 6, 1);
+  endPatch(g, "sedan.diff", body, -1, [[-0.7, 0.34], [0.7, 0.34], [0.66, 0.41], [-0.66, 0.41]], GLOSS(), 0.003, 10, 1);
+  const tip = body.end(0.42, 0.36, -1, 0.0);
+  if (tip) strut(g, [0.42, 0.355, tip.p.z + 0.12], [0.42, 0.355, tip.p.z - 0.01], 0.028, M("chrome"), 12);
+  // shark-fin antenna
+  const fin = roof.top(0, -0.7, 0);
+  if (fin) put(g, cachedGeo("vfin", () => new Pillow(new Outline().m(0.1, 0, 0.02).q(0.02, 0.06, -0.08, 0.065, 0.03).l(-0.1, 0.0, 0.02), () => 0.025, 3).geo("fin", { step: 0.05, endF: 0.05, endR: 0.03, rows: [1, 1, 3] })), GLOSS(), [0, fin.p.y - 0.004, -0.7]);
+  underbody(g, SD, 0.372, 0.84, 0.3);
   return g;
 }
 
-const SEDAN: CarSpec = {
-  key: "sedan2", L: 4.5, W: 1.74, R: 0.31, wheelbase: 2.62, frontAxle: 1.36, track: 1.5,
-  body: [
-    [-2.1, 0.24], [-1.26 - 0.42, 0.24], ["arc", -1.26, 0.31, 0.38], [1.36 - 0.42, 0.24], ["arc", 1.36, 0.31, 0.38], [2.1, 0.24],
-    ["q", 2.24, 0.26, 2.25, 0.42], ["q", 2.26, 0.6, 2.17, 0.69], ["q", 1.8, 0.79, 1.0, 0.86], [-1.35, 0.9], ["q", -1.55, 0.93, -2.02, 0.93],
-    ["q", -2.2, 0.9, -2.22, 0.76], ["q", -2.25, 0.4, -2.1, 0.24],
-  ],
-  cabin: [[1.02, 0.84], ["q", 0.62, 1.18, 0.15, 1.38], ["q", -0.3, 1.44, -0.72, 1.38], ["q", -1.05, 1.24, -1.45, 0.92], [-1.45, 0.84], [1.02, 0.82]],
-  cabinW: 1.64, roofY: 1.42, beltY: 0.9,
-  aBase: [0.98, 0.87], aTop: [0.15, 1.38], cTop: [-0.7, 1.38], cBase: [-1.4, 0.92], bX: -0.27,
-  front: { lampY: 0.65, lampZ: 2.15, grilleY: 0.47, grilleH: 0.12, grilleZ: 2.235, intakeZ: 2.22, plateY: 0.36, plateZ: 2.262 },
-  rear: { tailY: 0.82, tailZ: -2.17, plateY: 0.5, plateZ: -2.262, bumperZ: -2.2 },
-};
-
-const SUV: CarSpec = {
-  key: "suv2", L: 4.6, W: 1.85, R: 0.36, wheelbase: 2.7, frontAxle: 1.4, track: 1.6,
-  body: [
-    [-2.15, 0.3], [-1.3 - 0.46, 0.3], ["arc", -1.3, 0.36, 0.43], [1.4 - 0.46, 0.3], ["arc", 1.4, 0.36, 0.43], [2.15, 0.3],
-    ["q", 2.29, 0.32, 2.3, 0.5], ["q", 2.31, 0.86, 2.2, 0.95], ["q", 1.8, 1.01, 1.08, 1.05], [-1.85, 1.07], ["q", -2.2, 1.07, -2.25, 0.95],
-    ["q", -2.3, 0.5, -2.15, 0.3],
-  ],
-  cabin: [[1.1, 1.03], ["q", 0.78, 1.4, 0.38, 1.6], ["q", 0.1, 1.66, -0.6, 1.66], [-1.75, 1.63], ["q", -2.05, 1.58, -2.15, 1.07], [-2.1, 1.0], [1.1, 0.99]],
-  cabinW: 1.76, roofY: 1.66, beltY: 1.07,
-  aBase: [1.05, 1.05], aTop: [0.36, 1.62], cTop: [-1.75, 1.63], cBase: [-2.1, 1.07], bX: -0.15,
-  front: { lampY: 0.88, lampZ: 2.2, grilleY: 0.56, grilleH: 0.26, grilleZ: 2.28, intakeZ: 2.26, plateY: 0.44, plateZ: 2.305 },
-  rear: { tailY: 0.95, tailZ: -2.215, plateY: 0.6, plateZ: -2.3, bumperZ: -2.22 },
-  suv: true,
-};
-
-export function sedan(c?: string) { return car(SEDAN, carPaint(c ?? "#B8BCC2")); }
-export function suv(c?: string) { return car(SUV, carPaint(c ?? "#2F3A46")); }
-
-/* ------------------------------------------------------------------ two-wheelers */
-function twoWheel(g: THREE.Object3D, z: number, R: number, w: number, spokes = 5) {
-  const rim = R * 0.62;
-  const tyre = latheGeo(`tyre2|${R}|${w}`, [[rim, -w / 2], [R - 0.025, -w / 2], [R, -w / 4], [R, w / 4], [R - 0.025, w / 2], [rim, w / 2], [rim, -w / 2]], 18);
-  put(g, tyre, dye("paint.charcoal", "#1C1C1E"), [0, R, z], [0, 0, Math.PI / 2]);
-  put(g, rcylGeo(rim, w * 0.7, 0.01, 16), dye("metal.brushed", "#55585C"), [-(w * 0.35), R, z], [0, 0, -Math.PI / 2]);
-  for (let i = 0; i < spokes; i++) {
-    const a = (i / spokes) * Math.PI * 2;
-    const sp = rb(g, [w * 0.75, rim * 0.95, 0.03], [0, 0, 0], M("metal.brushed"), 0.001);
-    sp.position.set(0, R + Math.cos(a) * rim * 0.5, z + Math.sin(a) * rim * 0.5); sp.rotation.x = a;
-  }
-  put(g, rcylGeo(rim * 0.25, w + 0.04, 0.006, 16), M("metal.brushed"), [-(w + 0.04) / 2, R, z], [0, 0, -Math.PI / 2]);
+/* ------------------------------------------------------------------ compact SUV */
+const SU: CarDims = { L: 4.6, zf: 1.42, zr: -1.28, R: 0.345, w: 0.215, rimR: 0.222, track: 1.56 };
+function suvBody() {
+  const { zf, zr } = SU;
+  const Ra = 0.43, yc = 0.345, ys = 0.37, a = Math.asin((ys - yc) / Ra);
+  const o = new Outline()
+    .m(2.12, 0.4, 0.06)
+    .l(zf + Ra * Math.cos(a), ys, 0.03)
+    .arc(zf, yc, Ra, a, Math.PI - a, 0.02, 14)
+    .l(zr + Ra * Math.cos(a), ys, 0.06)
+    .arc(zr, yc, Ra, a, Math.PI - a, 0.02, 14)
+    .l(-2.18, 0.42, 0.06)
+    .q(-2.28, 0.45, -2.29, 0.62, 0.12, 4)
+    .c(-2.3, 0.8, -2.29, 1.0, -2.24, 1.1, 0.07, 4)
+    .l(-2.2, 1.125, 0.035)
+    .l(1.02, 1.065, 0.035)
+    .l(1.1, 1.058, 0.2)
+    .q(1.85, 1.04, 2.2, 0.985, 0.18, 5)
+    .c(2.3, 0.96, 2.31, 0.86, 2.3, 0.72, 0.2, 4)
+    .q(2.29, 0.45, 2.12, 0.4, 0.1, 4);
+  const hw = (z: number, y: number) => {
+    const plan = 0.9 + 0.012 * gauss(z - zr, 0.6) + 0.01 * gauss(z - zf, 0.5) - 0.035 * sm(z, 1.7, 2.3) - 0.03 * sm(-z, 1.8, 2.3);
+    const ysh = 0.95;
+    const prof = y < ysh ? 1 - 0.04 * Math.pow((ysh - y) / 0.58, 1.6) : 1 - 0.025 * Math.min(1, ((y - ysh) / 0.12) ** 2);
+    return plan * prof;
+  };
+  return new Pillow(o, hw, 3.5);
+}
+function suvCabin() {
+  const o = new Outline()
+    .m(1.14, 1.02, 0.01)
+    .l(1.08, 1.058, 0.3)
+    .c(0.82, 1.27, 0.55, 1.52, 0.24, 1.64, 0.3, 8)
+    .q(-0.6, 1.705, -1.8, 1.665, 0.12, 6)
+    .c(-1.98, 1.66, -2.1, 1.6, -2.14, 1.5, 0.16, 4)
+    .l(-2.215, 1.12, 0.14)
+    .l(-2.21, 1.08, 0.01)
+    .l(-2.1, 1.07, 0.01);
+  const hw = (z: number, y: number) => {
+    const t = clamp((y - 1.08) / 0.6, 0, 1);
+    return (0.855 - 0.13 * Math.pow(t, 1.1)) * (1 - 0.025 * sm(-z, 1.0, 2.2) - 0.02 * sm(z, 0.5, 1.1));
+  };
+  return new Pillow(o, hw, 3.5);
 }
 
-/** Activa-style scooter */
+export function suv(c?: string) {
+  const g = G();
+  const paint = carPaint(c ?? "#2F3A46");
+  const body = suvBody(), cab = suvCabin();
+  put(g, body.geo("suv.body", { step: 0.11, endF: 0.28, endR: 0.22, dense: [[SU.zf - 0.45, SU.zf + 0.45, 0.065], [SU.zr - 0.45, SU.zr + 0.45, 0.065]], rows: [3, 3, 5] }), paint, [0, 0, 0]);
+  put(g, cab.geo("suv.cabin", { step: 0.15, endF: 0.35, endR: 0.2, rows: [1, 2, 5] }), GLASS(), [0, 0, 0]);
+  // floating roof: gloss-black roof skin + blacked pillars
+  const yc = 1.6;
+  const roof = new Pillow(
+    new Outline().m(0.42, yc, 0.01).l(0.38, 1.608, 0.3).q(0.3, 1.632, 0.24, 1.646, 0.3, 2).q(-0.6, 1.712, -1.8, 1.672, 0.12, 6).c(-1.98, 1.667, -2.1, 1.61, -2.122, 1.56, 0.16, 3).l(-2.13, yc - 0.03, 0.01),
+    (z, y) => cab.hw(z, y) + 0.005, 3.5);
+  put(g, roof.geo("suv.roof", { step: 0.17, endF: 0.12, endR: 0.12, rows: [1, 1, 4] }), GLOSS(), [0, 0, 0]);
+  sidePatch(g, "suv.bpillar", cab, [[-0.2, 1.08], [-0.12, 1.08], [-0.16, yc], [-0.24, yc]], GLOSS(), 0.003, 2, 4);
+  sidePatch(g, "suv.cpillar", cab, [[-1.42, 1.09], [-1.3, 1.09], [-1.3, yc], [-1.4, yc]], GLOSS(), 0.003, 2, 4);
+  sidePatch(g, "suv.dpillar", cab, [[-1.95, 1.1], [-2.2, 1.1], [-2.12, yc - 0.02], [-1.92, yc - 0.02]], GLOSS(), 0.003, 4, 4);
+  sidePatch(g, "suv.dlo", cab, [[1.0, 1.085], [-1.95, 1.11], [-1.95, 1.122], [1.0, 1.097]], M("chrome"), 0.004, 14, 1);
+  // roof rails on stanchions
+  for (const s of [-1, 1]) {
+    const pts: V3[] = [];
+    for (const z of [0.05, -0.3, -0.8, -1.3, -1.72]) { const h = roof.top(s * 0.56, z, 0); if (h) pts.push([s * 0.56, h.p.y + (z === 0.05 || z === -1.72 ? 0.01 : 0.045), z]); }
+    if (pts.length > 2) put(g, tubeGeo(pts, 0.016, 6, 22), SILVER(), [0, 0, 0]);
+    for (const z of [0.02, -1.7]) { const h = roof.top(s * 0.56, z, 0); if (h) rb(g, [0.04, 0.05, 0.12], [s * 0.56, h.p.y - 0.01, z], MATTE(), 0.012, undefined, 1); }
+  }
+  mirrors(g, 0.88, 1.15, 0.86, paint);
+  for (const z of [0.55, -0.55]) sidePatch(g, `suv.handle${z}`, body, rrect(z - 0.075, 0.975, z + 0.075, 1.0, 0.01, 2), M("chrome"), 0.004, 4, 1);
+  sidePatch(g, "suv.shutA", body, [[0.98, 0.6], [0.986, 0.6], [1.02, 1.065], [1.014, 1.065]], SHUT(), 0.0015, 1, 8);
+  sidePatch(g, "suv.shutB", body, [[-0.21, 0.4], [-0.204, 0.4], [-0.19, 1.1], [-0.196, 1.1]], SHUT(), 0.0015, 1, 8);
+  sidePatch(g, "suv.shutC", body, [[-0.86, 0.62], [-0.854, 0.62], [-0.88, 1.11], [-0.886, 1.11]], SHUT(), 0.0015, 1, 8);
+  // chunky black cladding: arches + sills + bumper corners
+  const arch = (z: number): P2[] => {
+    const out: P2[] = [], Ro = 0.52, Ri = 0.43;
+    for (let i = 0; i <= 12; i++) { const a = -0.02 + ((Math.PI + 0.04) * i) / 12; out.push([z + Ro * Math.cos(a), SU.R + Ro * Math.sin(a) * 0.92]); }
+    for (let i = 12; i >= 0; i--) { const a = -0.02 + ((Math.PI + 0.04) * i) / 12; out.push([z + Ri * Math.cos(a), SU.R + Ri * Math.sin(a)]); }
+    return out;
+  };
+  for (const s of [-1, 1]) {
+    for (const z of [SU.zf, SU.zr]) {
+      const out = arch(z);
+      // split the ring into its two monotone halves (front / rear)
+      put(g, patchGeo(`suv.arch|${z}|${s}|a`, (u, v) => body.side(u, v, s, 0.012), out.slice(0, 7).concat(out.slice(19)), 6, 2), MATTE(), [0, 0, 0], undefined, undefined, false);
+      put(g, patchGeo(`suv.arch|${z}|${s}|b`, (u, v) => body.side(u, v, s, 0.012), out.slice(6, 20), 6, 2), MATTE(), [0, 0, 0], undefined, undefined, false);
+    }
+  }
+  sidePatch(g, "suv.sill", body, [[SU.zf - 0.44, 0.375], [SU.zr + 0.44, 0.375], [SU.zr + 0.44, 0.5], [SU.zf - 0.44, 0.48]], MATTE(), 0.012, 12, 2);
+  sidePatch(g, "suv.sillchrome", body, [[SU.zf - 0.5, 0.49], [SU.zr + 0.5, 0.51], [SU.zr + 0.5, 0.522], [SU.zf - 0.5, 0.502]], SILVER(), 0.016, 12, 1);
+  // ---- front: split lamps (LED DRL strip at the top, projector clusters below), large upright grille, skid plate
+  for (const s of [-1, 1]) {
+    const f = (pts: P2[]) => (s > 0 ? pts : mirrorX(pts));
+    endPatch(g, `suv.drlh${s}`, body, 1, f([[0.4, 0.92], [0.86, 0.915], [0.84, 0.955], [0.42, 0.96]]), GLOSS(), 0.004, 10, 1);
+    endPatch(g, `suv.drl${s}`, body, 1, f([[0.42, 0.93], [0.85, 0.926], [0.84, 0.94], [0.43, 0.944]]), LED(), 0.007, 10, 1);
+    endPatch(g, `suv.hl${s}`, body, 1, f([[0.55, 0.66], [0.86, 0.66], [0.85, 0.79], [0.56, 0.79]]), SMOKE(), 0.004, 8, 2);
+    for (const x of [0.63, 0.77]) onSurf(g, body.end(s * x, 0.725, 1, 0.004), cylGeo(0.034, 0.034, 0.012, 12), M("chrome"));
+    endPatch(g, `suv.hli${s}`, body, 1, f([[0.57, 0.665], [0.85, 0.665], [0.85, 0.675], [0.57, 0.675]]), LED(), 0.007, 6, 1);
+    endPatch(g, `suv.fog${s}`, body, 1, f(rrect(0.62, 0.5, 0.8, 0.6, 0.03)), GLOSS(), 0.004, 6, 2);
+    endPatch(g, `suv.fogl${s}`, body, 1, f(rrect(0.66, 0.535, 0.76, 0.565, 0.012)), LED(), 0.007, 4, 1);
+  }
+  endPatch(g, "suv.grille", body, 1, [[-0.46, 0.6], [0.46, 0.6], [0.5, 0.895], [-0.5, 0.895]], GLOSS(), 0.004, 10, 3);
+  endPatch(g, "suv.grilleframe", body, 1, [[-0.5, 0.895], [0.5, 0.895], [0.5, 0.91], [-0.5, 0.91]], SILVER(), 0.006, 10, 1);
+  for (const y of [0.66, 0.72, 0.78, 0.84]) endPatch(g, `suv.slat${y}`, body, 1, [[-0.46, y], [0.46, y], [0.46, y + 0.012], [-0.46, y + 0.012]], DARKMETAL(), 0.007, 8, 1);
+  endPatch(g, "suv.bumperlow", body, 1, [[-0.82, 0.41], [0.82, 0.41], [0.8, 0.6], [-0.8, 0.6]], MATTE(), 0.003, 12, 2);
+  endPatch(g, "suv.skidF", body, 1, [[-0.55, 0.42], [0.55, 0.42], [0.5, 0.48], [-0.5, 0.48]], SILVER(), 0.008, 10, 1);
+  endPatch(g, "suv.plateF", body, 1, rrect(-0.25, 0.49, 0.25, 0.6, 0.008), PLATE(), 0.01, 6, 1);
+  // ---- rear: C-shaped LED tail lamps + connecting bar, tailgate plate, black bumper with silver skid
+  for (const s of [-1, 1]) {
+    const f = (pts: P2[]) => (s > 0 ? pts : mirrorX(pts));
+    endPatch(g, `suv.tl${s}`, body, -1, f([[0.5, 0.92], [0.88, 0.9], [0.88, 1.06], [0.5, 1.05]]), TAILGLASS(), 0.004, 8, 2);
+    endPatch(g, `suv.tlc${s}`, body, -1, f([[0.55, 1.02], [0.87, 1.02], [0.87, 1.034], [0.55, 1.034]]), TAIL(), 0.007, 8, 1);
+    endPatch(g, `suv.tlv${s}`, body, -1, f([[0.8, 0.92], [0.86, 0.915], [0.86, 1.03], [0.8, 1.03]]), TAIL(), 0.007, 3, 3);
+    sidePatch(g, `suv.tls${s}`, body, [[-2.16, 0.92], [-2.27, 0.92], [-2.26, 1.06], [-2.15, 1.07]], TAILGLASS(), 0.004, 4, 2, [s]);
+  }
+  endPatch(g, "suv.bar.r", body, -1, [[-0.5, 1.015], [0.5, 1.015], [0.5, 1.027], [-0.5, 1.027]], TAIL(), 0.006, 10, 1);
+  endPatch(g, "suv.plateR", body, -1, rrect(-0.25, 0.78, 0.25, 0.895, 0.008), PLATE(), 0.008, 6, 1);
+  endPatch(g, "suv.bumperlowR", body, -1, [[-0.85, 0.43], [0.85, 0.43], [0.87, 0.62], [-0.87, 0.62]], MATTE(), 0.006, 12, 2);
+  endPatch(g, "suv.skidR", body, -1, [[-0.5, 0.44], [0.5, 0.44], [0.46, 0.5], [-0.46, 0.5]], SILVER(), 0.01, 10, 1);
+  for (const s of [-1, 1]) endPatch(g, `suv.refl${s}`, body, -1, s > 0 ? rrect(0.66, 0.55, 0.8, 0.575, 0.008) : rrect(-0.8, 0.55, -0.66, 0.575, 0.008), glow("#7A1410", 0.5), 0.01, 4, 1);
+  // spoiler over the backlight
+  const sp = roof.end(0, 1.63, -1, 0);
+  if (sp) rb(g, [1.2, 0.04, 0.16], [0, 1.64, sp.p.z + 0.03], GLOSS(), 0.018, undefined, 1);
+  underbody(g, SU, 0.43, 0.88, 0.38);
+  return g;
+}
+
+/* ================================================================== two-wheelers */
+function bikeWheel(g: THREE.Object3D, z: number, R: number, w: number, rimR: number, face: Mat, disc = true) {
+  put(g, tyreGeo(R, w, rimR, 20), RUBBER(), [0, R, z], [0, 0, Math.PI / 2]);
+  // alloy: one spoke face per side, sharing the hub
+  for (const s of [-1, 1]) put(g, rimFaceGeo(rimR, 5, 0.012, 0.012, true), face, [s * (w / 2 - 0.006), R, z], [0, s * Math.PI / 2, 0]);
+  put(g, cylGeo(rimR - 0.003, rimR - 0.003, w - 0.03, 18, true), DARKMETAL(), [0, R, z], [0, 0, Math.PI / 2]);
+  put(g, cylGeo(0.035, 0.035, w + 0.03, 10), SILVER(), [0, R, z], [0, 0, Math.PI / 2]);
+  if (disc) {
+    // petal-ish brake disc + caliper on the left
+    put(g, cylGeo(rimR * 0.82, rimR * 0.82, 0.006, 18), SILVER(), [-(w / 2 + 0.012), R, z], [0, 0, Math.PI / 2]);
+    rb(g, [0.03, 0.07, 0.05], [-(w / 2 + 0.026), R + rimR * 0.55, z - rimR * 0.45], GUNMETAL(), 0.012, undefined, 1);
+  }
+}
+
+/** modern step-through scooter */
 export function scooter(c?: string) {
   const g = G();
   const paint = carPaint(c ?? "#8E2F2B");
-  const blk = dye("paint.charcoal", "#1A1A1C");
-  const R = 0.25;
-  twoWheel(g, 0.62, R, 0.1);
-  twoWheel(g, -0.6, R, 0.11);
-  // rear body cowl (side profile extruded with a deep round bevel)
-  put(g, sideExtrude("scooter.rear", () => shapeFrom([[-0.85, 0.42], [-0.1, 0.36], ["q", 0.05, 0.4, 0.05, 0.55], [-0.2, 0.68], [-0.75, 0.7], ["q", -0.95, 0.68, -0.92, 0.52]]), 0.36, 0.1, 0.02, 5), paint, [0, 0, 0]);
-  // floorboard
-  rb(g, [0.32, 0.06, 0.48], [0, 0.32, 0.18], blk, 0.02);
-  // front apron + leg shield
-  put(g, sideExtrude("scooter.apron", () => shapeFrom([[0.42, 0.34], [0.6, 0.6], ["q", 0.66, 0.9, 0.56, 1.0], [0.45, 1.0], ["q", 0.45, 0.7, 0.36, 0.38]]), 0.4, 0.12, 0.02, 5), paint, [0, 0, 0]);
-  rb(g, [0.34, 0.5, 0.03], [0, 0.4, 0.38], blk, 0.04, [0.32, 0, 0]);
-  // front fender over the wheel
-  put(g, torusGeo(R + 0.04, 0.05, 8, 16, Math.PI * 0.75), paint, [0, R, 0.62], [Math.PI * 0.05, Math.PI / 2, 0]).scale.set(1.2, 1, 1);
-  // fork
-  for (const s of [-1, 1]) strut(g, [s * 0.06, R, 0.62], [s * 0.05, 0.85, 0.5], 0.02, M("metal.brushed"), 8);
-  // handlebar cowl + headlamp + bars + grips + mirrors
-  rb(g, [0.5, 0.13, 0.22], [0, 0.98, 0.5], paint, 0.05, [-0.2, 0, 0]);
-  rb(g, [0.2, 0.08, 0.04], [0, 1.0, 0.62], M("chrome"), 0.03);
-  rb(g, [0.17, 0.05, 0.02], [0, 1.015, 0.64], glow("#F4F7FF", 1.4), 0.02);
-  strut(g, [-0.34, 1.02, 0.46], [0.34, 1.02, 0.46], 0.012, M("metal.brushed"), 8);
+  const blk = MATTE();
+  const zf = 0.62, zr = -0.62, Rf = 0.235, Rr = 0.225;
+  bikeWheel(g, zf, Rf, 0.09, 0.15, ALLOY());
+  bikeWheel(g, zr, Rr, 0.1, 0.13, ALLOY(), false);
+  // rear body (side panels + tail), floorboard, front apron, handlebar cowl, seat, front fender
+  const rear = new Pillow(new Outline()
+    .m(0.06, 0.37, 0.05).q(0.09, 0.56, 0.0, 0.72, 0.07, 4)
+    .l(-0.82, 0.77, 0.06)
+    .q(-0.99, 0.79, -1.0, 0.7, 0.08, 4)
+    .q(-0.99, 0.6, -0.9, 0.555, 0.08, 3)
+    .l(-0.46, 0.5, 0.06)
+    .q(-0.3, 0.47, -0.22, 0.36, 0.06, 3)
+    .l(-0.08, 0.31, 0.05),
+  (z, y) => (0.17 - 0.03 * clamp((y - 0.5) / 0.27, 0, 1)) * (1 - 0.3 * sm(-z, 0.7, 1.0)), 3);
+  put(g, rear.geo("scooter.rear", { step: 0.12, endF: 0.12, endR: 0.16, rows: [2, 2, 3] }), paint, [0, 0, 0]);
+  const apron = new Pillow(new Outline()
+    .m(0.36, 0.33, 0.03).l(0.47, 0.42, 0.05).q(0.56, 0.5, 0.6, 0.57, 0.06, 3)
+    .c(0.66, 0.7, 0.68, 0.86, 0.63, 0.95, 0.09, 5)
+    .q(0.6, 1.0, 0.52, 1.0, 0.05, 3)
+    .l(0.44, 0.98, 0.04)
+    .c(0.41, 0.8, 0.4, 0.55, 0.36, 0.33, 0.03, 4),
+  (z, y) => 0.2 - 0.075 * clamp((y - 0.5) / 0.5, 0, 1), 3);
+  put(g, apron.geo("scooter.apron", { step: 0.1, endF: 0.12, endR: 0.08, rows: [2, 2, 4] }), paint, [0, 0, 0]);
+  const floor = new Pillow(new Outline().m(-0.06, 0.29, 0.02).l(0.4, 0.29, 0.02).l(0.43, 0.37, 0.02).l(-0.06, 0.375, 0.02), () => 0.165, 3);
+  put(g, floor.geo("scooter.floor", { step: 0.2, endF: 0.04, endR: 0.04, rows: [1, 1, 2] }), blk, [0, 0, 0]);
+  const cowl = new Pillow(new Outline().m(0.37, 0.97, 0.03).q(0.55, 0.97, 0.63, 1.03, 0.05, 3).q(0.66, 1.1, 0.56, 1.125, 0.05, 3).l(0.4, 1.11, 0.04).q(0.35, 1.06, 0.37, 0.97, 0.03, 3), () => 0.135, 3);
+  put(g, cowl.geo("scooter.cowl", { step: 0.1, endF: 0.08, endR: 0.06, rows: [1, 1, 3] }), paint, [0, 0, 0]);
+  const seat = new Pillow(new Outline()
+    .m(0.03, 0.73, 0.03).q(0.07, 0.79, 0.0, 0.82, 0.05, 3)
+    .l(-0.34, 0.83, 0.06).q(-0.45, 0.875, -0.56, 0.875, 0.05, 3)
+    .l(-0.8, 0.865, 0.06).q(-0.92, 0.86, -0.88, 0.78, 0.05, 3)
+    .l(-0.84, 0.75, 0.02),
+  (z) => 0.155 - 0.035 * sm(z, -0.3, 0.05), 3);
+  put(g, seat.geo("scooter.seat", { step: 0.14, endF: 0.08, endR: 0.08, rows: [1, 1, 3] }), dye("leather.tan", "#25221F"), [0, 0, 0]);
+  const fender = new Outline();
+  for (let i = 0; i <= 8; i++) { const a = 0.25 + (i / 8) * 2.5; fender.m(zf + (Rf + 0.06) * Math.cos(a), Rf + (Rf + 0.06) * Math.sin(a), 0.03); }
+  for (let i = 8; i >= 0; i--) { const a = 0.25 + (i / 8) * 2.5; fender.m(zf + (Rf + 0.025) * Math.cos(a), Rf + (Rf + 0.025) * Math.sin(a), 0.03); }
+  put(g, new Pillow(fender, () => 0.068, 3).geo("scooter.fender", { step: 0.06, endF: 0.04, endR: 0.04, rows: [1, 1, 2] }), paint, [0, 0, 0]);
+  // inner leg-shield panel, apron garnish + LED headlamp, indicators
+  put(g, patchGeo("scooter.legshield", (x, y) => apron.end(x, y, -1, 0.003), [[-0.15, 0.42], [0.15, 0.42], [0.12, 0.94], [-0.12, 0.94]], 6, 4), blk, [0, 0, 0], undefined, undefined, false);
+  put(g, patchGeo("scooter.garnish", (x, y) => apron.end(x, y, 1, 0.003), [[-0.035, 0.6], [0.035, 0.6], [0.06, 0.88], [-0.06, 0.88]], 4, 4), GLOSS(), [0, 0, 0], undefined, undefined, false);
+  put(g, patchGeo("scooter.hl", (x, y) => apron.end(x, y, 1, 0.005), [[-0.055, 0.82], [0.055, 0.82], [0.11, 0.88], [0.09, 0.9], [-0.09, 0.9], [-0.11, 0.88]], 6, 2), SMOKE(), [0, 0, 0], undefined, undefined, false);
+  put(g, patchGeo("scooter.hlled", (x, y) => apron.end(x, y, 1, 0.008), [[-0.05, 0.835], [0.05, 0.835], [0.1, 0.875], [0.09, 0.885], [-0.09, 0.885], [-0.1, 0.875]], 6, 1), LED(), [0, 0, 0], undefined, undefined, false);
+  for (const s of [-1, 1]) put(g, patchGeo(`scooter.ind${s}`, (x, y) => cowl.end(x, y, 1, 0.004), s > 0 ? rrect(0.05, 1.04, 0.12, 1.065, 0.01) : rrect(-0.12, 1.04, -0.05, 1.065, 0.01), 3, 1), AMBER(), [0, 0, 0], undefined, undefined, false);
+  // steering: handlebar, grips, levers, mirrors, small instrument screen
+  strut(g, [-0.3, 1.1, 0.47], [0.3, 1.1, 0.47], 0.011, SILVER(), 8);
   for (const s of [-1, 1]) {
-    strut(g, [s * 0.27, 1.02, 0.46], [s * 0.36, 1.02, 0.46], 0.018, blk, 10);
-    strut(g, [s * 0.2, 1.05, 0.48], [s * 0.25, 1.25, 0.45], 0.006, M("chrome"), 6);
-    rb(g, [0.1, 0.06, 0.02], [s * 0.25, 1.24, 0.45], blk, 0.015);
+    strut(g, [s * 0.24, 1.1, 0.47], [s * 0.35, 1.1, 0.47], 0.019, RUBBER(), 10);
+    strut(g, [s * 0.15, 1.12, 0.47], [s * 0.22, 1.32, 0.43], 0.006, M("chrome"), 6);
+    const mr = rb(g, [0.11, 0.065, 0.025], [0, 0, 0], blk, 0.02, undefined, 1);
+    mr.position.set(s * 0.23, 1.3, 0.425); mr.rotation.set(-0.15, 0, s * 0.15);
+    strut(g, [s * 0.2, 1.11, 0.5], [s * 0.32, 1.1, 0.53], 0.006, SILVER(), 6);
   }
-  // seat
-  cush(g, [0.3, 0.1, 0.72], [0, 0.69, -0.42], dye("leather.tan", "#2A2524"), 0.05, 0.02);
-  // tail lamp, grab rail, exhaust, kick stand
-  rb(g, [0.2, 0.05, 0.04], [0, 0.6, -0.92], glow("#C0201B", 1.1), 0.015);
-  beam(g, [-0.15, 0.74, -0.7], [-0.15, 0.74, -0.92], 0.022, M("metal.brushed"), 0.022, 0.008);
-  beam(g, [0.15, 0.74, -0.7], [0.15, 0.74, -0.92], 0.022, M("metal.brushed"), 0.022, 0.008);
-  beam(g, [-0.15, 0.74, -0.92], [0.15, 0.74, -0.92], 0.022, M("metal.brushed"), 0.022, 0.008);
-  strut(g, [0.16, 0.3, -0.25], [0.16, 0.36, -0.85], 0.04, M("metal.black"), 10);
-  strut(g, [0.16, 0.36, -0.85], [0.16, 0.37, -0.95], 0.03, M("chrome"), 10);
-  strut(g, [-0.1, 0.3, -0.05], [-0.2, 0.0, -0.1], 0.012, blk, 6);
+  const scr = cowl.top(0, 0.48, 0.003);
+  if (scr) onSurf(g, scr, cachedGeo("vscr", () => worldUV(new THREE.BoxGeometry(0.16, 0.006, 0.08), false)), blackGlass());
+  // fork legs, CVT case (left), muffler (right), tail lamp, grab rail, side stand
+  for (const s of [-1, 1]) strut(g, [s * 0.065, Rf, zf], [s * 0.06, 0.62, 0.55], 0.022, MATTE(), 10);
+  const cvt = new Pillow(new Outline().m(0.0, 0.33, 0.05).q(0.02, 0.44, -0.12, 0.45, 0.06, 3).l(-0.55, 0.36, 0.06).q(-0.68, 0.3, -0.6, 0.2, 0.05, 3).l(-0.1, 0.21, 0.05), () => 0.05, 3);
+  put(g, cvt.geo("scooter.cvt", { step: 0.15, endF: 0.06, endR: 0.06, rows: [1, 1, 2] }), GUNMETAL(), [-0.1, 0, 0]);
+  put(g, latheGeo("vmuff", [[0, 0], [0.045, 0.01], [0.055, 0.05], [0.055, 0.3], [0.045, 0.34], [0.03, 0.35], [0, 0.35]], 12), MATTE(), [0.13, 0.32, -0.5], [-Math.PI / 2 + 0.25, 0, 0]);
+  strut(g, [0.13, 0.4, -0.86], [0.13, 0.41, -0.9], 0.02, M("chrome"), 10);
+  const tl = rear.end(0, 0.7, -1, 0.004);
+  if (tl) put(g, patchGeo("scooter.tl", (x, y) => rear.end(x, y, -1, 0.004), rrect(-0.08, 0.66, 0.08, 0.73, 0.02), 6, 2), TAIL(), [0, 0, 0], undefined, undefined, false);
+  put(g, tubeGeo([[-0.12, 0.8, -0.66], [-0.14, 0.83, -0.86], [0, 0.84, -0.96], [0.14, 0.83, -0.86], [0.12, 0.8, -0.66]], 0.013, 6, 18), GUNMETAL(), [0, 0, 0]);
+  strut(g, [-0.11, 0.28, -0.08], [-0.2, 0.0, -0.14], 0.01, MATTE(), 6);
   return g;
 }
 
@@ -261,37 +691,90 @@ export function scooter(c?: string) {
 export function motorbike(c?: string) {
   const g = G();
   const paint = carPaint(c ?? "#2F3A46");
-  const blk = dye("paint.charcoal", "#1A1A1C");
+  const blk = MATTE();
   const chrome = M("chrome");
-  const R = 0.3;
-  twoWheel(g, 0.66, R, 0.09, 5);
-  twoWheel(g, -0.64, R, 0.11, 5);
-  // forks + headlamp + bars
-  for (const s of [-1, 1]) strut(g, [s * 0.07, R, 0.66], [s * 0.07, 0.95, 0.46], 0.022, chrome, 10);
-  put(g, latheGeo("hl", [[0, 0], [0.08, 0], [0.085, 0.04], [0.07, 0.09], [0, 0.1]], 18), blk, [0, 0.96, 0.52], [Math.PI / 2, 0, 0]);
-  put(g, rcylGeo(0.072, 0.012, 0.004, 20), glow("#F4F7FF", 1.3), [0, 0.96, 0.62], [Math.PI / 2, 0, 0]);
-  strut(g, [-0.36, 1.08, 0.4], [0.36, 1.08, 0.4], 0.012, chrome, 8);
+  const zf = 0.68, zr = -0.64, R = 0.305;
+  bikeWheel(g, zf, R, 0.085, 0.235, GUNMETAL());
+  bikeWheel(g, zr, R, 0.105, 0.235, GUNMETAL(), false);
+  // fuel tank with knee recesses + shrouds, side panel, split seat, sharp tail
+  const tank = new Pillow(new Outline()
+    .m(0.44, 0.84, 0.04).q(0.36, 1.03, 0.12, 1.06, 0.07, 4).q(-0.08, 1.07, -0.2, 0.98, 0.07, 3).l(-0.2, 0.86, 0.03).l(0.1, 0.79, 0.03),
+  (z, y) => 0.155 * (1 - 0.28 * clamp((0.93 - y) / 0.13, 0, 1)) * (1 - 0.2 * sm(z, 0.2, 0.45)), 3);
+  put(g, tank.geo("bike.tank", { step: 0.12, endF: 0.12, endR: 0.08, rows: [2, 1, 4] }), paint, [0, 0, 0]);
+  for (const s of [-1, 1]) put(g, patchGeo(`bike.tankpad${s}`, (z, y) => tank.side(z, y, s, 0.003), [[0.25, 0.86], [0.02, 0.84], [-0.1, 0.92], [0.18, 0.97]], 5, 2), blk, [0, 0, 0], undefined, undefined, false);
+  const shroud = new Pillow(new Outline().m(0.52, 0.7, 0.02).l(0.46, 0.92, 0.03).l(0.3, 0.88, 0.04).l(0.24, 0.66, 0.03), () => 0.17, 3);
+  put(g, shroud.geo("bike.shroud", { step: 0.1, endF: 0.05, endR: 0.05, rows: [1, 1, 2] }), paint, [0, 0, 0]);
+  const panel = new Pillow(new Outline().m(-0.18, 0.86, 0.03).l(-0.5, 0.82, 0.04).q(-0.5, 0.7, -0.38, 0.62, 0.04, 3).l(-0.14, 0.62, 0.03), () => 0.13, 3);
+  put(g, panel.geo("bike.panel", { step: 0.12, endF: 0.05, endR: 0.05, rows: [1, 1, 2] }), paint, [0, 0, 0]);
+  const seat = new Pillow(new Outline()
+    .m(-0.16, 0.86, 0.02).q(-0.2, 0.92, -0.3, 0.93, 0.05, 3).l(-0.56, 0.93, 0.05).q(-0.66, 0.97, -0.84, 0.985, 0.04, 3).l(-0.86, 0.94, 0.02).l(-0.5, 0.84, 0.02),
+  (z) => 0.14 - 0.04 * sm(-z, 0.55, 0.85), 3);
+  put(g, seat.geo("bike.seat", { step: 0.14, endF: 0.06, endR: 0.06, rows: [1, 1, 3] }), dye("leather.tan", "#1F1D1B"), [0, 0, 0]);
+  const tail = new Pillow(new Outline().m(-0.5, 0.84, 0.02).l(-0.84, 0.94, 0.03).q(-0.98, 0.98, -1.0, 0.95, 0.02, 2).q(-0.94, 0.86, -0.7, 0.8, 0.03, 3).l(-0.52, 0.78, 0.02), (z) => 0.11 * (1 - 0.5 * sm(-z, 0.7, 1.0)), 3);
+  put(g, tail.geo("bike.tail", { step: 0.12, endF: 0.04, endR: 0.06, rows: [1, 1, 2] }), paint, [0, 0, 0]);
+  put(g, patchGeo("bike.tl", (x, y) => tail.end(x, y, -1, 0.003), rrect(-0.05, 0.9, 0.05, 0.955, 0.012), 4, 1), TAIL(), [0, 0, 0], undefined, undefined, false);
+  // headlamp cowl with LED lamp + small visor, instrument pod
+  const cowl = new Pillow(new Outline().m(0.56, 0.86, 0.03).q(0.66, 0.92, 0.66, 1.06, 0.05, 3).l(0.58, 1.14, 0.03).l(0.5, 1.1, 0.03).l(0.5, 0.88, 0.03), (z, y) => 0.12 - 0.03 * clamp((y - 1.0) / 0.14, 0, 1), 3);
+  put(g, cowl.geo("bike.cowl", { step: 0.08, endF: 0.06, endR: 0.04, rows: [1, 1, 3] }), paint, [0, 0, 0]);
+  put(g, patchGeo("bike.hl", (x, y) => cowl.end(x, y, 1, 0.004), rrect(-0.075, 0.9, 0.075, 1.02, 0.035), 6, 3), SMOKE(), [0, 0, 0], undefined, undefined, false);
+  put(g, patchGeo("bike.hlled", (x, y) => cowl.end(x, y, 1, 0.007), [[-0.07, 0.99], [0.07, 0.99], [0.06, 1.005], [-0.06, 1.005]], 6, 1), LED(), [0, 0, 0], undefined, undefined, false);
+  onSurf(g, cowl.end(0, 0.945, 1, 0.004), rcylGeo(0.035, 0.012, 0.004, 14), chrome);
+  put(g, patchGeo("bike.visor", (x, y) => cowl.end(x, y, 1, 0.006), [[-0.07, 1.06], [0.07, 1.06], [0.05, 1.13], [-0.05, 1.13]], 4, 2), SMOKE(), [0, 0, 0], undefined, undefined, false);
+  rb(g, [0.16, 0.05, 0.1], [0, 1.12, 0.47], blk, 0.02, [-0.4, 0, 0], 1);
+  // forks, triple clamp, bars, grips, levers, mirrors, indicators
   for (const s of [-1, 1]) {
-    strut(g, [s * 0.28, 1.08, 0.4], [s * 0.38, 1.08, 0.4], 0.018, blk, 10);
-    strut(g, [s * 0.2, 1.08, 0.42], [s * 0.26, 1.28, 0.4], 0.006, chrome, 6);
-    rb(g, [0.09, 0.06, 0.02], [s * 0.26, 1.27, 0.4], blk, 0.015);
+    strut(g, [s * 0.075, R, zf], [s * 0.075, 0.62, 0.6], 0.026, SILVER(), 10);
+    strut(g, [s * 0.075, 0.62, 0.6], [s * 0.075, 1.04, 0.5], 0.019, chrome, 10);
   }
-  // frame + engine
-  strut(g, [0, 0.9, 0.42], [0, 0.55, -0.05], 0.03, blk, 8);
-  strut(g, [0, 0.82, 0.3], [0, 0.82, -0.5], 0.025, blk, 8);
-  rb(g, [0.26, 0.3, 0.42], [0, 0.32, 0.05], dye("metal.brushed", "#55585C"), 0.04);
-  for (let i = 0; i < 4; i++) rb(g, [0.3, 0.012, 0.3], [0, 0.5 + i * 0.03, 0.12], dye("metal.brushed", "#6E7276"), 0.004);
-  // tank (extruded profile), side panels, seat, tail
-  put(g, sideExtrude("bike.tank", () => shapeFrom([[0.42, 0.86], ["q", 0.3, 1.04, 0.0, 1.02], [-0.18, 0.9], [-0.15, 0.82], [0.35, 0.8]]), 0.32, 0.12, 0.02, 5), paint, [0, 0, 0]);
-  rb(g, [0.24, 0.18, 0.3], [0, 0.62, -0.28], paint, 0.04);
-  cush(g, [0.26, 0.08, 0.62], [0, 0.84, -0.42], blk, 0.04, 0.015);
-  rb(g, [0.16, 0.06, 0.3], [0, 0.82, -0.84], paint, 0.03, [0.2, 0, 0]);
-  rb(g, [0.12, 0.04, 0.03], [0, 0.84, -0.98], glow("#C0201B", 1.1), 0.012);
-  // exhaust + chain guard + rear shocks + fender
-  strut(g, [0.12, 0.28, 0.1], [0.16, 0.35, -0.75], 0.04, chrome, 12, 0.045);
-  rb(g, [0.03, 0.08, 0.6], [-0.1, 0.3, -0.35], blk, 0.01);
-  for (const s of [-1, 1]) strut(g, [s * 0.12, 0.32, -0.62], [s * 0.12, 0.78, -0.48], 0.022, chrome, 8);
-  put(g, torusGeo(R + 0.03, 0.04, 6, 14, Math.PI * 0.7), paint, [0, R, 0.66], [0, Math.PI / 2, 0]);
+  rb(g, [0.2, 0.035, 0.07], [0, 1.03, 0.5], GUNMETAL(), 0.012, [-0.4, 0, 0], 1);
+  strut(g, [-0.34, 1.1, 0.42], [0.34, 1.1, 0.42], 0.011, blk, 8);
+  for (const s of [-1, 1]) {
+    strut(g, [s * 0.27, 1.1, 0.42], [s * 0.38, 1.1, 0.42], 0.019, RUBBER(), 10);
+    strut(g, [s * 0.16, 1.1, 0.43], [s * 0.23, 1.28, 0.41], 0.006, chrome, 6);
+    const mr = rb(g, [0.1, 0.06, 0.025], [0, 0, 0], blk, 0.02, undefined, 1);
+    mr.position.set(s * 0.24, 1.27, 0.41); mr.rotation.set(-0.1, 0, s * 0.12);
+    strut(g, [s * 0.09, 0.98, 0.58], [s * 0.17, 0.98, 0.58], 0.012, blk, 6);
+    rb(g, [0.04, 0.025, 0.05], [s * 0.18, 0.97, 0.58], AMBER(), 0.01, undefined, 1);
+  }
+  // frame, swingarm, shocks
+  strut(g, [0, 1.0, 0.5], [0, 0.88, -0.1], 0.026, blk, 8);
+  strut(g, [0, 0.96, 0.48], [0, 0.48, 0.32], 0.024, blk, 8);
+  strut(g, [0, 0.88, -0.1], [0, 0.45, -0.1], 0.024, blk, 8);
+  for (const s of [-1, 1]) {
+    strut(g, [s * 0.09, 0.42, -0.08], [s * 0.075, R, zr], 0.022, blk, 8);
+    strut(g, [s * 0.1, R + 0.05, zr + 0.08], [s * 0.1, 0.84, -0.5], 0.02, blk, 8);
+    put(g, cachedGeo("vspring", () => {
+      const pts: V3[] = [];
+      for (let i = 0; i <= 48; i++) { const t = i / 48, a = t * Math.PI * 2 * 7; pts.push([Math.cos(a) * 0.028, t * 0.34, Math.sin(a) * 0.028]); }
+      return worldUV(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => V(...p))), 48, 0.006, 4), false);
+    }), chrome, [s * 0.1, R + 0.1, zr + 0.06]).quaternion.setFromUnitVectors(V(0, 1, 0), V(0, 0.84 - R - 0.05, -0.5 - zr - 0.08).normalize());
+  }
+  // engine: crankcase, finned cylinder, side cover, sump guard
+  const crank = new Pillow(new Outline().m(0.32, 0.42, 0.05).q(0.3, 0.6, 0.12, 0.6, 0.06, 3).l(-0.12, 0.56, 0.05).q(-0.2, 0.42, -0.1, 0.27, 0.06, 3).q(0.1, 0.22, 0.28, 0.3, 0.05, 3), (z, y) => 0.125 - 0.02 * clamp((y - 0.45) / 0.15, 0, 1), 3);
+  put(g, crank.geo("bike.crank", { step: 0.12, endF: 0.08, endR: 0.08, rows: [1, 1, 3] }), GUNMETAL(), [0, 0, 0]);
+  for (const s of [-1, 1]) {
+    const cv = crank.side(0.08, 0.42, s, 0.0);
+    if (cv) put(g, rcylGeo(0.09, 0.025, 0.012, 18), SILVER(), [cv.p.x, cv.p.y, cv.p.z], [0, 0, -s * Math.PI / 2]);
+  }
+  for (let i = 0; i < 5; i++) {
+    const f = rb(g, [0.17, 0.012, 0.15], [0, 0, 0], DARKMETAL(), 0.004, undefined, 1);
+    f.position.set(0, 0.6 + i * 0.035, 0.3 + i * 0.012); f.rotation.x = -0.35;
+  }
+  rb(g, [0.12, 0.05, 0.1], [0, 0.77, 0.36], GUNMETAL(), 0.015, [-0.35, 0, 0], 1);
+  // exhaust: header down under the engine to a black-shielded muffler on the right
+  put(g, tubeGeo([[0.04, 0.6, 0.38], [0.06, 0.38, 0.42], [0.1, 0.24, 0.25], [0.13, 0.24, -0.05], [0.15, 0.32, -0.3]], 0.022, 8, 20), chrome, [0, 0, 0]);
+  const mf = put(g, latheGeo("vbmuff", [[0, 0], [0.04, 0.0], [0.055, 0.04], [0.058, 0.3], [0.05, 0.38], [0.03, 0.4], [0, 0.4]], 12), DARKMETAL(), [0.15, 0.32, -0.3]);
+  mf.quaternion.setFromUnitVectors(V(0, 1, 0), V(0, 0.22, -1).normalize());
+  rb(g, [0.012, 0.07, 0.24], [0.21, 0.33, -0.46], blk, 0.01, [0.2, 0, 0], 1);
+  // chain guard, fenders, plate hugger, foot pegs, side stand
+  rb(g, [0.02, 0.06, 0.58], [-0.1, R + 0.02, -0.33], blk, 0.012, [0.0, 0, 0], 1);
+  const ff = new Outline();
+  for (let i = 0; i <= 8; i++) { const a = 0.35 + (i / 8) * 2.1; ff.m(zf + (R + 0.055) * Math.cos(a), R + (R + 0.055) * Math.sin(a), 0.03); }
+  for (let i = 8; i >= 0; i--) { const a = 0.35 + (i / 8) * 2.1; ff.m(zf + (R + 0.025) * Math.cos(a), R + (R + 0.025) * Math.sin(a), 0.03); }
+  put(g, new Pillow(ff, () => 0.062, 3).geo("bike.ffender", { step: 0.08, endF: 0.04, endR: 0.04, rows: [1, 1, 2] }), paint, [0, 0, 0]);
+  rb(g, [0.12, 0.012, 0.3], [0, 0.74, -0.92], blk, 0.006, [0.6, 0, 0], 1);
+  for (const s of [-1, 1]) strut(g, [s * 0.1, 0.34, -0.02], [s * 0.2, 0.34, -0.04], 0.012, RUBBER(), 8);
+  strut(g, [-0.1, 0.3, -0.12], [-0.2, 0.0, -0.18], 0.01, blk, 6);
   return g;
 }
 

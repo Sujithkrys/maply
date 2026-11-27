@@ -42,7 +42,7 @@ export function ProductMock() {
   useEffect(() => () => timers.current.forEach((x) => window.clearTimeout(x)), []);
 
   const sel = unitById(selId)!;
-  const push = (...lines: LogLine[]) => setLog((l) => [...l, ...lines].slice(-6));
+  const push = (...lines: LogLine[]) => setLog((l) => [...l, ...lines].slice(-5));
 
   const select = (u: Unit) => {
     if (u.projectId !== PROJECT.id || running) return;
@@ -72,7 +72,7 @@ export function ProductMock() {
     { label: t("mock.opens"), value: fmt(143), up: "9%" },
     { label: t("mock.visits"), value: fmt(9) },
   ];
-  const myUnits = MY_UNIT_IDS.slice(0, 5).concat(MY_UNIT_IDS.slice(8, 10)).map((id) => unitById(id)!);
+  const myUnits = MY_UNIT_IDS.slice(0, 4).concat(MY_UNIT_IDS.slice(8, 10)).map((id) => unitById(id)!);
   const plotServices = SERVICES.filter((x) => x.appliesTo.includes("plot"));
   const facing = sel.facing.map((f) => tc(`facing.${f}`)).join(" + ");
 
@@ -132,9 +132,9 @@ export function ProductMock() {
       {/* ---------- canvas ---------- */}
       <div className={s.canvas}>
         <div className={s.tools}>
-          <div className="seg" role="tablist" aria-label={t("mock.view")}>
+          <div className="seg" role="group" aria-label={t("mock.view")}>
             {(["layout", "satellite", "3d"] as View[]).map((v) => (
-              <button key={v} type="button" role="tab" aria-selected={view === v} className={view === v ? "on" : undefined} onClick={() => setView(v)}>
+              <button key={v} type="button" aria-pressed={view === v} className={view === v ? "on" : undefined} onClick={() => setView(v)}>
                 {t(`mock.view.${v}`)}
               </button>
             ))}
@@ -175,9 +175,8 @@ export function ProductMock() {
           <div><dt>{tc("unit.area")}</dt><dd>{fmt(sel.areaSqYd ?? 0)} {t("u.sqyd")}</dd></div>
           <div><dt>{tc("unit.facing")}</dt><dd>{facing}</dd></div>
           <div><dt>{tc("unit.road")}</dt><dd>{sel.roadWidthFt} {t("u.ft")}</dd></div>
-          <div><dt>{tc("unit.corner")}</dt><dd>{sel.corner ? tc("yes") : tc("no")}</dd></div>
           <div><dt>{tc("unit.price")}</dt><dd>{formatINR(sel.price, locale)}</dd></div>
-          <div className={s.wide}><dt>{tc("unit.rera")}</dt><dd>{PROJECT.rera} · {PROJECT.reraSite}</dd></div>
+          <div><dt>{tc("unit.rera")}</dt><dd>{PROJECT.rera}</dd></div>
         </dl>
         <div className={s.actions}>
           <span className="mono-label">{t("mock.services")}</span>

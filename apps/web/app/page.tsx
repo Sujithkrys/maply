@@ -1,1 +1,5 @@
-export default function Home() { return <main style={{ padding: 40 }}>landing placeholder</main>; }
+import { Landing } from "@/components/landing/Landing";
+
+export default function Home() {
+  return <Landing />;
+}

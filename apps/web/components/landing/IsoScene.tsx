@@ -31,7 +31,7 @@ type Tone = "house" | "neighbour" | "wall" | "car";
 
 const FACE: Record<Tone, { top: string; front: string; side: string; stroke: string; sw: number; op?: number }> = {
   house: { top: "var(--surface)", front: "color-mix(in srgb, var(--accent) 9%, var(--surface))", side: "color-mix(in srgb, var(--accent) 20%, var(--surface))", stroke: "var(--text)", sw: 0.7 },
-  neighbour: { top: "var(--surface)", front: "color-mix(in srgb, var(--text) 7%, var(--surface))", side: "color-mix(in srgb, var(--text) 14%, var(--surface))", stroke: "color-mix(in srgb, var(--text) 35%, transparent)", sw: 0.5, op: 0.62 },
+  neighbour: { top: "color-mix(in srgb, var(--text) 3%, var(--surface))", front: "color-mix(in srgb, var(--text) 9%, var(--surface))", side: "color-mix(in srgb, var(--text) 16%, var(--surface))", stroke: "color-mix(in srgb, var(--text) 30%, transparent)", sw: 0.5 },
   wall: { top: "var(--surface)", front: "color-mix(in srgb, var(--text) 10%, var(--surface))", side: "color-mix(in srgb, var(--text) 18%, var(--surface))", stroke: "color-mix(in srgb, var(--text) 55%, transparent)", sw: 0.45 },
   car: { top: "color-mix(in srgb, var(--text) 70%, var(--surface))", front: "color-mix(in srgb, var(--text) 55%, var(--surface))", side: "color-mix(in srgb, var(--text) 80%, var(--surface))", stroke: "var(--text)", sw: 0.4 },
 };

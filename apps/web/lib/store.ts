@@ -53,6 +53,13 @@ interface AppState {
   recordView: (token: string, v: LinkView) => void;
   deleteLink: (token: string) => void;
   setOnboarded: (v: boolean) => void;
+  /** update the signed-in broker's profile (Settings) */
+  updateUser: (u: Partial<User>) => void;
+  /** replace the view recorded at `ts` (Unit Room updates seconds/sections on unload) */
+  updateView: (token: string, ts: number, v: Partial<LinkView>) => void;
+  /** units chosen for the deal sheet (/app/compare), max 4 */
+  compareIds: string[];
+  setCompare: (ids: string[]) => void;
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -126,6 +133,12 @@ export const useApp = create<AppState>()(
       recordView: (token, v) => set((s) => ({ links: s.links.map((x) => (x.token === token ? { ...x, views: [...x.views, v] } : x)) })),
       deleteLink: (token) => set((s) => ({ links: s.links.filter((x) => x.token !== token) })),
       setOnboarded: (onboarded) => set({ onboarded }),
+      updateUser: (u) => set((s) => (s.user ? { user: { ...s.user, ...u } } : {})),
+      updateView: (token, ts, v) => set((s) => ({
+        links: s.links.map((x) => (x.token === token ? { ...x, views: x.views.map((w) => (w.ts === ts ? { ...w, ...v } : w)) } : x)),
+      })),
+      compareIds: ["kokapet-heights:1201", "kokapet-heights:1503", "lake-view:704"],
+      setCompare: (ids) => set({ compareIds: ids.slice(0, 4) }),
       toggleShortlist: (unitId, defaults) => set((s) => {
         const cur = s.shortlist ?? defaults;
         return { shortlist: cur.includes(unitId) ? cur.filter((x) => x !== unitId) : [...cur, unitId] };

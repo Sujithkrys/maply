@@ -16,7 +16,7 @@ import s from "./auth.module.css";
 
 type Method = "email" | "phone";
 
-/** /signin: email or mobile -> 6-digit OTP -> signIn() -> ?next or /app. Uses useSearchParams (wrap in <Suspense>). */
+/** /signin: +91 mobile (default) or email -> 6-digit OTP -> signIn() -> ?next or /app. Uses useSearchParams (wrap in <Suspense>). */
 export function SignInFlow() {
   const t = useT(auth);
   const router = useRouter();
@@ -26,7 +26,7 @@ export function SignInFlow() {
   const signIn = useApp((st) => st.signIn);
 
   const [step, setStep] = useState<"start" | "otp">("start");
-  const [method, setMethod] = useState<Method>("email");
+  const [method, setMethod] = useState<Method>("phone");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [showErr, setShowErr] = useState(false);
@@ -93,16 +93,10 @@ export function SignInFlow() {
           <h1 className={s.heading}>{t("signin.title")}</h1>
           <p className={s.sub}>{t("signin.sub")}</p>
 
-          <button type="button" className={`btn btn-outline btn-lg btn-block ${s.google}`} onClick={google} disabled={busy !== null} aria-busy={busy === "google"}>
-            {busy === "google" ? <><Spinner /> {t("google.busy")}</> : <><GoogleIcon /> {t("google")}</>}
-          </button>
-
-          <div className={s.divider}>{t("or")}</div>
-
-          <form className={s.form} onSubmit={sendCode} noValidate>
+          <form className={`${s.form} ${s.formTop}`} onSubmit={sendCode} noValidate>
             <div className={s.segWrap}>
               <div className="seg" role="tablist" aria-label={t("tab.label")}>
-                {(["email", "phone"] as const).map((m) => (
+                {(["phone", "email"] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
@@ -161,6 +155,11 @@ export function SignInFlow() {
               {busy === "send" ? <><Spinner /> {t("sending")}</> : <>{t("continue")} <ArrowRight /></>}
             </button>
           </form>
+
+          <div className={s.divider}>{t("or")}</div>
+          <button type="button" className={`btn btn-outline btn-lg btn-block ${s.googleAlt}`} onClick={google} disabled={busy !== null} aria-busy={busy === "google"}>
+            {busy === "google" ? <><Spinner /> {t("google.busy")}</> : <><GoogleIcon /> {t("google")}</>}
+          </button>
 
           <p className={s.legal}>{t("legal")}</p>
           <p className={s.switch}>

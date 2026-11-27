@@ -9,6 +9,7 @@ import { useApp } from "@/lib/store";
 import { useRunService } from "@/lib/useRunService";
 import { Cr, Icon, SERVICE_ICON } from "./icons";
 import { outputHref, useFmt } from "./format";
+import { ConfirmSpend, CreditInr } from "./ConfirmSpend";
 import st from "./ServiceRunner.module.css";
 
 /**
@@ -22,10 +23,12 @@ export function ServiceRunner({ unit, variant = "compact" }: { unit: Unit; varia
   const credits = useApp((s) => s.credits);
   const { state, run } = useRunService();
   const [active, setActive] = useState<ServiceId | null>(null);
+  const [ask, setAsk] = useState<ServiceId | null>(null);
   const services = SERVICES.filter((s) => s.appliesTo.includes(unit.kind));
   const running = state.status === "running";
 
   const start = (id: ServiceId) => {
+    setAsk(null);
     setActive(id);
     void run(id, unit.id);
   };
@@ -46,13 +49,13 @@ export function ServiceRunner({ unit, variant = "compact" }: { unit: Unit; varia
         {services.map((svc) => (
           <button key={svc.id} id={`svc-${svc.id}`} type="button" disabled={running}
             className={`${st.action} ${active === svc.id && state.status !== "idle" ? st.on : ""}`}
-            onClick={() => start(svc.id)}>
+            onClick={() => setAsk(svc.id)}>
             <span className={st.icon}><Icon name={SERVICE_ICON[svc.id]} size={variant === "full" ? 17 : 15} /></span>
             <span className={st.text}>
               <em>{f.service(svc.id)}</em>
               {variant === "full" && <small>{tc(`service.${svc.id}.desc`)}</small>}
             </span>
-            <Cr n={svc.credits} />
+            {variant === "full" ? <CreditInr n={svc.credits} /> : <Cr n={svc.credits} />}
           </button>
         ))}
       </div>
@@ -83,6 +86,10 @@ export function ServiceRunner({ unit, variant = "compact" }: { unit: Unit; varia
         </div>
       )}
       <p className={st.note}>{t("run.note")}</p>
+      {ask && (
+        <ConfirmSpend title={f.service(ask)} detail={`${f.unitName(unit)} · ${tc(`service.${ask}.desc`)}`}
+          amount={serviceById(ask).credits} onConfirm={() => start(ask)} onCancel={() => setAsk(null)} />
+      )}
     </div>
   );
 }

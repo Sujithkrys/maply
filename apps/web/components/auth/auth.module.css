@@ -198,27 +198,46 @@
 .linkBtn:disabled { color: var(--text-4); cursor: default; text-decoration: none; }
 
 
-/* ---------- OTP ---------- */
-.otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-width: 360px; }
+/* ---------- OTP: one real input over six drawn boxes ---------- */
+.otpWrap { position: relative; max-width: 360px; margin-top: 2px; }
+.otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; pointer-events: none; }
 .otpBox {
-  width: 100%;
+  position: relative;
   height: 54px;
-  text-align: center;
+  display: grid;
+  place-items: center;
   font: 500 22px/1 var(--font-mono);
   color: var(--text);
   border-radius: var(--r-md);
   border: 1px solid var(--border);
   background: var(--sand-50);
-  outline: 0;
-  caret-color: var(--accent);
   transition: border-color var(--dur) ease, box-shadow var(--dur) ease, background var(--dur) ease;
-  padding: 0;
 }
 :global(:root[data-theme="dark"]) .otpBox { background: var(--surface-sunken); }
-.otpBox:focus { border-color: var(--text-3); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
 .otpBox.filled { border-color: var(--text-3); background: var(--surface); }
-.otpBox[aria-invalid="true"] { border-color: var(--danger); }
-.otpBox:disabled { opacity: .6; }
+.otpActive { border-color: var(--text-3); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--surface); }
+.otpErr { border-color: var(--danger); }
+.caret { position: absolute; width: 1.5px; height: 24px; background: var(--accent); animation: caretBlink 1s steps(1) infinite; }
+@keyframes caretBlink { 50% { opacity: 0; } }
+/* the field itself: full-size, transparent, still selectable/pasteable and autofill-able */
+.otpInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font: 16px/1 var(--font-mono);
+  letter-spacing: 2em;
+  padding: 0 12px;
+  opacity: .01;
+  cursor: text;
+}
+.otpInput:disabled { cursor: default; }
+.otpWrap:has(.otpInput:disabled) .otp { opacity: .6; }
 .otpMeta { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font: var(--ui-sm); color: var(--text-3); }
 .timer { font-variant-numeric: tabular-nums; }
 .resent { color: var(--success); font: var(--caption); }
@@ -367,9 +386,45 @@
   .panel { padding: 28px 20px 22px; }
   .row2 { grid-template-columns: minmax(0, 1fr); }
   .heading { font-size: 24px; }
-  .input, .otpBox { font-size: 16px; }
+  .input { font-size: 16px; }
   .otpBox { height: 50px; font-size: 20px; }
   .otp { gap: 6px; }
   .services { grid-template-columns: minmax(0, 1fr); }
   .brandRow { margin-bottom: 24px; }
+}
+
+/* ---------- round 2: phone-first ---------- */
+.formTop { margin-top: 24px; }
+.googleAlt { background: var(--sand-50); border-color: var(--border); }
+:global(:root[data-theme="dark"]) .googleAlt { background: var(--surface-sunken); }
+.later {
+  border: 1px solid var(--border-ui);
+  border-radius: var(--r-md);
+  background: var(--sand-100);
+}
+:global(:root[data-theme="dark"]) .later { background: var(--surface-sunken); }
+.later > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  font: 500 14px/1.4 var(--font-ui);
+  color: var(--text-2);
+}
+.later > summary::-webkit-details-marker { display: none; }
+.later > summary small { display: block; font: var(--caption); color: var(--text-4); font-weight: 400; }
+.later > summary svg { flex: none; transition: transform var(--dur) var(--ease-out); color: var(--text-3); }
+.later[open] > summary svg { transform: rotate(180deg); }
+.laterBody { display: flex; flex-direction: column; gap: 14px; padding: 4px 14px 16px; }
+.hello { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 12px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--text-2); font: var(--ui-sm); }
+.hello svg { flex: none; color: var(--accent); }
+/* Indic scripts: no mono/uppercase label styling */
+:global(:root:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu))) :is(.step, .optional) {
+  font: 500 12.5px/1.4 var(--font-ui);
+  letter-spacing: 0;
+  text-transform: none;
 }

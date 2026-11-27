@@ -62,6 +62,15 @@ const UI = {
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
   palette: "M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 1.8-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.5-9-8.5zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01",
   sliders: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4",
+  video: "M3 6.5h12v11H3zM15 10.5l6-3.5v10l-6-3.5",
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6",
+  bolt: "M13 2.5L5 13.5h6l-1 8 8-11h-6z",
+  walk: "M13 4.5a1.5 1.5 0 1 0 0-.01M10 21l2-6 2.5 2.5V21M8 12l2.5-4.5 3 1.5 2 3.5M10.5 7.5L9 13l3 2",
+  envelope: "M4 20V9l8-5 8 5v11zM4 20h16M8 20v-6h8v6M2 20h2M20 20h2",
+  warn: "M12 3.5l9.5 16.5h-19zM12 10v4.5M12 17.5h.01",
+  close: "M6 6l12 12M18 6L6 18",
+  download: "M12 4v11M7 10.5l5 5 5-5M5 20h14",
 };
 export type UiIconName = keyof typeof UI;
 export function UiIcon({ name, size = 16 }: { name: UiIconName; size?: number }) {

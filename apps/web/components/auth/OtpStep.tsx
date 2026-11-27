@@ -10,9 +10,14 @@ import s from "./auth.module.css";
 const LEN = 6;
 const RESEND_S = 30;
 
+/** WebOTP (Chrome on Android): reads an origin-bound SMS ending in "@maply.app #123456". */
+interface OtpCredentialLike { code?: string }
+type OtpRequest = CredentialRequestOptions & { otp: { transport: string[] } };
+
 /**
- * Step 2 of both flows: 6 one-digit boxes with auto-advance, backspace-to-previous,
- * arrow keys, paste / SMS autofill of the whole code, and a 30 s resend timer.
+ * Step 2 of both flows. ONE numeric input (Chrome advises against six separate boxes because
+ * they break `autocomplete="one-time-code"`), drawn as six boxes behind a transparent field.
+ * Supports paste, SMS autofill, and a WebOTP attempt where the browser has it.
  * Mock: any 6 digits are accepted.
  */
 export function OtpStep({
@@ -24,15 +29,31 @@ export function OtpStep({
   onVerified: (code: string) => void;
 }) {
   const t = useT(auth);
-  const [digits, setDigits] = useState<string[]>(() => Array(LEN).fill(""));
+  const [code, setCode] = useState("");
+  const [focused, setFocused] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [left, setLeft] = useState(RESEND_S);
   const [resent, setResent] = useState(false);
-  const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const [auto, setAuto] = useState(false);
+  const [round, setRound] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  const busyRef = useRef(false);
 
-  useEffect(() => { refs.current[0]?.focus(); }, []);
+  const submit = (c: string = code) => {
+    if (busyRef.current) return;
+    if (c.length < LEN) { setError(true); inputRef.current?.focus(); return; }
+    setError(false);
+    setBusy(true);
+    busyRef.current = true;
+    inputRef.current?.blur();
+    timer.current = window.setTimeout(() => onVerified(c), MOCK_DELAY.verify);
+  };
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+
+  useEffect(() => { inputRef.current?.focus(); }, []);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
     if (left <= 0) return;
@@ -40,64 +61,39 @@ export function OtpStep({
     return () => window.clearTimeout(id);
   }, [left]);
 
-  const focus = (i: number) => {
-    const el = refs.current[Math.max(0, Math.min(LEN - 1, i))];
-    el?.focus();
-    el?.select();
-  };
+  // WebOTP attempt: silently ignored where unsupported or when the user types first.
+  useEffect(() => {
+    if (typeof window === "undefined" || !("OTPCredential" in window) || !navigator.credentials) return;
+    const ac = new AbortController();
+    const req: OtpRequest = { otp: { transport: ["sms"] }, signal: ac.signal };
+    navigator.credentials.get(req)
+      .then((cred) => {
+        const c = ((cred as OtpCredentialLike | null)?.code ?? "").replace(/\D/g, "").slice(0, LEN);
+        if (c.length === LEN) { setCode(c); setAuto(true); submitRef.current(c); }
+      })
+      .catch(() => { /* aborted, timed out or not allowed */ });
+    return () => ac.abort();
+  }, [round]); // re-arm after a resend
 
-  const submit = (d: string[] = digits) => {
-    if (busy) return;
-    const firstEmpty = d.findIndex((x) => !x);
-    if (firstEmpty !== -1) { setError(true); focus(firstEmpty); return; }
-    setError(false);
-    setBusy(true);
-    timer.current = window.setTimeout(() => onVerified(d.join("")), MOCK_DELAY.verify);
-  };
-
-  /** write `chars` starting at box `start`; auto-submit when the last box gets filled */
-  const fill = (start: number, chars: string) => {
-    const next = [...digits];
-    let i = start;
-    for (const c of chars) { if (i >= LEN) break; next[i++] = c; }
-    setDigits(next);
+  const onChange = (raw: string) => {
+    const v = raw.replace(/\D/g, "").slice(0, LEN);
+    setCode(v);
     setError(false);
     setResent(false);
-    if (i >= LEN && next.every(Boolean)) { refs.current[LEN - 1]?.blur(); submit(next); }
-    else focus(i);
-  };
-
-  const onChange = (i: number, raw: string) => {
-    const v = raw.replace(/\D/g, "");
-    if (!v) { const next = [...digits]; next[i] = ""; setDigits(next); return; }
-    // typing over an existing digit without selection gives two chars: keep the new one
-    const chars = v.length === 2 && digits[i] ? (v[0] === digits[i] ? v[1] : v[0]) : v;
-    fill(v.length >= LEN ? 0 : i, chars.slice(0, LEN));
-  };
-
-  const onKeyDown = (i: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace" && !digits[i] && i > 0) {
-      e.preventDefault();
-      const next = [...digits]; next[i - 1] = ""; setDigits(next); focus(i - 1);
-    } else if (e.key === "ArrowLeft") { e.preventDefault(); focus(i - 1); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); focus(i + 1); }
-    else if (e.key === "Enter") { e.preventDefault(); submit(); }
-  };
-
-  const onPaste = (i: number, e: React.ClipboardEvent<HTMLInputElement>) => {
-    const p = e.clipboardData.getData("text").replace(/\D/g, "");
-    if (!p) return;
-    e.preventDefault();
-    fill(p.length >= LEN ? 0 : i, p.slice(0, LEN));
+    setAuto(false);
+    if (v.length === LEN) submit(v);
   };
 
   const resend = () => {
     setLeft(RESEND_S);
+    setRound((r) => r + 1);
     setResent(true);
     setError(false);
-    setDigits(Array(LEN).fill(""));
-    focus(0);
+    setCode("");
+    inputRef.current?.focus();
   };
+
+  const active = Math.min(code.length, LEN - 1);
 
   return (
     <div className={s.form}>
@@ -109,36 +105,51 @@ export function OtpStep({
         </p>
       </div>
 
-      <form
-        className={s.form}
-        onSubmit={(e) => { e.preventDefault(); submit(); }}
-        noValidate
-      >
-        <fieldset style={{ border: 0, padding: 0, minWidth: 0 }}>
-          <legend className="label">{t("otp.label")}</legend>
-          <div className={s.otp} dir="ltr">
-            {digits.map((d, i) => (
-              <input
-                key={i}
-                ref={(el) => { refs.current[i] = el; }}
-                className={`${s.otpBox} ${d ? s.filled : ""}`}
-                value={d}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                autoComplete={i === 0 ? "one-time-code" : "off"}
-                aria-label={t("otp.digit", { n: i + 1 })}
-                aria-invalid={error && !d ? true : undefined}
-                aria-describedby={error ? "otp-err" : undefined}
-                disabled={busy}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => onChange(i, e.target.value)}
-                onKeyDown={(e) => onKeyDown(i, e)}
-                onPaste={(e) => onPaste(i, e)}
-              />
-            ))}
+      <form className={s.form} onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+        <div>
+          <label className="label" htmlFor="otp-code">{t("otp.label")}</label>
+          <div className={s.otpWrap} dir="ltr">
+            <div className={s.otp} aria-hidden="true">
+              {Array.from({ length: LEN }, (_, i) => (
+                <span
+                  key={i}
+                  className={`${s.otpBox} ${code[i] ? s.filled : ""} ${focused && i === active && !busy ? s.otpActive : ""} ${error && !code[i] ? s.otpErr : ""}`}
+                >
+                  {code[i] ?? ""}
+                  {focused && i === active && !code[i] && !busy && <i className={s.caret} />}
+                </span>
+              ))}
+            </div>
+            <input
+              ref={inputRef}
+              id="otp-code"
+              name="otp"
+              className={s.otpInput}
+              value={code}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="one-time-code"
+              maxLength={LEN}
+              enterKeyHint="done"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "otp-err" : "otp-help"}
+              disabled={busy}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onChange={(e) => onChange(e.target.value)}
+              onPaste={(e) => {
+                const p = e.clipboardData.getData("text").replace(/\D/g, "");
+                if (!p) return;
+                e.preventDefault();
+                onChange(p);
+              }}
+            />
           </div>
+          <p id="otp-help" className="sr-only">{t("otp.digits")}</p>
           <FieldError id="otp-err">{error ? t("err.otp") : undefined}</FieldError>
-        </fieldset>
+          {auto && <p className={s.resent} style={{ marginTop: 8 }}>{t("otp.auto")}</p>}
+        </div>
 
         <button type="submit" className={`btn btn-primary btn-lg btn-block ${s.submit}`} disabled={busy} aria-busy={busy}>
           {busy ? <><Spinner /> {t("otp.verifying")}</> : <>{submitLabel} <ArrowRight /></>}

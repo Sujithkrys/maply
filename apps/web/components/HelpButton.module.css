@@ -1,0 +1,116 @@
+/* Floating Help for /app/*. Sits above the mobile tab bar (60 px, AppShell.module.css). */
+.fab {
+  position: fixed;
+  z-index: 35;
+  inset-inline-end: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 44px; padding: 0 16px 0 13px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-ui);
+  background: var(--surface);
+  color: var(--text);
+  font: 500 14px/1 var(--font-ui);
+  box-shadow: var(--sh-float);
+  cursor: pointer;
+  transition: transform var(--dur-fast) ease, border-color var(--dur) ease;
+}
+.fab:hover { border-color: var(--text-4); }
+.fab:active { transform: scale(.97); }
+.fab svg { color: var(--accent); }
+@media (max-width: 900px) {
+  .fab { bottom: calc(60px + 12px + env(safe-area-inset-bottom)); inset-inline-end: 12px; height: 44px; width: 44px; padding: 0; justify-content: center; }
+  .fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .fab svg { width: 20px; height: 20px; }
+}
+
+.layer { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: flex-end; }
+.scrim { position: absolute; inset: 0; border: 0; padding: 0; background: rgb(17 15 14 / .32); cursor: default; animation: fade var(--dur) ease both; }
+@keyframes fade { from { opacity: 0; } }
+
+.sheet {
+  position: relative;
+  width: 380px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 20px calc(76px + env(safe-area-inset-bottom));
+  padding: 18px 18px 16px;
+  display: flex; flex-direction: column; gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-ui);
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-float);
+  animation: rise var(--dur-reveal) var(--ease-out) both;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+.grab { display: none; }
+@media (max-width: 640px) {
+  .layer { justify-content: stretch; }
+  .sheet {
+    width: 100%;
+    margin: 0;
+    max-height: 88dvh;
+    padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    border-bottom: 0;
+  }
+  .grab { display: block; width: 40px; height: 4px; border-radius: var(--r-pill); background: var(--border); margin: 0 auto 6px; }
+}
+
+.hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.title { font: 600 20px/1.3 var(--font-display); letter-spacing: -0.02em; color: var(--text); }
+.sub { margin-top: 4px; font: var(--ui-sm); line-height: 1.55; color: var(--text-3); text-wrap: pretty; }
+.x { width: 44px; height: 44px; padding: 0; margin: -8px -8px 0 0; flex: none; }
+
+.row {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-ui);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--dur) ease, background var(--dur) ease;
+}
+.row:hover { border-color: var(--text-4); }
+.wa { border-color: color-mix(in srgb, #1DA851 45%, var(--border-ui)); background: color-mix(in srgb, #25D366 8%, var(--surface)); }
+.waIcon, .callIcon { flex: none; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; }
+.waIcon { background: #1DA851; color: #fff; }
+.callIcon { background: var(--accent-soft); color: var(--accent); }
+.rowText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rowText b { font: 600 15px/1.35 var(--font-ui); }
+.rowText small { font: var(--caption); color: var(--text-3); }
+.chev { flex: none; color: var(--text-4); }
+:global([dir="rtl"]) .chev { transform: scaleX(-1); }
+
+.callForm { padding: 12px; border: 1px solid var(--border-ui); border-radius: var(--r-lg); background: var(--surface-sunken); }
+.callRow { display: flex; gap: 8px; }
+.callRow :global(.input) { height: 44px; font-size: 16px; min-width: 0; flex: 1; }
+.callRow :global(.btn) { height: 44px; flex: none; }
+.done { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: var(--r-lg); background: var(--accent-soft); color: var(--text-2); font: var(--ui-sm); line-height: 1.5; }
+.done svg { flex: none; color: var(--success); margin-top: 2px; }
+
+.label { margin-top: 8px; font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; color: var(--text-3); }
+.howto { border-top: 1px solid var(--border-ui); }
+.howto details { border-bottom: 1px solid var(--border-ui); }
+.howto summary {
+  list-style: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 48px; padding: 10px 2px;
+  font: 500 14.5px/1.4 var(--font-ui); color: var(--text);
+}
+.howto summary::-webkit-details-marker { display: none; }
+.howto summary svg { flex: none; color: var(--text-4); transition: transform var(--dur) var(--ease-out); }
+.howto details[open] summary svg { transform: rotate(45deg); }
+.howto p { padding: 0 2px 14px; font: var(--ui-sm); line-height: 1.6; color: var(--text-3); }
+.mock { font: var(--caption); color: var(--text-4); }
+
+:global(:root:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu))) .label {
+  font: 500 13px/1.4 var(--font-ui); letter-spacing: 0; text-transform: none;
+}
+@media print { .fab, .layer { display: none; } }

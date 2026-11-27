@@ -399,9 +399,8 @@ function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: 
       if (bb.max.x < -g.W / 2 - 0.3) hl = Math.max(hl, bb.max.y);
     }
   });
-  const side = hr > hl + 0.8 ? -1 : 1;
   const lamps = ((group.userData.lamps as Vec3[] | undefined) ?? []).slice();
-  if (template === "empty-plot") return { subject: { x: 0, z: 0, w: g.W, d: g.D, h: 1.6, side }, interior: false, lamps };
+  if (template === "empty-plot") return { subject: { x: 0, z: 0, w: g.W, d: g.D, h: 1.6 }, interior: false, lamps };
   // builders merge by material, so mesh bounds span the whole street: measure the house height
   // with a few vertical rays over its footprint instead
   const ray = new THREE.Raycaster();
@@ -413,6 +412,19 @@ function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: 
     if (hit) top = Math.max(top, hit.point.y);
   }
   if (!top) top = box.isEmpty() ? 7 : Math.min(16, box.max.y);
+  // neighbours: the hero camera stands on the side with the lower building next door, so it does not
+  // look past a tall block (rays again: merged meshes span both sides)
+  const sideH = (sx: number) => {
+    let m = 0;
+    for (const dx of [1.5, 3, 5]) for (const fz of [-0.3, 0.1, 0.4]) {
+      ray.set(new THREE.Vector3(sx * (g.W / 2 + dx), 40, H.z + fz * H.d), new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObject(group, true)[0];
+      if (hit) m = Math.max(m, hit.point.y);
+    }
+    return m;
+  };
+  hl = Math.max(hl, sideH(-1)); hr = Math.max(hr, sideH(1));
+  const side = hr > hl + 0.8 ? -1 : 1;
   // hero subject = the house itself (spec: it fills ~55-65% of the frame)
   return { subject: { x: H.x, z: H.z, w: H.w, d: H.d, h: Math.min(16, top + 0.3), side }, interior: false, lamps };
 }

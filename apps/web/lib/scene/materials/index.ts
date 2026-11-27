@@ -199,7 +199,8 @@ function applyGlass(m: THREE.MeshPhysicalMaterial, d: Def) {
   // (a transmissive window just shows the dark, unfurnished inside of the house)
   const hd = tier === "hd" && d.kind === "glass" && !d.ior;
   const glow = d.kind === "glass" && night > 0 ? night : 0;
-  const winGlow = m.userData.id === "glass.window" ? 1 : m.userData.id === "glass.clear" || m.userData.id === "glass.tinted" ? 0.55 : m.userData.id === "glass.frosted" ? 0.8 : 0;
+  // railings (clear glass) stay dark at night; window / tinted / frosted glass glows warm from inside
+  const winGlow = m.userData.id === "glass.window" ? 1 : m.userData.id === "glass.tinted" ? 0.6 : m.userData.id === "glass.frosted" ? 0.8 : 0;
   m.transmission = hd ? 1 : 0;
   m.thickness = hd ? 0.012 : 0;
   m.ior = d.ior ?? 1.5;

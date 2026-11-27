@@ -155,7 +155,7 @@
 .selectWrap svg { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--text-3); pointer-events: none; }
 
 /* checkbox: native input stays focusable, the visual box follows it */
-.check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font: var(--ui-sm); color: var(--text-2); }
+.check { position: relative; display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font: var(--ui-sm); color: var(--text-2); }
 .check input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .box {
   flex: none;

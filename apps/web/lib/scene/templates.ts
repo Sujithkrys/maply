@@ -177,14 +177,17 @@ export interface SceneInfo {
   anchors: Partial<Record<AnchorId, Pt>>;
   /** areas where loose objects may be placed (world XZ rects) */
   roomRects?: { id: string; kind: RoomKind; x: number; z: number; w: number; d: number }[];
+  /** placement area (world XZ rect, centre + size) and blocked rects (house footprint) */
+  area: { x: number; z: number; w: number; d: number };
+  blocked: { x: number; z: number; w: number; d: number }[];
 }
 
-export function sceneInfo(unit: Unit): SceneInfo {
+export function sceneInfo(unit: Unit, template?: string): SceneInfo {
   if (unit.kind === "plot") {
     const g = plotGeom(unit);
     return {
       kind: "plot",
-      bounds: { w: g.W + 16, d: g.D + g.roadM + 14 },
+      bounds: { w: g.W + 6, d: g.D + 6 },
       anchors: {
         gate: [g.gate.x, g.D / 2 - 1.4],
         front: [-g.W / 4, g.D / 2 - 1.3],
@@ -193,6 +196,8 @@ export function sceneInfo(unit: Unit): SceneInfo {
         house: [g.house.x, g.house.z],
         entry: [g.house.x, g.house.z + g.house.d / 2 + 0.8],
       },
+      area: { x: 0, z: 0, w: g.W - 0.5, d: g.D - 0.5 },
+      blocked: template === "empty-plot" ? [] : [{ x: g.house.x, z: g.house.z, w: g.house.w + 0.6, d: g.house.d + 0.6 }],
     };
   }
   const f = flatGeom(unit);
@@ -207,7 +212,7 @@ export function sceneInfo(unit: Unit): SceneInfo {
     } else if (!anchors[r.kind]) anchors[r.kind] = [cx, cz];
   }
   anchors.gate = anchors.entry = f.toWorld(f.plan.entry.x - 0.8, f.plan.entry.y);
-  return { kind: "flat", bounds: { w: f.W + 2, d: f.D + 2 }, anchors, roomRects };
+  return { kind: "flat", bounds: { w: f.W + 2, d: f.D + 2 }, anchors, roomRects, area: { x: 0, z: 0, w: f.W - 0.2, d: f.D - 0.2 }, blocked: [] };
 }
 
 /* ---------------- default documents ---------------- */

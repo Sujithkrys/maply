@@ -126,21 +126,21 @@ function buildPlot(unit: Unit, template: TemplateId, M: SceneDoc["materials"]) {
   const P = plotGeom(unit);
   const { W, D, roadM } = P;
   // ground + plot slab
-  box(g, [W + 60, 0.02, D + 60], [0, -0.04, -6], EARTH, undefined, false);
-  box(g, [W, 0.08, D], [0, -0.02, 0], GRASS, undefined, false);
+  box(g, [W + 60, 0.02, D + 60], [0, -0.12, -6], EARTH, undefined, false);
+  box(g, [W, 0.08, D], [0, -0.08, 0], GRASS, undefined, false);
   // front road with kerb and centre markings
   const roadZ = D / 2 + 0.6 + roadM / 2;
-  box(g, [W + 60, 0.05, 1.2], [0, -0.02, D / 2 + 0.6 - 0.6], KERB, undefined, false);
-  box(g, [W + 60, 0.03, roadM], [0, -0.02, roadZ], ASPHALT, undefined, false);
-  for (let x = -W / 2 - 28; x < W / 2 + 28; x += 4) box(g, [2, 0.01, 0.14], [x, 0.012, roadZ], "#EDEAE2", undefined, false);
+  box(g, [W + 60, 0.1, 1.2], [0, -0.08, D / 2 + 0.6], KERB, undefined, false);
+  box(g, [W + 60, 0.04, roadM], [0, -0.06, roadZ + 0.6], ASPHALT, undefined, false);
+  for (let x = -W / 2 - 28; x < W / 2 + 28; x += 4) box(g, [2, 0.01, 0.14], [x, -0.018, roadZ + 0.6], "#EDEAE2", undefined, false);
   if (P.sideRoad) {
     const sx = P.sideRoad * (W / 2 + 0.6 + roadM / 2);
-    box(g, [roadM, 0.031, D + 30], [sx, -0.02, -10], ASPHALT, undefined, false);
-    box(g, [1.2, 0.05, D + 30], [P.sideRoad * (W / 2 + 0.3), -0.02, -10], KERB, undefined, false);
+    box(g, [roadM, 0.041, D + 30], [sx + P.sideRoad * 0.6, -0.061, -10], ASPHALT, undefined, false);
+    box(g, [1.2, 0.1, D + 30], [P.sideRoad * (W / 2 + 0.6), -0.081, -10], KERB, undefined, false);
   }
   // neighbours: low grey blocks on non-road sides
   const nb = (x: number, z: number, w: number, d: number, h: number) => {
-    box(g, [w, 0.06, d], [x, -0.02, z], "#B9B9A0", undefined, false);
+    box(g, [w, 0.08, d], [x, -0.08, z], "#B9B9A0", undefined, false);
     box(g, [w * 0.72, h, d * 0.62], [x, 0, z - d * 0.05], NEIGHBOUR);
   };
   if (P.sideRoad !== -1) nb(-W - 0.4, 0, W, D, 3.2);
@@ -181,7 +181,7 @@ function buildPlot(unit: Unit, template: TemplateId, M: SceneDoc["materials"]) {
   const floorM = mat(M.floor, { rough: 0.7 });
   const H = P.house;
   const front = H.z + H.d / 2;
-  if (template !== "empty-plot") box(g, [P.gate.w, 0.03, D / 2 - front], [P.gate.x, 0.02, (front + D / 2) / 2], floorM, undefined, false);
+  if (template !== "empty-plot") box(g, [P.gate.w, 0.02, D / 2 - front], [P.gate.x, 0, (front + D / 2) / 2], floorM, undefined, false);
 
   if (template === "empty-plot") {
     // survey pegs at the corners
@@ -306,7 +306,7 @@ function buildFlat(unit: Unit, M: SceneDoc["materials"], opts: BuildOpts) {
   for (const r of plan.rooms) {
     const [cx, cz] = F.toWorld(r.x + r.w / 2, r.y + r.h / 2);
     const c = tint[r.kind] ?? M.floor;
-    box(g, [r.w, 0.04, r.h], [cx, -0.03, cz], mat(c, { rough: r.kind === "bath" ? 0.4 : 0.75 }), undefined, false);
+    box(g, [r.w, 0.04, r.h], [cx, -0.04, cz], mat(c, { rough: r.kind === "bath" ? 0.4 : 0.75 }), undefined, false);
   }
   const { walls, railings } = flatWalls(plan);
   const WH = opts.dollhouse ? 1.1 : 2.9, T = 0.12;

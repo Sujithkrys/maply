@@ -93,7 +93,8 @@ export function rcylGeo(r: number, h: number, bevel = 0.01, seg = 24, rTop = r) 
   const b = Math.min(bevel, h / 2 - 1e-4, Math.min(r, rTop) - 1e-4);
   const pts: [number, number][] = [[0, 0]];
   const arc = (cx: number, cy: number, a0: number, a1: number) => {
-    for (let i = 0; i <= 3; i++) { const a = a0 + ((a1 - a0) * i) / 3; pts.push([cx + Math.cos(a) * b, cy + Math.sin(a) * b]); }
+    const n = b > 0.015 ? 3 : 2;
+    for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; pts.push([cx + Math.cos(a) * b, cy + Math.sin(a) * b]); }
   };
   arc(r - b, b, -Math.PI / 2, 0);
   arc(rTop - b, h - b, 0, Math.PI / 2);
@@ -129,6 +130,29 @@ export function extrudeGeo(key: string, shape: () => THREE.Shape, d: number, bev
     g.translate(0, 0, -(d - bevel * 2) / 2);
     g.computeVertexNormals();
     return worldUV(g, false);
+  });
+}
+
+/**
+ * Fluted / reeded panel (TV units, sideboards): back face at z = 0, n rounded reeds bulging toward +Z,
+ * height h along Y (centred). One cheap extrusion instead of dozens of boxes.
+ */
+export function flutedGeo(w: number, h: number, d: number, n: number) {
+  return cachedGeo(`flute|${mm(w)}|${mm(h)}|${mm(d)}|${n}`, () => {
+    const s = new THREE.Shape();
+    const a = d * 0.55, base = d - a;
+    s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, -base);
+    const fw = w / n, k = 4;
+    for (let i = n - 1; i >= 0; i--) for (let j = k - 1; j >= 0; j--) {
+      const t = j / k, x = -w / 2 + fw * (i + t);
+      s.lineTo(x, -base - a * Math.sin(Math.PI * t) ** 0.7);
+    }
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 1 });
+    g.translate(0, 0, -h / 2);
+    g.rotateX(-Math.PI / 2);
+    g.computeVertexNormals();
+    return worldUV(g, true);
   });
 }
 
@@ -245,8 +269,8 @@ export function rb(p: THREE.Object3D, size: V3, pos: V3, m: Mat, r = 0.012, rot?
   return put(p, rboxGeo(size[0], size[1], size[2], r, seg), m, [pos[0], pos[1] + size[1] / 2, pos[2]], rot);
 }
 /** cushion [w,h,d] with its BOTTOM at pos.y */
-export function cush(p: THREE.Object3D, size: V3, pos: V3, m: Mat, r = 0.05, puff = 0.025, rot?: V3) {
-  return put(p, cushionGeo(size[0], size[1], size[2], r, puff), m, [pos[0], pos[1] + size[1] / 2, pos[2]], rot);
+export function cush(p: THREE.Object3D, size: V3, pos: V3, m: Mat, r = 0.05, puff = 0.025, rot?: V3, seg = 3) {
+  return put(p, cushionGeo(size[0], size[1], size[2], r, puff, seg), m, [pos[0], pos[1] + size[1] / 2, pos[2]], rot);
 }
 /** vertical rounded cylinder, bottom at pos.y */
 export function rc(p: THREE.Object3D, r: number, h: number, pos: V3, m: Mat, bevel = 0.006, seg = 20, rTop = r) {

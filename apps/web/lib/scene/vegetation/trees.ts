@@ -36,13 +36,13 @@ export function neemTree(): THREE.Group {
       const b = a + s * (0.45 + r() * 0.3);
       const sub = V(mid.x + Math.cos(b) * (0.9 + r() * 0.4), mid.y + 0.9 + r() * 0.6, mid.z + Math.sin(b) * (0.9 + r() * 0.4));
       addBranch(g, `neem.sub${i}${s}`, [mid, mid.clone().lerp(sub, 0.5).add(V(0, 0.15, 0)), sub], 0.05, 0.02, bark(), 5);
-      clump(cards, r, sub.clone().add(V(0, 0.25, 0)), V(0.95, 0.7, 0.95), 95, [0.62, 0.62], { droop: 0.35, inner: 0.5 });
+      clump(cards, r, sub.clone().add(V(0, 0.25, 0)), V(0.95, 0.7, 0.95), 72, [0.68, 0.68], { droop: 0.35, inner: 0.5 });
     }
-    clump(cards, r, tip.clone().add(V(0, 0.2, 0)), V(0.9, 0.65, 0.9), 70, [0.62, 0.62], { droop: 0.35, inner: 0.5 });
+    clump(cards, r, tip.clone().add(V(0, 0.2, 0)), V(0.9, 0.65, 0.9), 52, [0.68, 0.68], { droop: 0.35, inner: 0.5 });
   }
   // crown top + fill
-  clump(cards, r, V(0.1, 5.6, 0), V(1.2, 0.75, 1.2), 110, [0.62, 0.62], { droop: 0.25, inner: 0.55 });
-  clump(cards, r, V(0.1, 4.6, 0), V(1.7, 1.0, 1.7), 90, [0.62, 0.62], { droop: 0.4, inner: 0.4, shell: 0.3 });
+  clump(cards, r, V(0.1, 5.6, 0), V(1.2, 0.75, 1.2), 90, [0.62, 0.62], { droop: 0.25, inner: 0.55 });
+  clump(cards, r, V(0.1, 4.6, 0), V(1.7, 1.0, 1.7), 70, [0.62, 0.62], { droop: 0.4, inner: 0.4, shell: 0.3 });
   const geo = cardsGeometry(cards, V(0.1, 4.6, 0), 0.6, V(2.2, 1.5, 2.2));
   put(g, geo, foliage("neem", 0.006), [0, 0, 0]);
   return g;

@@ -13,7 +13,7 @@ type P2 = [number, number];
 /** Extrude a side profile (x = along the car, y = up) across width w with a rounded bevel; mapped so profile x -> world +Z. */
 function sideExtrude(key: string, pts: () => THREE.Shape, w: number, bevelT: number, bevelS: number, seg = 5, taper?: (y: number) => number) {
   return cachedGeo(`veh|${key}|${w}|${bevelT}|${bevelS}|${taper ? "t" : ""}`, () => {
-    const g = new THREE.ExtrudeGeometry(pts(), { depth: w - 2 * bevelT, bevelEnabled: true, bevelThickness: bevelT, bevelSize: bevelS, bevelSegments: seg, curveSegments: 14 });
+    const g = new THREE.ExtrudeGeometry(pts(), { depth: w - 2 * bevelT, bevelEnabled: true, bevelThickness: bevelT, bevelSize: bevelS, bevelSegments: seg, curveSegments: 8 });
     g.translate(0, 0, -(w - 2 * bevelT) / 2);
     g.rotateY(-Math.PI / 2); // shape +x -> world +z
     if (taper) {
@@ -43,11 +43,11 @@ function wheel(g: THREE.Object3D, x: number, y: number, z: number, R: number, w:
   const rim = R * 0.66;
   const tyre = latheGeo(`tyre|${R}|${w}`, [
     [rim, -w / 2], [R - 0.03, -w / 2], [R - 0.008, -w / 2 + 0.02], [R, -w / 2 + 0.05], [R, w / 2 - 0.05], [R - 0.008, w / 2 - 0.02], [R - 0.03, w / 2], [rim, w / 2], [rim, -w / 2],
-  ], 32);
+  ], 22);
   put(g, tyre, dye("paint.charcoal", "#1C1C1E"), [x, y, z], [0, 0, Math.PI / 2]);
   const alloy = M("metal.brushed");
   // rim barrel + dish, facing outward
-  const dish = latheGeo(`dish|${R}`, [[0, 0.0], [rim * 0.25, 0.0], [rim * 0.3, 0.012], [rim * 0.95, 0.02], [rim, 0.0], [rim, -0.08], [0, -0.06]], 30);
+  const dish = latheGeo(`dish|${R}`, [[0, 0.0], [rim * 0.25, 0.0], [rim * 0.3, 0.012], [rim * 0.95, 0.02], [rim, 0.0], [rim, -0.08], [0, -0.06]], 20);
   put(g, dish, dye("metal.brushed", "#6E7276"), [x + side * (w / 2 - 0.04), y, z], [0, 0, -side * Math.PI / 2]);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
@@ -55,10 +55,10 @@ function wheel(g: THREE.Object3D, x: number, y: number, z: number, R: number, w:
     sp.position.set(x + side * (w / 2 - 0.02), y + Math.cos(a) * rim * 0.5, z + Math.sin(a) * rim * 0.5);
     sp.rotation.set(a, 0, 0);
   }
-  put(g, rcylGeo(rim * 0.22, 0.03, 0.008, 16), alloy, [x + side * (w / 2 - 0.04), y, z], [0, 0, -side * Math.PI / 2]);
-  put(g, torusGeo(rim * 0.98, 0.012, 6, 30), alloy, [x + side * (w / 2 - 0.02), y, z], [0, Math.PI / 2, 0]);
+  put(g, rcylGeo(rim * 0.22, 0.03, 0.008, 10), alloy, [x + side * (w / 2 - 0.04), y, z], [0, 0, -side * Math.PI / 2]);
+  put(g, torusGeo(rim * 0.98, 0.012, 4, 20), alloy, [x + side * (w / 2 - 0.02), y, z], [0, Math.PI / 2, 0]);
   // brake disc behind
-  put(g, rcylGeo(rim * 0.8, 0.012, 0.002, 24), M("metal.brushed"), [x + side * (w / 2 - 0.1), y, z], [0, 0, -side * Math.PI / 2]);
+  put(g, rcylGeo(rim * 0.8, 0.012, 0.002, 14), M("metal.brushed"), [x + side * (w / 2 - 0.1), y, z], [0, 0, -side * Math.PI / 2]);
 }
 
 /* ------------------------------------------------------------------ cars */
@@ -86,7 +86,7 @@ function car(spec: CarSpec, paint: Mat) {
   const tumble = (y: number) => 1 - 0.2 * THREE.MathUtils.clamp((y - spec.beltY) / (spec.roofY - spec.beltY), 0, 1);
   // body shoulder rolls in a little toward the belt line
   const shoulder = (y: number) => 1 - 0.035 * THREE.MathUtils.clamp((y - (spec.beltY - 0.22)) / 0.22, 0, 1);
-  const bodyMesh = put(g, sideExtrude(`${spec.key}.body`, () => shapeFrom(spec.body), W, 0.17, 0.035, 6, shoulder), paint, [0, 0, 0]);
+  const bodyMesh = put(g, sideExtrude(`${spec.key}.body`, () => shapeFrom(spec.body), W, 0.17, 0.035, 4, shoulder), paint, [0, 0, 0]);
   // find the real body surface (bevels and curves) so lamps, grille and plates sit ON it
   bodyMesh.updateMatrixWorld(true);
   const ray = new THREE.Raycaster();
@@ -95,7 +95,7 @@ function car(spec: CarSpec, paint: Mat) {
     const h = ray.intersectObject(bodyMesh, false)[0];
     return h ? h.point.z : (dir * spec.L) / 2;
   };
-  put(g, sideExtrude(`${spec.key}.cabin`, () => shapeFrom(spec.cabin), spec.cabinW, 0.1, 0.008, 4, tumble), glass, [0, 0, 0]);
+  put(g, sideExtrude(`${spec.key}.cabin`, () => shapeFrom(spec.cabin), spec.cabinW, 0.1, 0.008, 3, tumble), glass, [0, 0, 0]);
   const roofLen = spec.aTop[0] - spec.cTop[0];
   const roofW = spec.cabinW * tumble(spec.roofY) - 0.02;
   rb(g, [roofW, 0.03, roofLen + 0.06], [0, spec.roofY - 0.012, (spec.aTop[0] + spec.cTop[0]) / 2], paint, 0.014);
@@ -205,9 +205,9 @@ export function suv(c?: string) { return car(SUV, carPaint(c ?? "#2F3A46")); }
 /* ------------------------------------------------------------------ two-wheelers */
 function twoWheel(g: THREE.Object3D, z: number, R: number, w: number, spokes = 5) {
   const rim = R * 0.62;
-  const tyre = latheGeo(`tyre2|${R}|${w}`, [[rim, -w / 2], [R - 0.025, -w / 2], [R, -w / 4], [R, w / 4], [R - 0.025, w / 2], [rim, w / 2], [rim, -w / 2]], 28);
+  const tyre = latheGeo(`tyre2|${R}|${w}`, [[rim, -w / 2], [R - 0.025, -w / 2], [R, -w / 4], [R, w / 4], [R - 0.025, w / 2], [rim, w / 2], [rim, -w / 2]], 18);
   put(g, tyre, dye("paint.charcoal", "#1C1C1E"), [0, R, z], [0, 0, Math.PI / 2]);
-  put(g, rcylGeo(rim, w * 0.7, 0.01, 24), dye("metal.brushed", "#55585C"), [-(w * 0.35), R, z], [0, 0, -Math.PI / 2]);
+  put(g, rcylGeo(rim, w * 0.7, 0.01, 16), dye("metal.brushed", "#55585C"), [-(w * 0.35), R, z], [0, 0, -Math.PI / 2]);
   for (let i = 0; i < spokes; i++) {
     const a = (i / spokes) * Math.PI * 2;
     const sp = rb(g, [w * 0.75, rim * 0.95, 0.03], [0, 0, 0], M("metal.brushed"), 0.006);

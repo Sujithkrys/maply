@@ -150,7 +150,8 @@ function pleat(width: number, h: number) {
 }
 
 function curtains(c: Ctx, o: Opening, mid: number) {
-  if (!c.s.furnished) return;
+  // curtains only with walls up: cut at the dollhouse section they read as radiators
+  if (!c.s.furnished || c.dollhouse) return;
   const room = [o.neg, o.pos].find((r) => r && (r.kind === "living" || r.kind === "bedroom" || r.kind === "dining"));
   if (!room) return;
   const sgn = (o.orient === "h" ? room.y + room.h / 2 : room.x + room.w / 2) > o.c ? 1 : -1;

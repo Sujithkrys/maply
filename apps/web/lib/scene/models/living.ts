@@ -1,6 +1,6 @@
 /** Living room: sofas, chairs, tables, TV unit, rug, lamp, shelving, sideboard. Front = +Z. */
 import * as THREE from "three";
-import { M, blackGlass, cush, extrudeGeo, latheGeo, pick, put, rb, rc, rcylGeo, strut, type Mat } from "./kit";
+import { M, blackGlass, cush, extrudeGeo, flutedGeo, latheGeo, pick, put, rb, rc, rcylGeo, strut, type Mat } from "./kit";
 import { books, FAB, leg, legs4, pillow, pull, shade, tableLamp, vase } from "./parts";
 import { pottedFicus } from "@/lib/scene/vegetation/plants";
 
@@ -154,7 +154,7 @@ export function tvUnit(c?: string) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(g, [0.03, 0.12, 0.03], [sx * 0.82, 0, sz * 0.15], blk, 0.006);
   rb(g, [1.8, 0.42, 0.42], [0, 0.12, 0], m, 0.012);
   // fluted doors: vertical reeds across the front
-  for (let i = 0; i < 44; i++) rb(g, [0.03, 0.34, 0.012], [-0.86 + i * 0.04, 0.16, 0.212], m, 0.006);
+  put(g, flutedGeo(1.76, 0.34, 0.014, 44), m, [0, 0.16 + 0.17, 0.208]);
   rb(g, [1.78, 0.006, 0.005], [0, 0.505, 0.212], M("metal.black"), 0.001);
   // TV: thin panel on a slim stand
   const tvW = 1.45, tvH = 0.83;
@@ -222,7 +222,7 @@ export function sideboard(c?: string) {
     const x = -W / 2 + 0.03 + (W - 0.06) * (i + 0.5) / 4;
     const dw = (W - 0.06) / 4 - 0.008;
     rb(g, [dw, H - 0.06, 0.016], [x, legH + 0.03, D / 2], m, 0.004);
-    for (let k = 0; k < 9; k++) rb(g, [0.022, H - 0.12, 0.01], [x - dw / 2 + 0.04 + k * ((dw - 0.08) / 8), legH + 0.06, D / 2 + 0.01], m, 0.005);
+    put(g, flutedGeo(dw - 0.06, H - 0.12, 0.012, 10), m, [x, legH + 0.06 + (H - 0.12) / 2, D / 2 + 0.014]);
     pull(g, x + (i % 2 ? -1 : 1) * (dw / 2 - 0.04), legH + H / 2 + 0.03, D / 2 + 0.016, 0.16, M("brass"));
   }
   tableLamp(g, -0.6, legH + H, -0.05, 1.05);

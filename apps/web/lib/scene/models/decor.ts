@@ -86,7 +86,7 @@ export function curtain(c?: string) {
   const m = pick(c, "#CDBFA8", "fabric.linen.beige");
   const H = 2.4, panelW = 0.8;
   const geo = cachedGeo("curtain.panel", () => {
-    const cols = 72, rows = 12;
+    const cols = 64, rows = 5;
     const pos: number[] = [], uv: number[] = [], idx: number[] = [];
     for (let j = 0; j <= rows; j++) {
       const t = j / rows; // 0 bottom .. 1 top

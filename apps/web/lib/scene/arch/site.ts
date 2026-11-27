@@ -275,6 +275,24 @@ export function context(k: Kit, S: ContextSpec) {
   // street-tree hooks along the front footpath (library agent places trees here)
   for (const x of [-W / 2 - 4.5, W / 2 + 4.5, -W * 1.5 - 4, W * 1.5 + 4]) if (!sideRoad || x * sideRoad < W / 2) k.treeSpots.push([x, 0.1, (fz0 + fz1) / 2]);
 
+  // across the main road: a layout park (lawn, hedge behind a low railing wall, shrubs) instead of bare ground
+  const pz0 = rz1 + KERB + FOOTPATH, pz1 = pz0 + 24;
+  const pr = rng(S.seed + 99);
+  runX(-EXT + 4, EXT - 4, (a, b) => {
+    k.plane("grass.lawn", a, pz0 + 0.3, b, pz1, 0.004);
+    k.span("plaster.texture", [a, 0, pz0 + 0.05], [b, 0.6, pz0 + 0.25]);
+    k.span("concrete.exposed", [a, 0.6, pz0], [b, 0.66, pz0 + 0.3], { c: 0.008 });
+    for (let x = a + 0.1; x < b - 0.1; x += 2.5) k.span("metal.black", [x, 0.66, pz0 + 0.13], [x + 0.04, 1.3, pz0 + 0.17]);
+    k.span("metal.black", [a, 1.26, pz0 + 0.12], [b, 1.3, pz0 + 0.18]);
+    hedge(k, [a + 0.2, 0, pz0 + 0.5], [b - 0.2, 0, pz0 + 1.2], 1.0);
+    for (let x = a + 3; x < b - 3; x += 7 + pr() * 4) {
+      shrub(k, x, 0, pz0 + 3 + pr() * 4, 1.2 + pr() * 0.8, pr);
+      k.treeSpots.push([x + 2, 0, pz0 + 4 + pr() * 6]);
+    }
+    // a walking path through the park
+    k.span("paver.grey", [a, -0.01, pz0 + 9], [b, 0.02, pz0 + 10.6], { cast: false });
+  });
+
   if (S.neighbours === false) return;
   const r = rng(S.seed);
   const lots: [number, number, boolean][] = []; // centre x, centre z, faces main road

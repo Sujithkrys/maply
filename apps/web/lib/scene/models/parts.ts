@@ -4,8 +4,8 @@ import { M, cush, dye, glow, latheGeo, put, rb, rc, rng, strut, type Mat, type V
 
 /** turned / tapered round leg, bottom at y */
 export function leg(g: THREE.Object3D, x: number, z: number, h: number, m: Mat, rTop = 0.022, rBot = 0.014, y = 0, splay: [number, number] = [0, 0]) {
-  if (splay[0] || splay[1]) return strut(g, [x + splay[0], y, z + splay[1]], [x, y + h, z], rBot, m, 12, rTop);
-  return rc(g, rBot, h, [x, y, z], m, 0.003, 12, rTop);
+  if (splay[0] || splay[1]) return strut(g, [x + splay[0], y, z + splay[1]], [x, y + h, z], rBot, m, 8, rTop);
+  return rc(g, rBot, h, [x, y, z], m, 0.003, 8, rTop);
 }
 export function legs4(g: THREE.Object3D, w: number, d: number, h: number, m: Mat, inset = 0.06, rTop = 0.022, rBot = 0.014, splay = 0) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) leg(g, sx * (w / 2 - inset), sz * (d / 2 - inset), h, m, rTop, rBot, 0, [sx * splay, sz * splay]);
@@ -39,7 +39,7 @@ export function tableLamp(g: THREE.Object3D, x: number, y: number, z: number, s 
 
 /** throw pillow (soft, square), centre at pos, leaning back by tilt */
 export function pillow(g: THREE.Object3D, w: number, h: number, pos: V3, m: Mat, rotY = 0, tilt = 0.25, thick = 0.12) {
-  const me = cush(g, [w, h, thick], [0, 0, 0], m, Math.min(w, h) * 0.22, thick * 0.35);
+  const me = cush(g, [w, h, thick], [0, 0, 0], m, Math.min(w, h) * 0.22, thick * 0.35, undefined, 2);
   me.position.set(pos[0], pos[1] + h / 2, pos[2]);
   me.rotation.set(-tilt, rotY, 0, "YXZ");
   return me;

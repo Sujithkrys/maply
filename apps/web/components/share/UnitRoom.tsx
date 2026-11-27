@@ -9,6 +9,7 @@ import { FloorPlanSvg } from "@/components/FloorPlanSvg";
 import { ComplianceStrip } from "@/components/compliance/ComplianceStrip";
 import { st, unitLabel, unitsLabel, waUrl } from "./text";
 import { WaIcon } from "./WaIcon";
+import { UnitViewer } from "@/components/viewer/UnitViewer";
 import r from "./room.module.css";
 
 function useStoreReady() {
@@ -176,6 +177,8 @@ function UnitCard({ unit, project, L, showDev, agent }: { unit: Unit; project: P
             </div>
           )}
       </div>
+
+      <UnitViewer unit={unit} L={L} />
 
       <div className={r.price} data-sec="cost">
         <span className={r.k}>{t("room.price")}</span>

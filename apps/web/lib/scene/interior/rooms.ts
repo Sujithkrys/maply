@@ -103,7 +103,6 @@ function wardrobe(c: Ctx, f: WallFrame, u0: number, u1: number) {
   const s = c.s, H = 2.1, D = 0.6;
   // dollhouse: cut at the section height like the walls, with a dark section cap
   const o = { clip: c.dollhouse } as const;
-  if (c.dollhouse) f.rect(u0, u1, 0, D + 0.004, c.b.cut, c.b.cut + 0.01, KICK, { clip: false, shadow: false });
   f.rect(u0, u1, 0, D - 0.06, 0, 0.08, KICK, { ...o, shadow: false });
   f.rect(u0, u1, 0, D - 0.02, 0.08, H, s.wardrobe, o);
   const L = u1 - u0, n = Math.max(2, Math.round(L / 0.5)), w = L / n;
@@ -156,7 +155,7 @@ function study(c: Ctx, f: WallFrame, u0: number, u1: number) {
   }
   // laptop + lamp glow on the desk
   const um = (u0 + u1) / 2 - 0.15;
-  f.rect(um - 0.17, um + 0.17, 0.12, 0.36, 0.775, 0.79, { id: "metal.brushed" }, { round: 0.006 });
+  f.rect(um - 0.17, um + 0.17, 0.12, 0.36, 0.775, 0.79, { id: "paint.charcoal" }, { round: 0.006 });
 }
 
 /* ---------------- pooja unit ---------------- */

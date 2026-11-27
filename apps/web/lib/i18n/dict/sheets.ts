@@ -7,6 +7,7 @@ import type { NsDict } from "@/lib/i18n";
  */
 export const sheets: NsDict = {
   en: {
+    "zone.N": "Wealth, opportunities; cash locker", "zone.NNE": "Health; medicines", "zone.NE": "Pooja, meditation, water", "zone.ENE": "Family lounge, recreation", "zone.E": "Social connection; living room", "zone.ESE": "Washing, churning", "zone.SE": "Kitchen (fire)", "zone.SSE": "Strength; storage", "zone.S": "Rest; bedrooms", "zone.SSW": "Disposal; toilets", "zone.SW": "Master bedroom; stability", "zone.WSW": "Study, savings", "zone.W": "Gains; children's room, dining", "zone.WNW": "Detox; store, toilets", "zone.NW": "Support; guest room", "zone.NNW": "Attraction; bedroom",
     // sheet
     "sheet.titlePlot": "Plot {no} · {facing} facing", "sheet.titleFlat": "Flat {no} · {type}",
     "sheet.agent": "RERA agent no.", "sheet.visual.plot": "Layout · your plot highlighted", "sheet.visual.flat": "Floor plan",
@@ -57,6 +58,7 @@ export const sheets: NsDict = {
     "map.footer": "Distances are straight-line estimates.", "map.loading": "Loading map…",
   },
   hi: {
+    "zone.N": "धन, अवसर; तिजोरी", "zone.NNE": "स्वास्थ्य; दवाइयाँ", "zone.NE": "पूजा, ध्यान, पानी", "zone.ENE": "परिवार का बैठक कक्ष, मनोरंजन", "zone.E": "सामाजिक संबंध; बैठक", "zone.ESE": "धुलाई", "zone.SE": "रसोई (अग्नि)", "zone.SSE": "शक्ति; भंडारण", "zone.S": "विश्राम; शयनकक्ष", "zone.SSW": "निष्कासन; शौचालय", "zone.SW": "मास्टर बेडरूम; स्थिरता", "zone.WSW": "पढ़ाई, बचत", "zone.W": "लाभ; बच्चों का कमरा, भोजन", "zone.WNW": "विषहरण; स्टोर, शौचालय", "zone.NW": "सहयोग; अतिथि कक्ष", "zone.NNW": "आकर्षण; शयनकक्ष",
     "sheet.titlePlot": "प्लॉट {no} · {facing} मुखी", "sheet.titleFlat": "फ्लैट {no} · {type}",
     "sheet.agent": "RERA एजेंट नं.", "sheet.visual.plot": "लेआउट · आपका प्लॉट हाइलाइट", "sheet.visual.flat": "फ्लोर प्लान",
     "sheet.keyplan": "की प्लान", "sheet.position": "{n} में से मंज़िल {f} · {tower}", "sheet.facts": "यूनिट विवरण",
@@ -104,6 +106,7 @@ export const sheets: NsDict = {
     "map.footer": "दूरियाँ सीधी रेखा के अनुमान हैं।", "map.loading": "मैप लोड हो रहा है…",
   },
   te: {
+    "zone.N": "సంపద, అవకాశాలు; లాకర్", "zone.NNE": "ఆరోగ్యం; మందులు", "zone.NE": "పూజ, ధ్యానం, నీరు", "zone.ENE": "కుటుంబ లాంజ్, వినోదం", "zone.E": "సామాజిక సంబంధాలు; హాల్", "zone.ESE": "బట్టలు ఉతకడం", "zone.SE": "వంటగది (అగ్ని)", "zone.SSE": "బలం; నిల్వ", "zone.S": "విశ్రాంతి; పడకగదులు", "zone.SSW": "వ్యర్థాలు; టాయిలెట్లు", "zone.SW": "మాస్టర్ బెడ్‌రూమ్; స్థిరత్వం", "zone.WSW": "చదువు, పొదుపు", "zone.W": "లాభాలు; పిల్లల గది, భోజనం", "zone.WNW": "శుద్ధి; స్టోర్, టాయిలెట్లు", "zone.NW": "సహకారం; అతిథి గది", "zone.NNW": "ఆకర్షణ; పడకగది",
     "sheet.titlePlot": "ప్లాట్ {no} · {facing} ముఖం", "sheet.titleFlat": "ఫ్లాట్ {no} · {type}",
     "sheet.agent": "RERA ఏజెంట్ నం.", "sheet.visual.plot": "లేఅవుట్ · మీ ప్లాట్ హైలైట్", "sheet.visual.flat": "ఫ్లోర్ ప్లాన్",
     "sheet.keyplan": "కీ ప్లాన్", "sheet.position": "{n} అంతస్తులలో {f}వ అంతస్తు · {tower}", "sheet.facts": "యూనిట్ వివరాలు",

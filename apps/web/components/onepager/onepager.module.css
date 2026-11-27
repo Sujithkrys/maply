@@ -168,3 +168,5 @@
   .fmtSeg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .langCol select { width: 100%; }
 }
+.comp { padding: 10px 0 0; background: none; border-top: 0; }
+.blockedWrap { max-width: 794px; margin: 0 auto 14px; }

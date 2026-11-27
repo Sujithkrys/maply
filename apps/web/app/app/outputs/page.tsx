@@ -4,9 +4,10 @@ import { useState } from "react";
 import { projectById, unitById } from "@/lib/mock";
 import { SERVICES, type ServiceId } from "@/lib/services";
 import { useApp } from "@/lib/store";
-import { Cr, Icon, SERVICE_ICON } from "@/components/app/icons";
+import { Icon, SERVICE_ICON } from "@/components/app/icons";
 import { outputHref, useFmt } from "@/components/app/format";
 import { Empty, PageHead } from "@/components/app/parts";
+import { CreditInr } from "@/components/app/ConfirmSpend";
 import s from "@/components/app/app.module.css";
 import o from "@/components/app/Outputs.module.css";
 
@@ -48,7 +49,7 @@ export default function OutputsPage() {
                     <div className={o.thumb}>
                       {p && <span className={o.svcTag}>{p.locality}</span>}
                       <span className={o.thumbIcon}><Icon name={SERVICE_ICON[x.service]} size={22} /></span>
-                      <Cr n={f.num(x.credits)} />
+                      <CreditInr n={x.credits} />
                     </div>
                     <div className={o.body}>
                       <b>{f.service(x.service)}</b>

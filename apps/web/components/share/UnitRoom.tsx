@@ -8,7 +8,7 @@ import { LayoutSvg } from "@/components/LayoutSvg";
 import { FloorPlanSvg } from "@/components/FloorPlanSvg";
 import { ComplianceStrip } from "@/components/compliance/ComplianceStrip";
 import { st, unitLabel, unitsLabel, waUrl } from "./text";
-import { WaIcon } from "./ShareFlow";
+import { WaIcon } from "./WaIcon";
 import r from "./room.module.css";
 
 function useStoreReady() {
@@ -33,7 +33,8 @@ export function UnitRoom({ token }: { token: string }) {
   const recordView = useApp((s) => s.recordView);
   const updateView = useApp((s) => s.updateView);
   const rootRef = useRef<HTMLDivElement>(null);
-  const started = useRef(false);
+  const viewTs = useRef<number | null>(null);
+  const seenRef = useRef(new Set<string>());
   const [preview, setPreview] = useState(false);
 
   const L: Locale = link?.clientLocale ?? "en";
@@ -44,14 +45,19 @@ export function UnitRoom({ token }: { token: string }) {
 
   useEffect(() => { setPreview(new URLSearchParams(window.location.search).get("preview") === "1"); }, []);
 
-  // view tracking (mock: same browser store)
+  // view tracking (mock: same browser store). Depends on hasLink, not link: recording a view
+  // changes the link object and must not re-run this effect.
+  const hasLink = !!link && units.length > 0;
   useEffect(() => {
-    if (!ready || !link || started.current) return;
+    if (!ready || !hasLink) return;
     if (new URLSearchParams(window.location.search).get("preview") === "1") return;
-    started.current = true;
-    const ts = Date.now();
-    const seen = new Set<string>();
-    recordView(token, { ts, seconds: 0, sections: [] });
+    // one view per page load (survives React StrictMode's effect re-run)
+    if (viewTs.current === null) {
+      viewTs.current = Date.now();
+      recordView(token, { ts: viewTs.current, seconds: 0, sections: [] });
+    }
+    const ts = viewTs.current;
+    const seen = seenRef.current;
     const flush = () => updateView(token, ts, { seconds: Math.round((Date.now() - ts) / 1000), sections: [...seen] });
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) if (e.isIntersecting) { const s = (e.target as HTMLElement).dataset.sec; if (s) seen.add(s); }
@@ -67,9 +73,8 @@ export function UnitRoom({ token }: { token: string }) {
       clearInterval(tick);
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", flush);
-      started.current = false;
     };
-  }, [ready, link, token, recordView, updateView]);
+  }, [ready, hasLink, token, recordView, updateView]);
 
   if (!ready) return <div className={r.loading}><div className="skeleton" style={{ width: 160, height: 14 }} /></div>;
   if (!link || units.length === 0) {

@@ -2,6 +2,7 @@
 import type { Project, Unit } from "@/lib/mock";
 import { FloorPlanSvg } from "@/components/FloorPlanSvg";
 import { LogoMark } from "@/components/Logo";
+import { ComplianceStrip } from "@/components/compliance/ComplianceStrip";
 import { PoiIcon } from "@/components/map/icons";
 import type { Poi } from "@/lib/mock";
 import { LayoutZoom, TowerMini } from "./graphics";
@@ -147,24 +148,7 @@ export function Sheet({ m, unit, project, brand }: { m: SheetModel; unit: Unit; 
       </section>
 
       <footer className={styles.sFoot}>
-        <div className={styles.footGrid}>
-          <div>
-            <div className="mono-label">{t("sheet.rera")}</div>
-            <div className={`${styles.footVal} ${m.compliance.ok ? "" : styles.danger}`}>{project.rera || t("op.blocked")}</div>
-            <div className={styles.faintSm}>{t("sheet.verify", { site: project.reraSite })}</div>
-          </div>
-          <div>
-            <div className="mono-label">{t("sheet.agent")}</div>
-            <div className={styles.footVal}>{b.reraAgentNo || "—"}</div>
-            <div className={styles.faintSm}>{b.agency}</div>
-          </div>
-        </div>
-        <div className={styles.disc}>
-          <p>{m.compliance.approvalLine}</p>
-          <p>{m.compliance.defText}</p>
-          {m.compliance.indicative && <p>{m.compliance.indicative}</p>}
-          <p>{m.compliance.ai}</p>
-        </div>
+        <ComplianceStrip project={project} unit={unit} locale={m.locale} user={{ reraAgentNo: b.reraAgentNo, name: b.name }} ai className={styles.comp} />
         <div className={styles.prepared}><LogoMark size={12} /> {t("sheet.prepared")}</div>
       </footer>
     </article>

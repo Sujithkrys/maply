@@ -22,6 +22,10 @@ export const sceneLibrary: NsDict = {
     "obj.lawnLamp": "Lawn lamp", "obj.bollard": "Bollard light", "obj.waterTank": "Water tank", "obj.solarPanel": "Solar panels",
     "obj.gate": "Gate", "obj.wallSegment": "Compound wall, 3 m",
     "obj.personStanding": "Person standing", "obj.personWalking": "Person walking", "obj.coupleWalking": "Couple walking", "obj.familyGroup": "Family", "obj.childPlaying": "Child playing", "obj.elderWithStick": "Elder with walking stick", "obj.personSeated": "Person seated",
+    "obj.sofaCharcoal": "Charcoal leather sofa", "obj.sofaAnthracite": "Dark grey sofa", "obj.sofaMustard": "Mustard sofa, 3-seat",
+    "obj.armchairSwivel": "Leather swivel chair", "obj.bedUpholstered": "Upholstered king bed", "obj.bedPlatform": "Wooden platform bed",
+    "obj.brassLamp": "Brass diya stand", "obj.monsteraPot": "Monstera in clay pot",
+    "lib.glbColor": "Default shows the detailed model. Other colours use the standard model in that colour.",
   },
   hi: {
     "cat.all": "सभी", "cat.living": "लिविंग", "cat.bedroom": "बेडरूम", "cat.kitchen": "किचन और डाइनिंग", "cat.decor": "पूजा और सजावट",
@@ -43,6 +47,10 @@ export const sceneLibrary: NsDict = {
     "obj.lawnLamp": "लॉन लैंप", "obj.bollard": "बोलार्ड लाइट", "obj.waterTank": "पानी की टंकी", "obj.solarPanel": "सोलर पैनल",
     "obj.gate": "गेट", "obj.wallSegment": "बाउंड्री वॉल, 3 मी",
     "obj.personStanding": "खड़ा व्यक्ति", "obj.personWalking": "चलता व्यक्ति", "obj.coupleWalking": "टहलता जोड़ा", "obj.familyGroup": "परिवार", "obj.childPlaying": "खेलता बच्चा", "obj.elderWithStick": "छड़ी के साथ बुज़ुर्ग", "obj.personSeated": "बैठा व्यक्ति",
+    "obj.sofaCharcoal": "चारकोल लेदर सोफ़ा", "obj.sofaAnthracite": "गहरे स्लेटी रंग का सोफ़ा", "obj.sofaMustard": "सरसों रंग का सोफ़ा, 3 सीट",
+    "obj.armchairSwivel": "लेदर की घूमने वाली कुर्सी", "obj.bedUpholstered": "गद्देदार हेडबोर्ड वाला किंग बेड", "obj.bedPlatform": "लकड़ी का प्लेटफ़ॉर्म बेड",
+    "obj.brassLamp": "पीतल का दीपस्तंभ", "obj.monsteraPot": "टेराकोटा गमले में मॉन्स्टेरा",
+    "lib.glbColor": "डिफ़ॉल्ट में विस्तृत मॉडल दिखता है। कोई दूसरा रंग चुनने पर उसी रंग में सामान्य मॉडल दिखेगा।",
   },
   te: {
     "cat.all": "అన్నీ", "cat.living": "లివింగ్", "cat.bedroom": "బెడ్‌రూమ్", "cat.kitchen": "వంటగది & డైనింగ్", "cat.decor": "పూజ & అలంకరణ",
@@ -64,5 +72,9 @@ export const sceneLibrary: NsDict = {
     "obj.lawnLamp": "లాన్ ల్యాంప్", "obj.bollard": "బొల్లార్డ్ లైట్", "obj.waterTank": "నీళ్ల ట్యాంక్", "obj.solarPanel": "సోలార్ ప్యానెల్స్",
     "obj.gate": "గేటు", "obj.wallSegment": "ప్రహరీ గోడ, 3 మీ",
     "obj.personStanding": "నిలబడిన వ్యక్తి", "obj.personWalking": "నడుస్తున్న వ్యక్తి", "obj.coupleWalking": "నడుస్తున్న జంట", "obj.familyGroup": "కుటుంబం", "obj.childPlaying": "ఆడుకుంటున్న పిల్లవాడు", "obj.elderWithStick": "కర్రతో పెద్దాయన", "obj.personSeated": "కూర్చున్న వ్యక్తి",
+    "obj.sofaCharcoal": "చార్‌కోల్ లెదర్ సోఫా", "obj.sofaAnthracite": "ముదురు బూడిద సోఫా", "obj.sofaMustard": "ఆవ రంగు సోఫా, 3 సీట్లు",
+    "obj.armchairSwivel": "లెదర్ తిరిగే కుర్చీ", "obj.bedUpholstered": "మెత్తని హెడ్‌బోర్డ్ కింగ్ బెడ్", "obj.bedPlatform": "చెక్క ప్లాట్‌ఫామ్ బెడ్",
+    "obj.brassLamp": "ఇత్తడి దీపపు సెమ్మె", "obj.monsteraPot": "మట్టి కుండీలో మాన్‌స్టెరా",
+    "lib.glbColor": "డిఫాల్ట్‌లో వివరమైన మోడల్ కనిపిస్తుంది. వేరే రంగు ఎంచుకుంటే ఆ రంగులో సాధారణ మోడల్ కనిపిస్తుంది.",
   },
 };

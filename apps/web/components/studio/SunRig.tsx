@@ -62,8 +62,8 @@ void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
   float hp = max(h, 0.0);
-  // deep zenith reached quickly; a warm haze band hugs the horizon
-  vec3 col = h > 0.0 ? mix(horizon, zenith, 1.0 - exp(-hp * 5.0)) : mix(horizon, ground, smoothstep(0.0, 0.12, -h));
+  // a long, soft gradient (photographic sky): the zenith blue builds slowly, a warm haze band hugs the horizon
+  vec3 col = h > 0.0 ? mix(horizon, zenith, 1.0 - exp(-hp * 4.5)) : mix(horizon, ground, smoothstep(0.0, 0.12, -h));
   col = mix(col, haze, exp(-abs(h) * 20.0) * 0.8);
   float s = max(dot(d, normalize(sunDir)), 0.0);
   vec3 glowCol = sunCol * (pow(s, 14.0) * 0.22 * glow + pow(s, 3.0) * 0.08 * glow);

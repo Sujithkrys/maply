@@ -528,7 +528,8 @@ function grass(seed: number): Recipe {
     const { W, H, res } = c;
     const patch = fbm(W, H, 3, 3, 5, seed), dry = fbm(W, H, 6, 6, 4, seed + 1);
     const b1 = fbm(W, H, 260, 60, 2, seed + 2), b2 = fbm(W, H, 60, 260, 2, seed + 3), clump = fbm(W, H, 40, 40, 2, seed + 4);
-    const G1 = hex("#5E7F3A"), G2 = hex("#86A050"), Y = hex("#A9A45E"), Dk = hex("#3F5A28");
+    // muted, rich lawn greens (photographic, not neon): modest chroma, a little dry straw and dark clumps
+    const G1 = hex("#5B7A47"), G2 = hex("#7E9A5D"), Y = hex("#A09D6E"), Dk = hex("#42583A");
     const rgb = new Float32Array(W * H * 3), h = new Float32Array(W * H);
     for (let i = 0; i < W * H; i++) {
       const blade = Math.max(b1[i], b2[i]);

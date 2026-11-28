@@ -60,7 +60,7 @@ const W = "#FFFFFF";
 /*
  * Albedo calibration (art direction §4; linear reflectance = colour x texture mean):
  *   warm white paint ~0.76 (never pure white), plaster ~0.8, concrete ~0.4, asphalt ~0.06,
- *   lawn ~0.22 rich green (red pulled down so it never reads olive), teak a warm mid-brown.
+ *   lawn ~0.2 rich but muted green (low chroma: photographic, never neon), teak a warm mid-brown.
  */
 const DEFS: Record<MaterialId, Def> = {
   "paint.white": { color: "#F2EDE4", rough: 0.88, map: "wallVar", nmap: "stipple", nScale: 0.6, group: "paint" },
@@ -100,7 +100,7 @@ const DEFS: Record<MaterialId, Def> = {
   "roof.membrane": { color: "#BEB5A7", rough: 0.92, map: "membrane", group: "roof" },
   "paver.grey": { color: W, rough: 1, map: "paverGrey", group: "site" },
   "paver.terracotta": { color: W, rough: 1, map: "paverTerracotta", group: "site" },
-  "grass.lawn": { color: "#B8E8CC", rough: 0.95, map: "grass", group: "site" },
+  "grass.lawn": { color: "#C4D3BC", rough: 0.95, map: "grass", group: "site" },
   soil: { color: W, rough: 1, map: "soil", group: "site" },
   asphalt: { color: W, rough: 1, map: "asphalt", group: "site" },
   kerb: { color: "#C6C1B6", rough: 0.88, map: "kerb", group: "site" },
@@ -117,7 +117,7 @@ const DEFS: Record<MaterialId, Def> = {
   chrome: { color: "#E2E4E6", rough: 0.06, metal: 1, group: "metal" },
   brass: { color: "#C49B4C", rough: 0.28, metal: 1, group: "metal" },
   "led.warm": { color: "#FFE6BC", rough: 0.5, kind: "led", emissive: "#FFC27A", emissiveI: 2.2, group: "misc" },
-  "leaf.green": { color: "#4E8838", rough: 0.65, map: "leaf", group: "misc" },
+  "leaf.green": { color: "#557A40", rough: 0.65, map: "leaf", group: "misc" },
   bark: { color: W, rough: 0.95, map: "bark", group: "misc" },
 };
 
@@ -363,7 +363,7 @@ const SWATCH_HEX: Partial<Record<MaterialId, string>> = {
   "wood.teak": "#8A5A33", "wood.walnut": "#523726", "wood.oak.light": "#C9A77C", "wood.cladding.slats": "#9C6B42",
   "tile.vitrified.600": "#E7E1D6", "tile.vitrified.800": "#DCD4C6", "tile.marble.statuario": "#EFEDEA", "tile.marble.beige": "#DCCBB0", "tile.antiskid.300": "#BDB7AC",
   "tile.wall.subway": "#F3F1EC", "tile.wall.large": "#D9D4CB", "floor.wood.planks": "#B48A5E", "floor.terrazzo": "#D5CEC2", "roof.mangalore": "#A4502F",
-  "paver.grey": "#9A968E", "paver.terracotta": "#B7744F", "grass.lawn": "#5E9142", soil: "#8B6E4E", asphalt: "#45464A", "quartz.white": "#ECEAE6", "quartz.black": "#222224", bark: "#5B4636",
+  "paver.grey": "#9A968E", "paver.terracotta": "#B7744F", "grass.lawn": "#6A8550", soil: "#8B6E4E", asphalt: "#45464A", "quartz.white": "#ECEAE6", "quartz.black": "#222224", bark: "#5B4636",
 };
 
 function dist(a: string, b: string) {

@@ -276,6 +276,25 @@ const matCache = new Map<string, THREE.MeshStandardMaterial>();
 const NORMAL_NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace("normal *= faceDirection;", "");
 
 /**
+ * Leaves are thin: light from behind glows through them (yellow-green), so a backlit canopy reads green and
+ * alive instead of going near-black. Transmission from the key (the first directional light = sun / moon):
+ * a wrap term for light arriving from behind the leaf plus a forward-scatter lobe when the camera looks
+ * towards the sun, and a small floor of sky light so the deepest canopy never drops to black.
+ */
+const LEAF_TRANSLUCENCY = /* glsl */ `
+  {
+    vec3 tint = diffuseColor.rgb * vec3( 1.0, 1.12, 0.62 );
+  #if NUM_DIR_LIGHTS > 0
+    vec3 Ls = directionalLights[ 0 ].direction;
+    vec3 toCam = normalize( vViewPosition );
+    float behind = saturate( dot( -normal, Ls ) * 0.7 + 0.3 );
+    float fwd = pow( saturate( dot( -toCam, Ls ) ), 4.0 );
+    reflectedLight.indirectDiffuse += directionalLights[ 0 ].color * tint * ( 0.14 * behind + 0.4 * fwd * behind );
+  #endif
+    reflectedLight.indirectDiffuse = max( reflectedLight.indirectDiffuse, tint * 0.1 );
+  }`;
+
+/**
  * Foliage material: library "leaf.green" + our leaf texture. `wind` = sway amplitude per metre of height
  * (0 for indoor plants). Normals are not flipped on back faces so canopies light like volumes.
  */
@@ -313,8 +332,10 @@ export function foliage(kind: LeafKind, wind = 0.006, opts: { rough?: number; al
           }`);
     }
     if (bent) sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", NORMAL_NO_FLIP);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+      ${LEAF_TRANSLUCENCY}`);
   };
-  base.customProgramCacheKey = () => `foliage|${wind.toFixed(4)}|${bent}`;
+  base.customProgramCacheKey = () => `foliage|${wind.toFixed(4)}|${bent}|tl`;
   m = base;
   matCache.set(key, m);
   return m;

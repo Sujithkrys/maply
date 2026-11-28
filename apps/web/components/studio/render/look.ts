@@ -5,8 +5,8 @@
  * (AgX + grade, render/Pipeline.tsx).
  *
  * Art direction (docs/product/3d-art-direction.md §1-3): a warm key clearly brighter than a cool,
- * blue-grey sky fill (sun:shade ~4-5:1 by day so shadows read), deep blue zenith to a warm hazy
- * horizon, a few soft clouds, a distant tree-line so the horizon is never an empty line, and a
+ * blue-grey sky fill (sun:shade ~4-5:1 by day so shadows read), an architectural-photography sky
+ * (a soft, slightly hazy blue zenith, never electric, warming to a pale hazy horizon), a few soft clouds, a distant tree-line so the horizon is never an empty line, and a
  * deep (not flat navy) night with a moon, stars and warm practical light.
  */
 export interface Look {
@@ -35,13 +35,13 @@ const KEYS: K[] = [
   // blue hour
   { alt: -4, zenith: "#0E1D45", horizon: "#C27A62", ground: "#221E20", haze: "#6E5468", sun: "#FF9468", sunI: 0.45, envI: 0.3, key: "#E7997A", keyI: 0.35, bounce: "#4A3226", bounceI: 0.1, hemiSky: "#4E5F94", hemiGround: "#2E2420", hemiI: 0.2, night: 0.85, glow: 0.45, exposure: 1.2, far: "#1D1C2C", cloud: "#C9837A", clouds: 0.35, fill: "#9FB0D8", fillI: 0.2 },
   // sun on the horizon: amber key, peach horizon
-  { alt: 2, zenith: "#2C559C", horizon: "#F6BC88", ground: "#5A4636", haze: "#F0C59C", sun: "#FFA65E", sunI: 3.4, envI: 0.28, key: "#FFBE8A", keyI: 0.45, bounce: "#B07E58", bounceI: 0.4, hemiSky: "#8EA7D2", hemiGround: "#7A5C42", hemiI: 0.26, night: 0.2, glow: 1, exposure: 1.12, far: "#5C5A62", cloud: "#FFC9A0", clouds: 0.4, fill: "#FFD9B8", fillI: 0.35 },
+  { alt: 2, zenith: "#3D5E93", horizon: "#F6BC88", ground: "#5A4636", haze: "#F0C59C", sun: "#FFA65E", sunI: 3.4, envI: 0.28, key: "#FFBE8A", keyI: 0.45, bounce: "#B07E58", bounceI: 0.4, hemiSky: "#8EA7D2", hemiGround: "#7A5C42", hemiI: 0.26, night: 0.2, glow: 1, exposure: 1.12, far: "#5C5A62", cloud: "#FFC9A0", clouds: 0.4, fill: "#FFD9B8", fillI: 0.35 },
   // golden hour (~6-10 degrees): warm low key, cool blue shadows
-  { alt: 9, zenith: "#2A63B4", horizon: "#F2CFA6", ground: "#76664F", haze: "#EACDAB", sun: "#FFC488", sunI: 4.3, envI: 0.3, key: "#FFD3A4", keyI: 0.45, bounce: "#BE8E64", bounceI: 0.42, hemiSky: "#9DB5DA", hemiGround: "#8E765A", hemiI: 0.2, night: 0, glow: 0.85, exposure: 1.12, far: "#55685E", cloud: "#FFE4C6", clouds: 0.4, fill: "#FFE2C4", fillI: 0.55 },
+  { alt: 9, zenith: "#426CA9", horizon: "#F2CFA6", ground: "#76664F", haze: "#EACDAB", sun: "#FFC488", sunI: 4.3, envI: 0.3, key: "#FFD3A4", keyI: 0.45, bounce: "#BE8E64", bounceI: 0.42, hemiSky: "#9DB5DA", hemiGround: "#8E765A", hemiI: 0.2, night: 0, glow: 0.85, exposure: 1.12, far: "#55685E", cloud: "#FFE4C6", clouds: 0.4, fill: "#FFE2C4", fillI: 0.8 },
   // morning / afternoon
-  { alt: 22, zenith: "#2662BE", horizon: "#A8C6E8", ground: "#7D7466", haze: "#C6D6E9", sun: "#FFDDB0", sunI: 4.7, envI: 0.32, key: "#FFF0DC", keyI: 0.45, bounce: "#C2A884", bounceI: 0.42, hemiSky: "#9EB8D9", hemiGround: "#9C8A70", hemiI: 0.14, night: 0, glow: 0.5, exposure: 1.08, far: "#5B7468", cloud: "#FFFFFF", clouds: 0.38, fill: "#FFEEDC", fillI: 0.9 },
+  { alt: 22, zenith: "#4471B2", horizon: "#BFCFDC", ground: "#7D7466", haze: "#DCD8CC", sun: "#FFDDB0", sunI: 4.7, envI: 0.32, key: "#FFF0DC", keyI: 0.45, bounce: "#C2A884", bounceI: 0.42, hemiSky: "#9EB8D9", hemiGround: "#9C8A70", hemiI: 0.14, night: 0, glow: 0.5, exposure: 1.08, far: "#6E7E72", cloud: "#F8F5EF", clouds: 0.38, fill: "#FFF0E2", fillI: 1.45 },
   // midday
-  { alt: 60, zenith: "#2260C0", horizon: "#AFCBEA", ground: "#827A6C", haze: "#C9D9EB", sun: "#FFE8C8", sunI: 4.9, envI: 0.34, key: "#FFFFFF", keyI: 0.45, bounce: "#C2A884", bounceI: 0.42, hemiSky: "#A6BEDD", hemiGround: "#A08E74", hemiI: 0.14, night: 0, glow: 0.35, exposure: 1.04, far: "#61786C", cloud: "#FFFFFF", clouds: 0.34, fill: "#FFF0E0", fillI: 0.85 },
+  { alt: 60, zenith: "#4170B2", horizon: "#C1D1DD", ground: "#827A6C", haze: "#DDDAD0", sun: "#FFE8C8", sunI: 4.9, envI: 0.34, key: "#FFFFFF", keyI: 0.45, bounce: "#C2A884", bounceI: 0.42, hemiSky: "#A6BEDD", hemiGround: "#A08E74", hemiI: 0.14, night: 0, glow: 0.35, exposure: 1.04, far: "#6B7C71", cloud: "#F8F6F1", clouds: 0.34, fill: "#FFF2E6", fillI: 1.35 },
 ];
 
 function hx(c: string) { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -63,4 +63,32 @@ export function lookAt(altDeg: number): Look {
     (out as unknown as Record<string, string | number>)[k] = typeof v === "string" ? mixHex(v, w as string, t) : (v as number) + ((w as number) - (v as number)) * t;
   }
   return out;
+}
+
+/** linear-ish luminance of an sRGB hex (for keeping brightness while removing a colour cast) */
+function luma(c: string) { const [r, g, b] = hx(c); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }
+function neutralise(c: string, t: number) {
+  const l = Math.round(luma(c));
+  // a barely warm neutral of the same lightness: whites stay warm, the amber goes
+  const n = "#" + [l * 1.02, l, l * 0.95].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+  return mixHex(c, n, t);
+}
+
+/**
+ * Flats (dollhouse and walk): golden hour keeps its low, raking sun but loses most of the amber cast. Warm wood,
+ * 3000K lamps and an amber key and bounce stacked up and turned whole apartments orange. Daytime keeps a little
+ * warmth; night is untouched (lamps should glow).
+ */
+export function interiorLook(l: Look): Look {
+  if (l.night > 0.5) return l;
+  // 0 at plain daylight, 1 by golden hour (the sun glow rises as the sun drops)
+  const g = Math.max(0, Math.min(1, (l.glow - 0.5) / 0.35));
+  const t = 0.2 + 0.45 * g;
+  return {
+    ...l,
+    sun: neutralise(l.sun, t), key: neutralise(l.key, t), bounce: neutralise(l.bounce, t + 0.1), hemiGround: neutralise(l.hemiGround, t),
+    fill: neutralise(l.fill, t), horizon: neutralise(l.horizon, t), haze: neutralise(l.haze, t), cloud: neutralise(l.cloud, t),
+    // a touch less key at golden hour (the interior reads by its own lamps and the sky light)
+    sunI: l.sunI * (1 - 0.15 * g),
+  };
 }

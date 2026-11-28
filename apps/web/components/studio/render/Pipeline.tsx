@@ -104,7 +104,7 @@ vec3 mpGrade(vec3 lin, float amt, float night) {
   // saturation, strongest in the mid-tones (foliage, wood, brick), gentle in shadows/highlights
   float l2 = dot(g, MP_LW);
   float mid = 1.0 - abs(l2 * 2.0 - 1.0);
-  g = mix(vec3(l2), g, 1.0 + amt * (0.06 + 0.16 * mid));
+  g = mix(vec3(l2), g, 1.0 + amt * (0.04 + 0.12 * mid));
   return pow(max(g, 0.0), vec3(2.2));
 }
 vec3 mpLook(vec3 c, float amt, float night) { return mpGrade(mpOp(c), amt, night); }

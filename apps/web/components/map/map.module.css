@@ -69,30 +69,35 @@
 .ppDrive b { font: 500 12px/1 var(--font-mono); color: var(--text); }
 .ppDrive small { font: 400 10.5px/1 var(--font-mono); color: var(--text-4); }
 .clientRow, .infraRow { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--border-ui); }
-.infraRow { grid-template-columns: 22px 1fr auto; }
+.infraRow { grid-template-columns: 1fr auto; }
 .ppList li:last-child.clientRow, .ppList li:last-child.infraRow { border-bottom: 0; }
 .rm { width: 32px; min-width: 32px; padding: 0; justify-content: center; font-size: 18px; color: var(--text-3); }
 .addPlace { display: flex; gap: 8px; margin-top: 10px; }
 .addPlace :global(.input) { flex: 1; min-width: 0; height: 34px; font-size: 13.5px; }
 .switch { display: inline-flex; align-items: center; gap: 6px; font: var(--caption); color: var(--text-3); cursor: pointer; }
 .switch input { width: 15px; height: 15px; accent-color: var(--accent); margin: 0; }
-.infraKey { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--c); border-radius: 2px; }
-.infraKey[data-status="construction"] { border-top-style: dashed; }
-.infraKey[data-status="proposed"] { border-top-style: dotted; }
 .chip { font: 500 10.5px/1 var(--font-mono); padding: 5px 8px; border-radius: 99px; white-space: nowrap; color: var(--text-2); background: var(--surface-sunken); border: 1px solid var(--border-ui); }
 .chip[data-status="operational"] { color: var(--plot-available); background: color-mix(in srgb, var(--plot-available) 12%, var(--surface)); border-color: color-mix(in srgb, var(--plot-available) 30%, transparent); }
 .chip[data-status="construction"] { color: var(--credit); background: color-mix(in srgb, var(--plot-hold) 14%, var(--surface)); border-color: color-mix(in srgb, var(--plot-hold) 34%, transparent); }
-.legendRow { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font: var(--caption); color: var(--text-3); }
-.legendRow span { display: inline-flex; align-items: center; gap: 6px; }
+.legendRow { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; font: var(--caption); color: var(--text-3); }
+/* map line legend: one tinted pill per status; its border style mirrors the map line (solid / dashed / dotted) */
+.legendPill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; font: 500 11px/1 var(--font-ui); white-space: nowrap; border: 1.5px solid; }
+.legendPill[data-status="operational"] { color: var(--plot-available); background: color-mix(in srgb, var(--plot-available) 10%, var(--surface)); border-color: color-mix(in srgb, var(--plot-available) 55%, transparent); }
+.legendPill[data-status="construction"] { color: var(--credit); background: color-mix(in srgb, var(--plot-hold) 12%, var(--surface)); border-color: color-mix(in srgb, var(--plot-hold) 60%, transparent); border-style: dashed; }
+.legendPill[data-status="proposed"] { color: var(--text-2); background: var(--surface-sunken); border-color: var(--text-4); border-style: dotted; }
 .infraMarker { padding: 3px 7px; border-radius: 6px; background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--text-2); font: 500 11px/1.2 var(--font-ui); white-space: nowrap; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border-ui)); box-shadow: var(--sh-xs); pointer-events: none; }
+.infraPoint { position: relative; width: max-content; margin-bottom: 7px; padding: 4px 8px; border-radius: 99px; border-width: 1.5px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 10%, var(--surface)); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+.infraPoint[data-status="construction"] { color: var(--credit); border-style: dashed; }
+.infraPoint[data-status="proposed"] { color: var(--text-2); background: var(--surface-sunken); border-color: var(--text-4); border-style: dotted; }
+.infraPoint::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; transform: translateX(-50%) rotate(45deg); background: inherit; border-right: inherit; border-bottom: inherit; border-radius: 0 0 2px 0; }
 .clientMarker { display: flex; align-items: center; gap: 6px; pointer-events: none; }
-.clientDot { width: 18px; height: 18px; border-radius: 50%; background: var(--credit); border: 3px solid var(--surface); box-shadow: 0 0 0 5px color-mix(in srgb, var(--credit) 22%, transparent); flex: none; }
+.clientDot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--credit); color: #fff; border: 2px solid var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--credit) 22%, transparent); flex: none; }
 .pickBar { position: absolute; z-index: 5; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 6px 6px 6px 12px; border-radius: 99px; background: var(--primary); color: var(--on-primary); font: var(--ui-sm); box-shadow: var(--sh-float); }
 .pickBar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pickBar :global(.btn) { color: var(--on-primary); }
 .status { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 900px) {
-  .infraMarker { display: none; }
+  .infraMarker:not(.infraPoint) { display: none; }
   .actions { flex: 1; justify-content: flex-end; }
 }
 

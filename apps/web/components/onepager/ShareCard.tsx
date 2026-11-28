@@ -75,7 +75,7 @@ export function ShareCard({ m, unit, project, format, brand, svgRef }: {
   // ---- facts (5 + project RERA) ----
   const facts: [string, string][] = [...m.facts.slice(0, 5), [t("sheet.rera"), project.rera || "—"]];
   const cw = (CW - gap * 2) / 3;
-  const statusW = measure(m.statusLabel, 22, 600) + 64;
+  const statusW = measure(m.statusLabel, 22, 600) + 44;
 
   return (
     <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className={styles.paper} role="img" aria-label={m.title}
@@ -90,8 +90,8 @@ export function ShareCard({ m, unit, project, format, brand, svgRef }: {
       <Txt x={P + 96} y={98} size={24} fill="#ffffff" opacity={0.88}>{fit(`${b.name}${phone ? ` · ${phone}` : ""}`, 24, CW - 96 - statusW - 24)}</Txt>
       <g transform={`translate(${W - P - statusW} 42)`}>
         <rect width={statusW} height={44} rx={22} fill="#ffffff" />
-        <circle cx={26} cy={22} r={7} fill={m.statusColor} />
-        <Txt x={42} y={30} size={22} weight={600}>{m.statusLabel}</Txt>
+        <rect x={1.5} y={1.5} width={statusW - 3} height={41} rx={20.5} fill={m.statusColor} fillOpacity={0.16} stroke={m.statusColor} strokeOpacity={0.55} strokeWidth={3} />
+        <Txt x={statusW / 2} y={30} size={22} weight={600} anchor="middle" fill={`color-mix(in srgb, ${m.statusColor} 72%, var(--text))`}>{m.statusLabel}</Txt>
       </g>
 
       {/* title */}

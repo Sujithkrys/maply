@@ -42,7 +42,7 @@ export function UploadSection() {
           <article className={s.sheetCard}>
             <div className={s.sheetHd}>
               <span>{tc("service.onepager")}</span>
-              <span className={s.ready}><i />{t("how.card.ready")}</span>
+              <span className={s.ready}>{t("how.card.ready")}</span>
             </div>
             <h3 className={s.sheetTitle}>{t("how.card.plot", { no: UNIT.no, facing })}</h3>
             <p className={s.sheetSub}>

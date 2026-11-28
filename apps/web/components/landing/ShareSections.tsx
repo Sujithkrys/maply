@@ -28,7 +28,7 @@ export function WhatsAppSection() {
           <figure key={f.k} className={`${x.format} ${"def" in f && f.def ? x.formatDef : ""}`}>
             <div className={x.stage}>
               <div className={x.sheet} style={{ aspectRatio: f.ratio }}>
-                <div className={x.sheetTop}><span className={x.brandDot} /><i /><b className="mono">RERA</b></div>
+                <div className={x.sheetTop}><i /><b className="mono">RERA</b></div>
                 <div className={x.sheetPlot}>
                   <svg viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true">
                     <path d="M4 4h92v62H4zM4 26h92M4 48h92M27 4v62M50 4v62M73 4v62" />
@@ -118,7 +118,7 @@ export function UnitRoomSection() {
           </div>
 
           <div className={x.activity}>
-            <span className={x.actHd}><i className={x.live} />{t("room.a.title")}</span>
+            <span className={x.actHd}>{t("room.a.title")}</span>
             <b className={x.actWho}>Suresh (Dubai)</b>
             <span className={x.actLine}>{t("room.a.line")}</span>
             <span className={x.actChips}>
@@ -146,8 +146,8 @@ function emi(principal: number, ratePa: number, years: number) {
 export function DealSheetSection() {
   const { t, locale } = useLandingT();
   const cols = [
-    { k: "deal.col.plot", sub: "200 sq yd · E", base: 3_800_000, plc: 190_000, gst: 0 },
-    { k: "deal.col.flat", sub: "1,650 sft · 12F", base: 12_870_000, plc: 231_000, gst: 0.05 },
+    { k: "deal.col.plot", sub: "200 sq yd\u00a0·\u00a0E", base: 3_800_000, plc: 190_000, gst: 0 },
+    { k: "deal.col.flat", sub: "1,650\u00a0sft\u00a0·\u00a012F", base: 12_870_000, plc: 231_000, gst: 0.05 },
   ].map((c) => {
     const pre = c.base + c.plc;
     const gst = pre * c.gst;
@@ -160,8 +160,8 @@ export function DealSheetSection() {
   const rows: { k: string; v: (c: (typeof cols)[number]) => React.ReactNode; strong?: boolean }[] = [
     { k: "deal.row.base", v: (c) => inr(c.base) },
     { k: "deal.row.plc", v: (c) => inr(c.plc) },
-    { k: "deal.row.gst", v: (c) => (c.gst ? `${inr(c.gstAmt)} · 5%` : <span className={x.na}>{t("deal.gst.none")}</span>) },
-    { k: "deal.row.stamp", v: (c) => `${inr(c.stamp)} · 7.5%` },
+    { k: "deal.row.gst", v: (c) => (c.gst ? `${inr(c.gstAmt)}\u00a0· 5%` : <span className={x.na}>{t("deal.gst.none")}</span>) },
+    { k: "deal.row.stamp", v: (c) => `${inr(c.stamp)}\u00a0· 7.5%` },
     { k: "deal.row.total", v: (c) => inr(c.total), strong: true },
     { k: "deal.row.emi", v: (c) => <>{inr(c.emi)} <small>{t("deal.month")}</small></> },
   ];

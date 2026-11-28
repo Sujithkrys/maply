@@ -22,7 +22,7 @@
 | UI | DM Sans | 14 / 21 | 400–500 | 0 | nav, chips, buttons |
 | FAQ question | DM Sans | 17 / 25.5 | 500 | −0.25px | padding 22px 0 |
 | Caption | DM Sans | 12–13 / 1.5 | 400 | 0 | "Free to start · No credit card required" |
-| Eyebrow | JetBrains Mono | 12 / 18 | 400 | +0.24px | UPPERCASE, preceded by a 6px black square |
+| Eyebrow | JetBrains Mono | 12 / 18 | 400 | +0.24px | UPPERCASE. Okara precedes it with a 6px black square; maply drops it (house rule: no dot before any label) |
 | Mono label | JetBrains Mono | 11 / 16.5 | 500 | +0.66px | UPPERCASE: "SOCIAL", "TOOLS" |
 | Badge | JetBrains Mono | 10.5 | 400 | +0.63px | UPPERCASE white on #16171A pill |
 | Login flourish | ui-serif | 26 | 700 | −0.65px | "AI CMO" with an italic "for growth" |

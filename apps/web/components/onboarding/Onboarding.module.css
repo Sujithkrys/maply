@@ -130,10 +130,11 @@
 
 .carNav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; }
 .round { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+/* carousel progress: thin segmented bars, each with a 28px tap target */
 .dots { display: flex; gap: 4px; }
-.dot { width: 28px; height: 28px; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; }
-.dot::before { content: ""; width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--sand-500); transition: width var(--dur) var(--ease-out), background var(--dur) ease; }
-.dotOn::before { width: 22px; background: var(--text); }
+.dot { width: 32px; height: 28px; border: 0; background: none; padding: 0; cursor: pointer; display: grid; align-items: center; }
+.dot::before { content: ""; width: 100%; height: 3px; border-radius: 2px; background: var(--sand-500); transition: background var(--dur) ease; }
+.dotOn::before { background: var(--text); }
 
 /* illustration strokes */
 .paper { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }

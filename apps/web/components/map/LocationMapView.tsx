@@ -150,10 +150,6 @@ export function LocationMapView({ slug }: { slug: string }) {
           { id: "infra-op", type: "line", source: "infra", filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "status"], "operational"]], paint: { "line-color": op, "line-width": 3.2 } },
           { id: "infra-uc", type: "line", source: "infra", filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "status"], "construction"]], paint: { "line-color": uc, "line-width": 3.2, "line-dasharray": [2.4, 1.4] } },
           { id: "infra-pr", type: "line", source: "infra", filter: ["all", ["==", ["geometry-type"], "LineString"], ["==", ["get", "status"], "proposed"]], paint: { "line-color": pr, "line-width": 2.6, "line-dasharray": [0.6, 1.6] } },
-          { id: "infra-pt", type: "circle", source: "infra", filter: ["==", ["geometry-type"], "Point"], paint: {
-            "circle-radius": 7, "circle-stroke-width": 2.5, "circle-stroke-color": "#ffffff",
-            "circle-color": ["match", ["get", "status"], "operational", op, "construction", uc, pr],
-          } },
           { id: "lines-halo", type: "line", source: "lines", paint: { "line-color": "#ffffff", "line-width": 3.5, "line-opacity": 0.7 } },
           { id: "lines", type: "line", source: "lines", paint: { "line-color": resolveColor("var(--accent)"), "line-width": 1.6, "line-dasharray": [2, 1.6] } },
         ],
@@ -202,10 +198,13 @@ export function LocationMapView({ slug }: { slug: string }) {
       // infrastructure labels
       for (const i of infra) {
         const el = document.createElement("div");
-        el.className = styles.infraMarker;
+        const isLine = i.coords.length > 1;
+        // Point items (parks, zones) get the status-tinted pill itself, pinned to the spot by a small tail: no dot before the name.
+        el.className = isLine ? styles.infraMarker : `${styles.infraMarker} ${styles.infraPoint}`;
+        el.dataset.status = i.status;
         el.style.setProperty("--c", INFRA_STATUS_COLOR[i.status]);
         el.textContent = i.name;
-        markersRef.current[`infra:${i.id}`] = new ml.Marker({ element: el, anchor: i.coords.length > 1 ? "center" : "left", offset: i.coords.length > 1 ? [0, -14] : [12, 0] }).setLngLat(i.labelAt).addTo(map);
+        markersRef.current[`infra:${i.id}`] = new ml.Marker({ element: el, anchor: isLine ? "center" : "bottom", offset: isLine ? [0, -14] : [0, 0] }).setLngLat(i.labelAt).addTo(map);
       }
       map.on("load", () => { setReady(true); });
     })();
@@ -243,7 +242,7 @@ export function LocationMapView({ slug }: { slug: string }) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    for (const id of ["infra-halo", "infra-op", "infra-uc", "infra-pr", "infra-pt"]) map.setLayoutProperty(id, "visibility", showInfra ? "visible" : "none");
+    for (const id of ["infra-halo", "infra-op", "infra-uc", "infra-pr"]) map.setLayoutProperty(id, "visibility", showInfra ? "visible" : "none");
     for (const i of infra) { const m = markersRef.current[`infra:${i.id}`]; if (m) m.getElement().style.display = showInfra ? "" : "none"; }
   }, [showInfra, ready, infra]);
 
@@ -263,7 +262,7 @@ export function LocationMapView({ slug }: { slug: string }) {
         if (markersRef.current[`client:${c.id}`]) continue;
         const el = document.createElement("div");
         el.className = styles.clientMarker;
-        el.innerHTML = `<span class="${styles.clientDot}"></span><span class="${styles.poiLabel}"></span>`;
+        el.innerHTML = `<span class="${styles.clientDot}"><svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14Zm0-6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="${styles.poiLabel}"></span>`;
         (el.querySelector(`.${styles.poiLabel}`) as HTMLElement).textContent = c.name;
         markersRef.current[`client:${c.id}`] = new ml.Marker({ element: el }).setLngLat([c.lng, c.lat]).addTo(map);
       }
@@ -567,7 +566,6 @@ function PoiPanel({ project, unit, title, pois, hidden, onToggle, infra, showInf
         <ul className={showInfra ? undefined : styles.off}>
           {infra.map((i) => (
             <li key={i.id} className={styles.infraRow}>
-              <span className={styles.infraKey} data-status={i.status} style={{ ["--c" as string]: INFRA_STATUS_COLOR[i.status] }} aria-hidden="true" />
               <span className={styles.ppName}>
                 <b>{i.name}</b>
                 <small>{t(`infra.${i.kind}`)} · {t("infra.away", { d: fmtKm(i.d) })} · {t("infra.src", { src: i.source, date: asOf(i.asOf) })}</small>
@@ -577,7 +575,7 @@ function PoiPanel({ project, unit, title, pois, hidden, onToggle, infra, showInf
           ))}
         </ul>
         <div className={styles.legendRow}>
-          {STATUS_ORDER.map((s) => <span key={s}><i className={styles.infraKey} data-status={s} style={{ ["--c" as string]: INFRA_STATUS_COLOR[s] }} />{t(`infra.${s}`)}</span>)}
+          {STATUS_ORDER.map((s) => <span key={s} className={styles.legendPill} data-status={s}>{t(`infra.${s}`)}</span>)}
         </div>
         <p className={styles.ppFaint}>{t("infra.note")}</p>
       </div>

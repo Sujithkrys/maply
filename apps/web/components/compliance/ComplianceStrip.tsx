@@ -100,9 +100,9 @@ export function ComplianceStrip({ project, unit, user, compact, locale, ai, indi
       </div>
       {(facingDef || showIndicative || ai) && (
         <ul className={c.labels}>
-          {facingDef && <li><Dot />{facingDef}</li>}
-          {showIndicative && <li><Dot />{tc("label.indicative")}</li>}
-          {ai && <li><Dot />{tc("label.ai")}</li>}
+          {facingDef && <li>{facingDef}</li>}
+          {showIndicative && <li>{tc("label.indicative")}</li>}
+          {ai && <li>{tc("label.ai")}</li>}
         </ul>
       )}
     </section>
@@ -142,8 +142,6 @@ export function ComplianceChip({ project, locale }: { project: Project; locale?:
     </span>
   );
 }
-
-function Dot() { return <span className={c.dot} aria-hidden="true" />; }
 
 function QrMock() {
   // deterministic fake QR pattern (the real Authority QR comes from the RERA portal later)

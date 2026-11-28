@@ -17,8 +17,7 @@ img, svg, canvas { display: block; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
 /* ---------- shared primitives (measured from the Okara system) ---------- */
-.eyebrow { font: var(--eyebrow); letter-spacing: var(--eyebrow-ls); text-transform: uppercase; color: var(--text-3); display: inline-flex; align-items: center; gap: 8px; }
-.eyebrow::before { content: ""; width: 6px; height: 6px; background: var(--text); }
+.eyebrow { font: var(--eyebrow); letter-spacing: var(--eyebrow-ls); text-transform: uppercase; color: var(--text-3); display: inline-flex; align-items: center; }
 .mono-label { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; color: var(--text-3); }
 .mono { font-family: var(--font-mono); }
 .h1 { font: var(--display-xl); letter-spacing: var(--display-xl-ls); }
@@ -55,11 +54,10 @@ img, svg, canvas { display: block; }
 .tag { display: inline-flex; align-items: center; font: 400 10.5px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; background: var(--primary); color: var(--on-primary); border-radius: var(--r-pill); padding: 4px 8px; }
 .chip { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border: 1px solid var(--border-ui); border-radius: var(--r-sm); background: var(--surface); font: var(--ui); color: var(--text-2); box-shadow: var(--sh-xs); }
 .chip.on { border-color: var(--text); color: var(--text); }
-.swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
 .cr { display: inline-flex; align-items: center; gap: 4px; font: 500 11px/1 var(--font-mono); color: var(--credit); background: var(--credit-soft); border-radius: var(--r-pill); padding: 4px 7px; white-space: nowrap; }
 :root[data-theme="dark"] .cr { background: #2c2312; }
-.status { display: inline-flex; align-items: center; gap: 6px; font: 400 12px/1 var(--font-ui); color: var(--text-2); }
-.status::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--text-4)); }
+/* unit status: a tinted pill in the status colour, never a leading dot */
+.status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: var(--r-pill); font: 500 12px/1 var(--font-ui); white-space: nowrap; color: color-mix(in srgb, var(--c, var(--text-4)) 78%, var(--text)); background: color-mix(in srgb, var(--c, var(--text-4)) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c, var(--text-4)) 30%, transparent); }
 
 .card { background: var(--surface); border: 1px solid var(--border-ui); border-radius: var(--r-lg); }
 .panel { background: var(--surface); border: 1px solid var(--border-ui); border-radius: var(--r-lg); box-shadow: var(--sh-xs); }

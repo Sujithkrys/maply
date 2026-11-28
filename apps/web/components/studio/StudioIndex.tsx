@@ -69,7 +69,7 @@ export function StudioIndex() {
                     <span className={styles.ucardProj}>{p.name}</span>
                     <div className={styles.ucardFoot}>
                       {sc ? (
-                        <span className={styles.ucardSaved}><i />{t("idx.saved", { when: rel(sc.updatedAt, locale) })} · {t("idx.objects", { n: sc.objects.length })}</span>
+                        <span className={styles.ucardSaved}>{t("idx.saved", { when: rel(sc.updatedAt, locale) })} · {t("idx.objects", { n: sc.objects.length })}</span>
                       ) : (
                         <span className="caption">{t("idx.none")} · {formatINR(u.price, locale)}</span>
                       )}

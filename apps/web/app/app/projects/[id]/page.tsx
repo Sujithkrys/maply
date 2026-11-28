@@ -82,8 +82,8 @@ function ProjectView({ project, f }: { project: Project; f: Fmt }) {
           <div className={d.chips}>
             <button className={`chip ${s.chipBtn} ${!flt.status.length ? "on" : ""}`} aria-pressed={!flt.status.length} onClick={() => set("status", [])}>{t("f.all")}</button>
             {STATUSES.map((st) => (
-              <button key={st} className={`chip ${s.chipBtn} ${flt.status.includes(st) ? "on" : ""}`} aria-pressed={flt.status.includes(st)} onClick={() => toggleStatus(st)}>
-                <span className={d.dot} style={{ background: STATUS_COLOR[st] }} />{f.status(st)}
+              <button key={st} className={`chip ${s.chipBtn} ${d.statusChip} ${flt.status.includes(st) ? "on" : ""}`} style={{ ["--c" as string]: STATUS_COLOR[st] }} aria-pressed={flt.status.includes(st)} onClick={() => toggleStatus(st)}>
+                {f.status(st)}
               </button>
             ))}
           </div>

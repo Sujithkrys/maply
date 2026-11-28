@@ -19,7 +19,6 @@ export function sheetTitle(unit: Unit, t: Tr, tc: (k: string) => string) {
     : t("sheet.titleFlat", { no: unit.no, type: unit.flatType ?? "" });
 }
 
-const STATUS_DOT: Record<string, string> = { good: "var(--plot-available)", neutral: "var(--text-4)", attention: "var(--plot-hold)" };
 
 /** A4 print/PDF format of the one-pager, rendered from the shared sheet model in the output locale. */
 export function Sheet({ m, unit, project, brand }: { m: SheetModel; unit: Unit; project: Project; brand: string }) {
@@ -34,8 +33,8 @@ export function Sheet({ m, unit, project, brand }: { m: SheetModel; unit: Unit; 
             <div className={styles.agency}>{b.agency || b.name}</div>
             <div className={styles.brokerLine}>
               <span>{b.name}</span>
-              {(b.whatsapp || b.phone) && <><i /> <span className="mono">{b.whatsapp || b.phone}</span></>}
-              {b.reraAgentNo && <><i /> <span>{t("sheet.agent")} <b className="mono">{b.reraAgentNo}</b></span></>}
+              {(b.whatsapp || b.phone) && <><span className={styles.sep} aria-hidden="true">·</span><span className="mono">{b.whatsapp || b.phone}</span></>}
+              {b.reraAgentNo && <><span className={styles.sep} aria-hidden="true">·</span><span>{t("sheet.agent")} <b className="mono">{b.reraAgentNo}</b></span></>}
             </div>
           </div>
         </div>
@@ -94,8 +93,8 @@ export function Sheet({ m, unit, project, brand }: { m: SheetModel; unit: Unit; 
               ? <PlotVastuSvg unit={unit} v={m.v} roadLabel={t("leg.road").toUpperCase()} brand={brand} className={styles.overlaySvg} />
               : <FlatVastuSvg unit={unit} v={m.v} roomLabel={roomLabel} brand={brand} className={styles.overlaySvg} />}
             <div className={styles.legend}>
-              <span><i style={{ background: brand }} />{t("leg.suggested")}</span>
-              {unit.kind === "flat" && <span><i className={styles.doorKey} />{t("leg.door")}</span>}
+              <span className={styles.legSuggested}>{t("leg.suggested")}</span>
+              {unit.kind === "flat" && <span className={styles.legDoor}>{t("leg.door")}</span>}
             </div>
           </div>
           <div className={styles.vastuText}>
@@ -103,7 +102,6 @@ export function Sheet({ m, unit, project, brand }: { m: SheetModel; unit: Unit; 
             <ul className={styles.checks}>
               {m.checks.map((c) => (
                 <li key={c.id}>
-                  <i style={{ background: STATUS_DOT[c.status] }} aria-hidden="true" />
                   <span><b>{c.label}</b> <em className={styles[`st_${c.status}`]}>{c.statusLabel}</em> {c.text}{c.remedy && <span className={styles.remedy}> {c.remedy}</span>}</span>
                 </li>
               ))}

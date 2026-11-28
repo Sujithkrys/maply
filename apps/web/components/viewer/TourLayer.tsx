@@ -6,6 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { shotFor, type ShotKind } from "@/components/studio/render/camera";
 import type { CamPreset, Framing } from "@/components/studio/SceneCanvas";
 import type { Vec3 } from "@/lib/scene/types";
+import { Icon, type IconName } from "@/components/landing/icons";
 import v from "./tour.module.css";
 
 /**
@@ -19,9 +20,13 @@ export interface Pin {
   id: string; kind: PinKind; pos: Vec3; title: string; sub?: string;
   /** world XZ direction the pin's arrow points to (facing, north) */
   arrow?: [number, number];
+  /** glyph in the pin head when there is no arrow (defaults by kind) */
+  icon?: IconName;
   /** glide: distance from the pin and the lowest elevation (deg); `at` aims somewhere else than the pin itself */
   focus: { dist: number; minEl?: number; at?: Vec3 };
 }
+const PIN_ICON: Record<PinKind, IconName> = { plot: "plan", facing: "compass", road: "car", setback: "layout", north: "compass", door: "gate", room: "plan" };
+
 export interface TourBus {
   /** performance.now() of the last touch / wheel / key on the stage */
   lastTouch: number;
@@ -376,7 +381,7 @@ function PinViews({ pins, active, onPin }: { pins: Pin[]; active: string | null;
                 <span className={v.pinDot} aria-hidden="true">
                   {pin.arrow
                     ? <svg data-arrow="" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 18-7-4-7 4z" /></svg>
-                    : <i />}
+                    : <Icon name={pin.icon ?? PIN_ICON[pin.kind]} size={pin.kind === "room" ? 11 : 13} strokeWidth={2.1} />}
                 </span>
                 <span className={v.pinText}>
                   <b>{pin.title}</b>

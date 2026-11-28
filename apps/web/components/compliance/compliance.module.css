@@ -11,8 +11,7 @@
 .qr { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 400 10px/1 var(--font-mono); color: var(--text-4); }
 .qr svg { border-radius: 4px; box-shadow: var(--ring); }
 .labels { list-style: none; padding: 8px 0 0; display: flex; flex-direction: column; gap: 4px; border-top: 1px dashed var(--border-ui); }
-.labels li { display: flex; gap: 8px; align-items: baseline; font: var(--caption); color: var(--text-3); }
-.dot { width: 4px; height: 4px; border-radius: 1px; background: var(--text-4); flex: none; transform: translateY(-2px); }
+.labels li { font: var(--caption); color: var(--text-3); }
 
 .compact { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .line { display: flex; flex-wrap: wrap; gap: 2px 14px; font: 400 11px/1.5 var(--font-mono); color: var(--text-3); }

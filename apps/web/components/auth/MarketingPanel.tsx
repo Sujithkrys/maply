@@ -70,8 +70,7 @@ export function MarketingPanel() {
               <b>{t("panel.plot", { no: unit.no })}</b>
               <span style={{ color: "var(--sand-500)" }}> · {unit.facing.map((f) => tc(`facing.${f}`)).join(" + ")}</span>
             </span>
-            <span className={s.meta}>
-              <span className={s.dot} style={{ "--c": STATUS_COLOR[unit.status] } as React.CSSProperties} />
+            <span className={s.statusPill} style={{ "--c": STATUS_COLOR[unit.status] } as React.CSSProperties}>
               {tc(`status.${unit.status}`)}
             </span>
           </div>

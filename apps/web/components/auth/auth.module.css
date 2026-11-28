@@ -343,9 +343,7 @@
 }
 .thumbHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--sand-800); }
 .thumbName { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; color: var(--sand-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.live { display: inline-flex; align-items: center; gap: 6px; font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; color: var(--plot-available); flex: none; }
-.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 1.8s var(--ease-std) infinite; }
-@keyframes pulse { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--plot-available) 50%, transparent); } 50% { opacity: .7; box-shadow: 0 0 0 5px transparent; } }
+.live { display: inline-flex; align-items: center; font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; color: var(--plot-available); background: color-mix(in srgb, var(--plot-available) 16%, transparent); border-radius: var(--r-pill); padding: 3px 8px; flex: none; }
 
 /* the layout sheet is printed on paper regardless of theme */
 .sheet {
@@ -365,7 +363,8 @@
 .thumbFoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; font: 400 12px/1.4 var(--font-ui); color: var(--sand-200); border-top: 1px solid var(--sand-800); flex-wrap: wrap; }
 .thumbFoot b { font-weight: 500; }
 .thumbFoot .meta { display: inline-flex; align-items: center; gap: 10px; color: var(--sand-500); font: 400 11px/1 var(--font-mono); letter-spacing: .04em; }
-.dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; background: var(--c); }
+/* status on the dark thumbnail: a tinted pill in the status colour (no leading dot) */
+.statusPill { display: inline-flex; align-items: center; font: 500 11px/1 var(--font-ui); color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); border-radius: var(--r-pill); padding: 3px 8px; }
 .pCaption { margin-top: 12px; font: 400 11px/1.45 var(--font-ui); color: var(--sand-500); text-wrap: pretty; }
 .pCaption + .pCaption { margin-top: 4px; }
 

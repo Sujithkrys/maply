@@ -35,10 +35,12 @@
 .seg .on { background: #fff; color: #141210; box-shadow: 0 2px 10px rgb(0 0 0 / .18); }
 .toggle { pointer-events: auto; padding: 0 12px; height: 40px; background: rgb(20 18 16 / .46); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); }
 .toggle.on { background: color-mix(in srgb, var(--brand) 82%, #000); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); }
-.seg i { width: 8px; height: 8px; border-radius: 50%; }
-.dot_morning { background: #F6D37A; }
-.dot_golden { background: #F08A3C; }
-.dot_night { background: #3D5A9E; box-shadow: inset -2px -1px 0 #9FB4E0; }
+.seg svg { flex: none; }
+.mood_morning { color: #F6D37A; }
+.mood_golden { color: #F08A3C; }
+.mood_night { color: #9FB4E0; }
+.seg .on .mood_morning { color: var(--plot-hold); }
+.seg .on .mood_night { color: #3D5A9E; }
 
 .cta { pointer-events: auto; display: grid; grid-template-columns: 1fr 1.35fr; gap: 8px; width: 100%; max-width: 440px; margin-top: 4px; }
 .cta a { height: 50px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; font: 600 15.5px/1 var(--font-ui); text-decoration: none; }
@@ -54,14 +56,12 @@
 .pin { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 4px; border: 0; border-radius: 999px; background: rgb(255 255 255 / .93); color: #141210; box-shadow: 0 4px 16px rgb(0 0 0 / .22), 0 0 0 1px rgb(0 0 0 / .04); cursor: pointer; white-space: nowrap; font-family: var(--font-ui); }
 .pin:active { transform: scale(.96); }
 .pinDot { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; }
-.pinDot i { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
 .pinDot svg { display: block; will-change: transform; }
 .pinText { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
 .pinText b { font: 600 12.5px/1.15 var(--font-ui); }
 .pinText small { font: 400 11px/1.2 var(--font-ui); color: #5C5650; }
 .pin_room { padding: 3px 9px 3px 3px; gap: 6px; background: rgb(255 255 255 / .88); }
 .pin_room .pinDot { width: 18px; height: 18px; }
-.pin_room .pinDot i { width: 6px; height: 6px; }
 .pin_room .pinText b { font-size: 11.5px; }
 .pin_room .pinText small { font-size: 10px; }
 .pin_north .pinDot { background: #141210; }

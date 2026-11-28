@@ -13,6 +13,7 @@ import { unitLabel } from "@/components/share/text";
 import { getPoster, posterKey, setPoster } from "./poster";
 import { moodHours } from "./hours";
 import type { TourBroker } from "./TourViewer";
+import { Icon } from "@/components/landing/icons";
 import v from "./viewer.module.css";
 
 const LivePreview = dynamic(() => import("./LivePreview"), { ssr: false, loading: () => null });
@@ -74,7 +75,7 @@ export function UnitViewer({ unit, L, broker, autoOpen }: { unit: Unit; L: Local
         )}
         {live && <LivePreview unit={unit} doc={doc} hour={hours.morning} month={month} onShown={() => setShown(true)} onStill={onStill} stopAfterStill={lowEnd} />}
         {!still && !shown && <span className={v.loadingDot} aria-hidden="true" />}
-        <span className={v.badge}><i aria-hidden="true" />{t("tour.live")}</span>
+        <span className={v.badge}><Icon name="cube" size={13} strokeWidth={1.9} />{t("tour.live")}</span>
         <span className={v.cardFoot}>
           <span className={v.cardText}>
             <b>{t("tour.cta")}</b>

@@ -15,6 +15,7 @@ import { bestMood, moodHours, type Mood } from "./hours";
 import { st, unitLabel, unitsLabel, waUrl } from "@/components/share/text";
 import { WaIcon } from "@/components/share/WaIcon";
 import { TourLayer, type Pin, type TourBus } from "./TourLayer";
+import { Icon, type IconName } from "@/components/landing/icons";
 import v from "./tour.module.css";
 
 const loadStage = () => import("./ViewerStage");
@@ -24,6 +25,7 @@ export type { Mood };
 export type TourCam = Exclude<CamPreset, "orbit">;
 export interface TourBroker { name: string; agency?: string; color: string; mark: string; phone: string }
 const MOODS: Mood[] = ["morning", "golden", "night"];
+const ROOM_ICON: Partial<Record<string, IconName>> = { bedroom: "bed", living: "sofa", dining: "sofa", pooja: "pooja", balcony: "tree" };
 const INTRO_SEC = 9;
 
 /** Where Walk begins: in the living room at eye level, looking into the living / dining area (lib/scene/fit.ts). */
@@ -76,7 +78,7 @@ function buildPins(unit: Unit, framing: Framing | null, L: Locale): Pin[] {
     const title = r.label === "Master bed" ? translate(studio, L, "room.master")
       : r.kind === "bedroom" && m ? translate(studio, L, "room.bedroomN", { n: m[1] }) : translate(studio, L, `room.${r.kind}`);
     const dims = { w: n1(Math.max(r.w, r.h)), d: n1(Math.min(r.w, r.h)) };
-    pins.push({ id: r.id, kind: "room", pos: [x, y, z], title, sub: r.kind === "balcony" ? t("pin.balcony", { ...dims, dir: balconyDir }) : t("pin.room", dims), focus: { dist: Math.max(5.5, Math.hypot(r.w, r.h) * 1.5), minEl: 50 } });
+    pins.push({ id: r.id, kind: "room", icon: ROOM_ICON[r.kind] ?? "plan", pos: [x, y, z], title, sub: r.kind === "balcony" ? t("pin.balcony", { ...dims, dir: balconyDir }) : t("pin.room", dims), focus: { dist: Math.max(5.5, Math.hypot(r.w, r.h) * 1.5), minEl: 50 } });
   }
   const [ex, ez] = f.toWorld(f.plan.entry.x, f.plan.entry.y);
   pins.push({ id: "door", kind: "door", pos: [ex, y + 0.25, ez], title: t("pin.door"), sub: t("pin.doorSub", { dir: facing }), focus: { dist: 6, minEl: 45 } });
@@ -282,7 +284,7 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
         <div className={v.seg} role="group" aria-label={t("v3d.time")}>
           {MOODS.map((m) => (
             <button key={m} type="button" className={mood === m ? v.on : ""} aria-pressed={mood === m} onClick={() => { touch(); setMood(m); }}>
-              <i className={v[`dot_${m}`]} aria-hidden="true" />{t(`v3d.${m}`)}
+              <Icon name={m === "night" ? "moon" : "sun"} size={14} strokeWidth={1.9} className={v[`mood_${m}`]} />{t(`v3d.${m}`)}
             </button>
           ))}
         </div>

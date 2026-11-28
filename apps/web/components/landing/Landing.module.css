@@ -160,8 +160,7 @@
 }
 :global(:root[data-theme="dark"]) .sheetCard { --layout-bg: var(--surface-sunken); --layout-road: var(--border); box-shadow: var(--sh-float), 0 0 0 1px var(--border); }
 .sheetHd { display: flex; justify-content: space-between; align-items: center; gap: 10px; font: 400 10.5px/1.3 var(--font-mono); color: var(--text-4); text-transform: uppercase; letter-spacing: .06em; }
-.ready { display: inline-flex; align-items: center; gap: 6px; color: var(--success); }
-.ready i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ready { display: inline-flex; align-items: center; color: color-mix(in srgb, var(--success) 85%, var(--text)); background: color-mix(in srgb, var(--success) 12%, var(--surface)); border-radius: var(--r-pill); padding: 4px 8px; }
 .sheetTitle { font: 600 22px/1.2 var(--font-display); letter-spacing: -.03em; margin: 12px 0 4px; }
 .sheetSub { font: var(--caption); font-size: 12.5px; color: var(--text-3); }
 .sheetMap { margin-top: 12px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border-ui); }
@@ -324,7 +323,6 @@ button.libItem:hover { border-color: var(--text-4); }
 .dark { background: var(--sand-950); color: var(--sand-200); }
 :global(:root[data-theme="dark"]) .dark { background: color-mix(in srgb, var(--sand-950) 55%, black); border-block: 1px solid var(--border); }
 .dark :global(.eyebrow) { color: rgb(255 255 255 / .5); }
-.dark :global(.eyebrow)::before { background: var(--sand-200); }
 .dark :global(.lead) { color: rgb(255 255 255 / .6); }
 .flow { display: grid; grid-template-columns: minmax(0, 1fr) 150px minmax(0, 1fr); align-items: center; margin-top: 64px; }
 .flowCol { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -340,9 +338,6 @@ button.libItem:hover { border-color: var(--text-4); }
 .pillD svg { flex: none; color: rgb(255 255 255 / .5); }
 .flowOut .pillD svg { color: var(--accent); }
 .wire { flex: 1; min-width: 40px; height: 1px; background: repeating-linear-gradient(90deg, rgb(255 255 255 / .28) 0 4px, transparent 4px 8px); position: relative; }
-.flowIn .wire::after, .flowOut .wire::before { content: ""; position: absolute; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: rgb(255 255 255 / .45); }
-.flowIn .wire::after { inset-inline-end: -2px; }
-.flowOut .wire::before { inset-inline-start: -2px; }
 .hubCol { display: grid; place-items: center; align-self: stretch; position: relative; }
 .hubCol::before { content: ""; position: absolute; top: 26px; bottom: 0; left: 50%; width: 1px; background: rgb(255 255 255 / .1); }
 .hub {

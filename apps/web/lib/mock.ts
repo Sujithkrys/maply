@@ -153,7 +153,7 @@ const HYD_POIS: Record<string, Poi[]> = {
 export const PROJECTS: Project[] = [
   {
     id: "sunrise-meadows",
-    name: "Sunrise Meadows · Phase 1",
+    name: "Sunrise Meadows\u00a0· Phase 1",
     kind: "plot",
     developer: "Sunrise Infra Developers (fictional)",
     locality: "Shadnagar",
@@ -222,7 +222,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: "kokapet-heights",
-    name: "Kokapet Heights · Tower B",
+    name: "Kokapet Heights\u00a0· Tower B",
     kind: "flat",
     developer: "Heights Realty (fictional)",
     locality: "Kokapet",

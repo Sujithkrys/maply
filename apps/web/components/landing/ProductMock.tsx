@@ -80,7 +80,7 @@ export function ProductMock() {
     <div className={s.app} role="group" aria-label={t("mock.aria")}>
       {/* ---------- top bar ---------- */}
       <div className={s.top}>
-        <span className={s.ws}><i className={s.wsDot} />{MOCK_BROKER.agency}<Icon name="chevron" size={12} className={s.wsCaret} /></span>
+        <span className={s.ws}>{MOCK_BROKER.agency}<Icon name="chevron" size={12} className={s.wsCaret} /></span>
         <div className={s.ticker}>
           <div className={s.track}>
             {[0, 1].map((dup) => (
@@ -100,7 +100,6 @@ export function ProductMock() {
         <span className={`mono-label ${s.grp}`}>{tc("nav.projects")}</span>
         {PROJECTS.map((p) => (
           <span key={p.id} className={`${s.item} ${p.id === PROJECT.id ? s.on : ""}`}>
-            <i className={s.dot} style={{ background: p.id === PROJECT.id ? "var(--accent)" : "var(--text-4)" }} />
             <span className={s.ellipsis}>{p.name}</span>
             <small>{fmt(MY_UNIT_IDS.filter((u) => u.startsWith(p.id + ":")).length)}</small>
           </span>
@@ -110,9 +109,8 @@ export function ProductMock() {
           const label = u.kind === "plot" ? `${tc("unit.plot")} ${u.no} · ${u.widthFt}×${u.depthFt}` : `${tc("unit.flat")} ${u.no} · ${u.flatType}`;
           const inner = (
             <>
-              <i className={s.dot} style={{ background: STATUS_COLOR[u.status] }} />
               <span className={s.ellipsis}>{label}</span>
-              <small>{u.facing.join("")}</small>
+              <small className={s.unitTag} style={{ ["--c" as string]: STATUS_COLOR[u.status] }} title={tc(`status.${u.status}`)}>{u.facing.join("")}</small>
             </>
           );
           return u.projectId === PROJECT.id

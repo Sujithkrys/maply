@@ -130,7 +130,7 @@ export function MaterialsPanel({ kind, doc, onFinish, onSlot }: {
             const p = finishPack(id);
             return (
               <button key={id} type="button" role="radio" aria-checked={active === id} className={`${styles.finPack} ${active === id ? styles.finPackOn : ""}`} onClick={() => onFinish(id)}>
-                <span className={styles.finDots} aria-hidden="true">
+                <span className={styles.finSwatch} aria-hidden="true">
                   {([p.wall, kind === "plot" ? p.cladding : p.accentWall, kind === "plot" ? p.roof : p.floor, p.door] as MaterialId[]).map((m, i) => <i key={i} style={{ background: materialColor(m) }} />)}
                 </span>
                 <span className={styles.finText}><b>{t(`fin.${id}`)}</b><small>{t(`fin.${id}.d`)}</small></span>

@@ -31,7 +31,6 @@
   min-width: 0;
 }
 .ws { display: inline-flex; align-items: center; gap: 8px; background: rgb(255 255 255 / .08); padding: 7px 10px; border-radius: 8px; color: var(--sand-200); white-space: nowrap; flex: none; }
-.wsDot { width: 7px; height: 7px; border-radius: 2px; background: var(--accent); }
 .wsCaret { opacity: .5; }
 .ticker {
   flex: 1; min-width: 0; overflow: hidden;
@@ -73,7 +72,8 @@ button.item:hover, a.item:hover { background: color-mix(in srgb, var(--surface) 
 .item small { margin-inline-start: auto; font: 400 10.5px/1 var(--font-mono); color: var(--text-4); flex: none; }
 .item.on { background: var(--surface); box-shadow: var(--ring), var(--sh-xs); color: var(--text); }
 :global(:root[data-theme="dark"]) .item.on { box-shadow: 0 0 0 1px var(--border); }
-.dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+/* unit facing letter, tinted in the unit's status colour (no leading dot) */
+.item small.unitTag { padding: 3px 6px; border-radius: var(--r-pill); color: color-mix(in srgb, var(--c) 78%, var(--text)); background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .user { margin-top: auto; display: flex; align-items: center; gap: 9px; padding: 10px 8px 2px; border-top: 1px solid var(--line); }
 :global(:root[data-theme="dark"]) .user { border-color: var(--border); }

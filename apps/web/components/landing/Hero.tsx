@@ -5,10 +5,10 @@ import { Icon } from "./icons";
 import { useLandingT } from "./useLandingT";
 import s from "./Landing.module.css";
 
-const GROUPS: { key: string; chips: { key: string; c: string }[] }[] = [
-  { key: "hero.group.layouts", chips: [{ key: "chip.layout", c: "var(--plot-available)" }, { key: "chip.facing", c: "var(--plot-hold)" }, { key: "chip.tower", c: "var(--plot-booked)" }] },
-  { key: "hero.group.3d", chips: [{ key: "chip.plot3d", c: "var(--accent)" }, { key: "chip.house", c: "var(--text-4)" }, { key: "chip.interior", c: "var(--credit)" }] },
-  { key: "hero.group.share", chips: [{ key: "chip.whatsapp", c: "var(--success)" }, { key: "chip.onepager", c: "var(--text)" }, { key: "chip.map", c: "var(--plot-sold)" }] },
+const GROUPS: { key: string; chips: string[] }[] = [
+  { key: "hero.group.layouts", chips: ["chip.layout", "chip.facing", "chip.tower"] },
+  { key: "hero.group.3d", chips: ["chip.plot3d", "chip.house", "chip.interior"] },
+  { key: "hero.group.share", chips: ["chip.whatsapp", "chip.onepager", "chip.map"] },
 ];
 
 export function Hero() {
@@ -50,7 +50,7 @@ export function Hero() {
           <div key={g.key}>
             <span className="mono-label">{t(g.key)}</span>
             <div className={s.chipRow}>
-              {g.chips.map((c) => <span key={c.key} className="chip"><i className="swatch" style={{ background: c.c }} />{t(c.key)}</span>)}
+              {g.chips.map((k) => <span key={k} className="chip">{t(k)}</span>)}
             </div>
           </div>
         ))}

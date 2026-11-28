@@ -4,7 +4,9 @@
  * (neutral tone mapping, soft key light, image-based fill, contact shadow) on a transparent background,
  * cached as a small data URL (memory + localStorage, versioned) and shown in the Library grid. SVG glyphs
  * stay as the fallback while thumbnails are generated (one per idle slice, requested tiles first).
- * Items with a detailed GLB model wait for it (fetched once, shared with the canvas). On the Lite tier those
+ * Items with a detailed GLB model wait for it (fetched once, shared with the canvas), and only when their tile is
+ * on screen (showGlbTile, from the Library panel): opening the Studio never downloads models the scene does not
+ * use just for thumbnails, and once rendered the tile is cached like the others. On the Lite tier those
  * tiles show the procedural stand-in that Lite places (own cache key, nothing is fetched). If a model fails
  * to load, its tile shows the stand-in for this session only (not persisted), so it is retried next visit.
  */
@@ -30,6 +32,13 @@ const volatile = new Set<string>();
 let busy = false;
 const PROC = "~p";
 const keyOf = (id: string, lite: boolean) => (lite && libById(id)?.glb ? id + PROC : id);
+/** GLB items whose tile has been on screen: their model may be fetched for the thumbnail */
+const wantGlb = new Set<string>();
+/** a thumbnail that would need a model download nobody asked for yet */
+const waitsForTile = (k: string) => {
+  const spec = k.endsWith(PROC) ? undefined : libById(k)?.glb;
+  return !!spec && !glbLoaded(spec.file) && !wantGlb.has(k);
+};
 
 interface Rig { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; key: THREE.DirectionalLight; ground: THREE.Mesh; holder: THREE.Group }
 let rig: Rig | null = null;
@@ -176,7 +185,7 @@ function pump() {
 export function requestThumbs(ids: string[], lite = false) {
   if (typeof window === "undefined") return;
   load();
-  const missing = ids.map((id) => keyOf(id, lite)).filter((k) => !cache.has(k));
+  const missing = ids.map((id) => keyOf(id, lite)).filter((k) => !cache.has(k) && !waitsForTile(k));
   if (!missing.length) return;
   for (const id of missing.reverse()) {
     const i = queue.indexOf(id);
@@ -184,8 +193,15 @@ export function requestThumbs(ids: string[], lite = false) {
     queue.unshift(id);
   }
   // then everything else, so switching categories is instant later
-  for (const it of LIBRARY) { const k = keyOf(it.id, lite); if (!cache.has(k) && !queue.includes(k)) queue.push(k); }
+  for (const it of LIBRARY) { const k = keyOf(it.id, lite); if (!cache.has(k) && !queue.includes(k) && !waitsForTile(k)) queue.push(k); }
   if (!busy) { if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; } pump(); }
+}
+
+/** a GLB item's tile is on screen: fetch its model (once, shared with the canvas) and render its thumbnail */
+export function showGlbTile(id: string, lite = false) {
+  if (lite || wantGlb.has(id) || !libById(id)?.glb) return;
+  wantGlb.add(id);
+  requestThumbs([id], lite);
 }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };

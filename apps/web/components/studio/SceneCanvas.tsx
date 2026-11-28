@@ -2,12 +2,13 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Grid, OrbitControls, TransformControls } from "@react-three/drei";
+import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import type { Unit } from "@/lib/mock";
 import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
 import { buildTemplate } from "@/lib/scene/build";
 import { glbSpecOf, libById } from "@/lib/scene/library";
-import { glbTextureMB, glbVersion, onGlbChange, preloadGlb, registerGlbWarmer, whenGlbReady } from "@/lib/scene/models/glb";
+import { glbHd, glbLoadedOf, glbTextureMB, onGlbChange, preloadGlb, registerGlbWarmer, whenGlbReady } from "@/lib/scene/models/glb";
+import { BakedContactShadows } from "./BakedContactShadows";
 import { flatGeom, northAngle, plotGeom, sceneInfo } from "@/lib/scene/templates";
 import type { Envelope } from "@/lib/scene/bylaws";
 import type { WalkStop } from "@/lib/scene/fit";
@@ -267,7 +268,9 @@ function Director({ runRef, R, ty }: { runRef: MutableRefObject<Run | null>; R: 
   return null;
 }
 
-function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, framing, preset, userMoved, night }: {
+function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, framing, preset, userMoved, night, glbFiles }: {
+  /** detailed models this scene shows (comma-separated files) */
+  glbFiles: string;
   apiRef: Props["apiRef"]; unit: Unit; R: number; ty: number; runRef: MutableRefObject<Run | null>;
   pipe: MutableRefObject<PipelineHandle | null>; sunRef: MutableRefObject<THREE.DirectionalLight | null>; lite: boolean;
   setHd: (v: boolean) => void; framing: Framing; preset: CamPreset; userMoved: MutableRefObject<boolean>; night: number;
@@ -295,8 +298,11 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
       renderHD: async (req) => {
         const cam = camera as THREE.PerspectiveCamera;
         const c = controls as unknown as OrbitLike | null;
-        // stills never show a stand-in: wait for photo-real models still loading (bounded)
-        await whenGlbReady(15000);
+        // stills never show a stand-in: wait for this scene's photo-real models still loading (bounded),
+        // then show their 1024 px colour maps for the still (the live tiers use 512 px)
+        const files = glbFiles ? glbFiles.split(",") : [];
+        await whenGlbReady(15000, files);
+        const sdMaps = await glbHd(files);
         setHd(true);
         setWind(false);
         // wait for the HD composer to mount (Lite has none) and settle
@@ -359,6 +365,7 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
           setFrameloop(loop);
           setWind(true);
           setHd(false);
+          sdMaps();
           invalidate();
         }
       },
@@ -380,7 +387,7 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
         if (c) { c.enabled = true; c.update(); }
       },
     };
-  }, [apiRef, gl, camera, controls, unit, R, ty, runRef, size, viewport.dpr, pipe, sunRef, lite, setHd, framing, preset, userMoved, invalidate, get, setFrameloop, night]);
+  }, [apiRef, gl, camera, controls, unit, R, ty, runRef, size, viewport.dpr, pipe, sunRef, lite, setHd, framing, preset, userMoved, invalidate, get, setFrameloop, night, glbFiles]);
   return null;
 }
 
@@ -602,7 +609,9 @@ function GlbRefresh({ files }: { files: string }) {
   const { gl, invalidate, camera, scene } = useThree();
   const used = useRef(files);
   used.current = files;
-  useEffect(() => onGlbChange(() => {
+  useEffect(() => onGlbChange((file) => {
+    // library thumbnails load other models: only this scene's swaps need a new frame and shadow bake
+    if (file && !used.current.split(",").includes(file)) return;
     gl.shadowMap.needsUpdate = true;
     invalidate();
     setTimeout(() => { gl.shadowMap.needsUpdate = true; invalidate(); }, 300);
@@ -625,8 +634,10 @@ function GlbRefresh({ files }: { files: string }) {
 
 const DEV = process.env.NODE_ENV !== "production";
 /** main camera also sees the sky layer; renderer gets tone mapping + texture anisotropy; dev stats on window (dev builds only) */
-function Setup() {
+function Setup({ glbFiles }: { glbFiles: string }) {
   const { camera, gl, scene } = useThree();
+  const files = useRef<string[]>([]);
+  files.current = glbFiles ? glbFiles.split(",") : [];
   const n = useRef(0);
   const { controls, invalidate } = useThree();
   useEffect(() => {
@@ -649,7 +660,7 @@ function Setup() {
   useFrame(() => {
     if (!DEV || ++n.current % 30 !== 1) return;
     const i = gl.info.render;
-    (window as unknown as { __maplyStats?: object }).__maplyStats = { calls: i.calls, triangles: i.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, textureMB: Math.round((textureMemoryMB() + glbTextureMB()) * 10) / 10, glbTextureMB: Math.round(glbTextureMB() * 10) / 10, texReport: textureReport() };
+    (window as unknown as { __maplyStats?: object }).__maplyStats = { calls: i.calls, triangles: i.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, textureMB: Math.round((textureMemoryMB() + glbTextureMB(files.current)) * 10) / 10, glbTextureMB: Math.round(glbTextureMB(files.current) * 10) / 10, texReport: textureReport() };
   }, 4);
   useLayoutEffect(() => {
     camera.layers.enable(SKY_LAYER);
@@ -722,9 +733,10 @@ export default function SceneCanvas(p: Props) {
   const continuous = p.recording || p.cam.preset === "orbit";
   const clean = p.recording || hd;
   const contactSize = unit.kind === "plot" ? Math.max(plotGeom(unit).W, plotGeom(unit).D) + 2 : Math.max(info.bounds.w, info.bounds.d);
-  // contact shadows are baked once per layout: re-bake when a photo-real model replaces its stand-in
-  const glbV = useSyncExternalStore(onGlbChange, glbVersion, () => 0);
-  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}|${glbV}`, [doc.template, doc.objects, p.dollhouse, doc.finish, glbV]);
+  // contact shadows are baked once per layout, and again when one of this scene's photo-real models replaces
+  // its stand-in (not on load starts, nor on models only the library thumbnails use)
+  const glbIn = useSyncExternalStore(onGlbChange, () => glbLoadedOf(glbFiles), () => "");
+  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}|${glbIn}`, [doc.template, doc.objects, p.dollhouse, doc.finish, glbIn]);
   const initial = useMemo(() => shotOf("iso", framing, 1.4), [framing]);
 
   return (
@@ -738,7 +750,7 @@ export default function SceneCanvas(p: Props) {
       onPointerMissed={() => { if (!p.readOnly && performance.now() - dragAt.current > 250) onSelect(null); }}
       style={{ touchAction: "none" }}
     >
-      <Setup />
+      <Setup glbFiles={glbFiles} />
       <GlbRefresh files={glbFiles} />
       <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} lamps={framing.lamps} />
       <Template unit={unit} doc={doc} dollhouse={p.dollhouse} onFraming={onFraming} />
@@ -746,9 +758,7 @@ export default function SceneCanvas(p: Props) {
         <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean && !p.readOnly} warn={p.clashIds.has(o.id) && !clean && !p.readOnly} onPick={onPick} register={register} readOnly={p.readOnly} glb={!lite} />
       ))}
       <ShadowBake lite={lite} deps={contactKey + p.sun.dir.join(",")} />
-      {(
-        <ContactShadows key={contactKey} position={[0, 0.012, 0]} scale={contactSize} resolution={1024} far={unit.kind === "plot" ? 3 : 1.6} blur={2.4} opacity={unit.kind === "plot" ? 0.35 : 0.5} frames={1} color="#1d1a17" />
-      )}
+      <BakedContactShadows bake={contactKey} position={[0, 0.012, 0]} scale={contactSize} resolution={1024} far={unit.kind === "plot" ? 3 : 1.6} blur={2.4} opacity={unit.kind === "plot" ? 0.35 : 0.5} color="#1d1a17" />
       {p.envelope && !clean && <EnvelopeVolume env={p.envelope} />}
       {walking && !clean && <WalkSpots walk={p.walk} />}
       {target && selected && !selected.locked && !clean && !p.readOnly && (
@@ -797,7 +807,7 @@ export default function SceneCanvas(p: Props) {
       <Pipeline tier={tier} hd={hd} aoRadius={unit.kind === "plot" ? 2.2 : 0.9} handle={pipe} />
       <Director runRef={runRef} R={R} ty={targetY} />
       {p.readOnly && p.overlay}
-      <ApiBridge apiRef={p.apiRef} unit={unit} R={R} ty={targetY} runRef={runRef} pipe={pipe} sunRef={sunRef} lite={lite} setHd={setHd} framing={framing} preset={p.cam.preset} userMoved={userMoved} night={look.night} />
+      <ApiBridge apiRef={p.apiRef} unit={unit} R={R} ty={targetY} runRef={runRef} pipe={pipe} sunRef={sunRef} lite={lite} setHd={setHd} framing={framing} preset={p.cam.preset} userMoved={userMoved} night={look.night} glbFiles={glbFiles} />
     </Canvas>
   );
 }

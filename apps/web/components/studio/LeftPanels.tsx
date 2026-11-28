@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Unit } from "@/lib/mock";
 import { useT, type NsDict } from "@/lib/i18n";
 import { studio } from "@/lib/i18n/dict/studio";
@@ -10,7 +10,7 @@ import { LIBRARY, LIB_CATEGORIES, type LibCategory } from "@/lib/scene/library";
 import type { TemplateDef, TemplateId } from "@/lib/scene/templates";
 import type { TemplateFit } from "@/lib/scene/bylaws";
 import { LibGlyph, UiIcon } from "./icons";
-import { useLibThumbs } from "./LibraryThumbs";
+import { showGlbTile, useLibThumbs } from "./LibraryThumbs";
 import styles from "./studio.module.css";
 
 /** Merge namespace dicts per locale (later dicts win). */
@@ -92,6 +92,26 @@ export function LibraryPanel({ kind, onAdd, lite = false }: { kind: "plot" | "fl
     return [...list].sort((a, b) => Number(kind === "plot" ? !a.outdoor : !!a.outdoor) - Number(kind === "plot" ? !b.outdoor : !!b.outdoor));
   }, [q, cat, kind, t]);
   const thumbs = useLibThumbs(useMemo(() => items.map((i) => i.id), [items]), lite);
+  // detailed (GLB) items: fetch the model for the thumbnail only once the tile is actually on screen (a hidden
+  // tab or a tile scrolled out of view downloads nothing)
+  const glbTiles = useRef<IntersectionObserver | null>(null);
+  const tileEls = useRef(new Set<HTMLElement>());
+  useEffect(() => {
+    if (lite || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) if (e.isIntersecting) { const id = (e.target as HTMLElement).dataset.glb; if (id) { showGlbTile(id); io.unobserve(e.target); } }
+    });
+    glbTiles.current = io;
+    // tiles mounted before the observer existed
+    for (const el of tileEls.current) io.observe(el);
+    return () => { io.disconnect(); glbTiles.current = null; };
+  }, [lite]);
+  const watchGlb = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    tileEls.current.add(el);
+    glbTiles.current?.observe(el);
+    return () => { tileEls.current.delete(el); glbTiles.current?.unobserve(el); };
+  }, []);
   return (
     <div className={styles.lib}>
       <label className={styles.search}>
@@ -111,7 +131,8 @@ export function LibraryPanel({ kind, onAdd, lite = false }: { kind: "plot" | "fl
           {items.map((i) => {
             const src = thumbs.get(i.id);
             return (
-              <button key={i.id} className={styles.tile} onClick={() => onAdd(i.id)} title={t("lib.add", { name: t(`obj.${i.id}`) })}>
+              <button key={i.id} className={styles.tile} onClick={() => onAdd(i.id)} title={t("lib.add", { name: t(`obj.${i.id}`) })}
+                {...(i.glb && !src && !lite ? { "data-glb": i.id, ref: watchGlb } : {})}>
                 {src ? (
                   <span className={styles.tileIcon} style={{ width: "100%", height: 66, borderRadius: 8, overflow: "hidden" }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}

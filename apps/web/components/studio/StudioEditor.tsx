@@ -9,8 +9,8 @@ import { common } from "@/lib/i18n/dict/common";
 import { studio } from "@/lib/i18n/dict/studio";
 import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
 import { applyTemplate, newId, sceneInfo, templateById, templatesFor, type TemplateId } from "@/lib/scene/templates";
-import { libById } from "@/lib/scene/library";
-import { whenGlbReady } from "@/lib/scene/models/glb";
+import { glbSpecOf, libById } from "@/lib/scene/library";
+import { glbFilesOf, whenGlbReady } from "@/lib/scene/models/glb";
 import { applyOps, findFreeSpot, parseCommand, type SceneOp } from "@/lib/scene/ai";
 import { duskHour, hourLabel, sunAt, sunDir, type SunState } from "@/lib/scene/sun";
 import { plotEnvelope, templateFit, type TemplateFit } from "@/lib/scene/bylaws";
@@ -235,8 +235,8 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
   const exportPng = () => {
     if (!reraOk) return;
     setSelectedId(null);
-    // never export a stand-in: wait (bounded) for photo-real models still loading
-    void whenGlbReady(8000).then(() => setTimeout(() => {
+    // never export a stand-in: wait (bounded) for this scene's photo-real models still loading (Lite shows none)
+    void whenGlbReady(8000, lite ? [] : glbFilesOf(doc.objects.map((o) => o.kind), glbSpecOf)).then(() => setTimeout(() => {
       const src = apiRef.current?.capture();
       if (!src) return;
       const out = composePng(src, meta());

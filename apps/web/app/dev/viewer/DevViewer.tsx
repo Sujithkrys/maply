@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { Locale } from "@/lib/i18n";
 import { unitFromSlug } from "@/lib/mock";
 import { isFinishPack } from "@/lib/scene/materials";
-import { defaultDoc } from "@/lib/scene/templates";
+import { defaultDoc, isPlotTemplate } from "@/lib/scene/templates";
+import { isFlatTemplate } from "@/lib/scene/interior/catalog";
 import { useApp } from "@/lib/store";
 import { TourViewer, type Mood, type TourCam } from "@/components/viewer/TourViewer";
 
@@ -18,7 +19,9 @@ export default function DevViewer() {
   const unit = useMemo(() => (q ? unitFromSlug(q.get("unit") ?? "sunrise-meadows~42") : undefined), [q]);
   const doc = useMemo(() => {
     if (!unit) return null;
-    const base = saved[unit.id] ?? defaultDoc(unit);
+    // tpl= opens a fresh doc of that template (e.g. interior-warm), ignoring any saved scene
+    const tpl = q?.get("tpl");
+    const base = tpl && (isFlatTemplate(tpl) || isPlotTemplate(tpl)) ? defaultDoc(unit, tpl) : saved[unit.id] ?? defaultDoc(unit);
     const pack = q?.get("pack");
     return isFinishPack(pack) ? { ...base, finish: pack } : base;
   }, [unit, saved, q]);

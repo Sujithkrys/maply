@@ -4,9 +4,9 @@
   "description": "maply: run everything from this folder. npm install, then npm run dev, then open http://localhost:3000",
   "engines": { "node": ">=20.9" },
   "scripts": {
-    "postinstall": "npm --prefix apps/web install --no-audit --no-fund",
-    "dev": "npm --prefix apps/web run dev",
-    "build": "npm --prefix apps/web run build",
-    "start": "npm --prefix apps/web run start"
+    "postinstall": "cd apps/web && npm install --no-audit --no-fund",
+    "dev": "cd apps/web && npm run dev",
+    "build": "cd apps/web && npm run build",
+    "start": "cd apps/web && npm run start"
   }
 }

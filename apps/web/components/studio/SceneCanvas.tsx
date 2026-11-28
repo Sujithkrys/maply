@@ -1,12 +1,13 @@
 "use client";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import type { Unit } from "@/lib/mock";
 import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
 import { buildTemplate } from "@/lib/scene/build";
-import { libById } from "@/lib/scene/library";
+import { glbOf, libById } from "@/lib/scene/library";
+import { glbReady, glbVersion, preloadGlb, subscribeGlb } from "@/lib/scene/models/glb";
 import { flatGeom, northAngle, plotGeom, sceneInfo } from "@/lib/scene/templates";
 import type { Envelope } from "@/lib/scene/bylaws";
 import type { WalkStop } from "@/lib/scene/fit";
@@ -474,16 +475,28 @@ function SelectionBox({ size, scale, warn }: { size: [number, number, number]; s
   );
 }
 
-const ObjectNode = memo(function ObjectNode({ o, selected, warn, onPick, register, readOnly }: {
+/** is this GLB asset loaded? (re-renders the caller once when it becomes ready) */
+function useGlbReady(asset: string | null) {
+  return useSyncExternalStore(subscribeGlb, () => (asset ? glbReady(asset) : false), () => false);
+}
+
+const ObjectNode = memo(function ObjectNode({ o, selected, warn, onPick, register, readOnly, glb }: {
   o: SceneObject; selected: boolean; warn: boolean; onPick: (id: string) => void; register: (id: string, g: THREE.Group | null) => void; readOnly?: boolean;
+  /** detailed GLB models allowed (Standard / HD tiers; Lite stays procedural) */
+  glb: boolean;
 }) {
   const item = libById(o.kind);
+  const invalidate = useThree((s) => s.invalidate);
+  // the procedural model shows until the GLB is ready, then this node rebuilds once with the GLB
+  const glbOn = useGlbReady(glb ? glbOf(o.kind, o.color) : null);
   const built = useMemo(() => {
-    const b = item?.build(o.color ?? item.color);
+    const b = item?.build(o.color ?? item.color, { glb: glbOn });
     if (b) { applyMetricUV(b); mergeStatic(b); }
     return b;
-  }, [item, o.color]);
+  }, [item, o.color, glbOn]);
+  // GLB clones share the cached template's geometry: only pipeline-made geometry (ownGeo) is freed here
   useEffect(() => () => { if (built) disposeMerged(built); }, [built]);
+  useEffect(() => { invalidate(); }, [built, invalidate]);
   const ref = useCallback((g: THREE.Group | null) => register(o.id, g), [o.id, register]);
   if (!item || !built) return null;
   return (
@@ -653,10 +666,19 @@ export default function SceneCanvas(p: Props) {
     onTransform(selected.id, [snap(target.position.x), 0, snap(target.position.z)], target.rotation.y);
   };
 
+  // detailed GLB furniture (Standard / HD only): preload the assets this doc uses; each object swaps from its
+  // procedural model once its asset is ready. Lite keeps the procedural models (bytes, GPU memory, fps).
+  const glbIds = useMemo(() => (lite ? [] : [...new Set(doc.objects.map((o) => glbOf(o.kind, o.color)).filter((x): x is string => !!x))].sort()), [lite, doc.objects]);
+  const glbKey = glbIds.join(",");
+  useEffect(() => { if (glbKey) void preloadGlb(glbKey.split(",")); }, [glbKey]);
+  const glbV = useSyncExternalStore(subscribeGlb, glbVersion, () => 0);
+  // how many of them are ready: one-shot contact shadows and the Lite shadow bake re-run when this changes
+  const glbN = useMemo(() => (glbV >= 0 ? glbIds.filter(glbReady).length : 0), [glbIds, glbV]);
+
   const continuous = p.recording || p.cam.preset === "orbit";
   const clean = p.recording || hd;
   const contactSize = unit.kind === "plot" ? Math.max(plotGeom(unit).W, plotGeom(unit).D) + 2 : Math.max(info.bounds.w, info.bounds.d);
-  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}`, [doc.template, doc.objects, p.dollhouse, doc.finish]);
+  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}|${glbN}`, [doc.template, doc.objects, p.dollhouse, doc.finish, glbN]);
   const initial = useMemo(() => shotOf("iso", framing, 1.4), [framing]);
 
   return (
@@ -674,7 +696,7 @@ export default function SceneCanvas(p: Props) {
       <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} lamps={framing.lamps} />
       <Template unit={unit} doc={doc} dollhouse={p.dollhouse} onFraming={onFraming} />
       {doc.objects.map((o) => (
-        <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean && !p.readOnly} warn={p.clashIds.has(o.id) && !clean && !p.readOnly} onPick={onPick} register={register} readOnly={p.readOnly} />
+        <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean && !p.readOnly} warn={p.clashIds.has(o.id) && !clean && !p.readOnly} onPick={onPick} register={register} readOnly={p.readOnly} glb={!lite} />
       ))}
       <ShadowBake lite={lite} deps={contactKey + p.sun.dir.join(",")} />
       {(

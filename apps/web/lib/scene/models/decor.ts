@@ -61,6 +61,32 @@ export function poojaUnit(c?: string) {
   return g;
 }
 
+/**
+ * South-Indian standing brass lamp (kuthuvilakku / samai): domed foot, turned stem with knops, three oil
+ * tiers with wick spouts getting smaller toward the top, lotus-bud finial. 0.52 m across, 1.05 m tall.
+ * Procedural stand-in for the detailed GLB (Lite tier, loading, custom colours).
+ */
+export function brassLamp(c?: string) {
+  const g = G();
+  const m = pick(c, "#C9A044", "brass");
+  put(g, latheGeo("vil.foot", [[0, 0], [0.2, 0], [0.206, 0.012], [0.196, 0.03], [0.14, 0.05], [0.075, 0.075], [0.045, 0.1], [0, 0.1]], 36), m, [0, 0, 0]);
+  put(g, latheGeo("vil.stem", [
+    [0, 0.1], [0.036, 0.1], [0.028, 0.2], [0.052, 0.235], [0.028, 0.27], [0.022, 0.45], [0.044, 0.48], [0.022, 0.51],
+    [0.018, 0.69], [0.036, 0.715], [0.018, 0.74], [0.014, 0.9], [0, 0.9],
+  ], 18), m, [0, 0, 0]);
+  const tiers: [number, number, number][] = [[0.27, 0.25, 8], [0.51, 0.19, 7], [0.74, 0.13, 5]];
+  for (const [y, r, n] of tiers) {
+    put(g, latheGeo(`vil.dish${Math.round(r * 1000)}`, [[0, 0], [r * 0.3, 0], [r * 0.85, 0.03], [r, 0.055], [r * 0.94, 0.06], [r * 0.78, 0.036], [0.02, 0.03], [0, 0.03]], 32), m, [0, y, 0]);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.3;
+      const cx = Math.cos(a), cz = Math.sin(a);
+      strut(g, [cx * r * 0.9, y + 0.05, cz * r * 0.9], [cx * (r + 0.035), y + 0.085, cz * (r + 0.035)], 0.014, m, 8, 0.005);
+    }
+  }
+  put(g, latheGeo("vil.top", [[0, 0], [0.024, 0.008], [0.046, 0.05], [0.036, 0.1], [0.012, 0.14], [0, 0.15]], 18), m, [0, 0.9, 0]);
+  return g;
+}
+
 /** framed abstract art: oak frame, linen canvas, arch composition */
 export function wallArt(c?: string) {
   const g = G();

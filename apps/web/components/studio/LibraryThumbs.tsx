@@ -4,14 +4,17 @@
  * (neutral tone mapping, soft key light, image-based fill, contact shadow) on a transparent background,
  * cached as a small data URL (memory + localStorage, versioned) and shown in the Library grid. SVG glyphs
  * stay as the fallback while thumbnails are generated (one per idle slice, requested tiles first).
+ * Items with a detailed GLB model wait for it (fetched once, shared with the canvas); if it fails to load,
+ * the thumbnail shows the procedural model.
  */
 import { useEffect, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { LIBRARY, libById } from "@/lib/scene/library";
 import { setWind, windOn } from "@/lib/scene/vegetation/wind";
+import { glbPending, preloadGlb } from "@/lib/scene/models/glb";
 
-const VERSION = "lt3";
+const VERSION = "lt4";
 const STORE_KEY = `maply.libthumbs.${VERSION}`;
 const PX = 168;
 
@@ -20,6 +23,8 @@ const listeners = new Set<() => void>();
 let version = 0;
 let loaded = false;
 const queue: string[] = [];
+/** GLB-backed tiles waiting for their model */
+const waiting = new Set<string>();
 let busy = false;
 
 interface Rig { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; key: THREE.DirectionalLight; ground: THREE.Mesh; holder: THREE.Group }
@@ -133,6 +138,21 @@ function pump() {
   }
   if (cache.has(next)) { pump(); return; }
   busy = true;
+  const asset = libById(next)?.glb;
+  if (asset && glbPending(asset)) {
+    // render this tile once its GLB has settled (ready or failed); other tiles carry on meanwhile
+    busy = false;
+    if (!waiting.has(next)) {
+      waiting.add(next);
+      void preloadGlb([asset]).then(() => {
+        waiting.delete(next);
+        if (!queue.includes(next)) queue.unshift(next);
+        if (!busy && !idleTimer) pump();
+      });
+    }
+    pump();
+    return;
+  }
   const run = () => {
     try {
       const url = renderThumb(next);

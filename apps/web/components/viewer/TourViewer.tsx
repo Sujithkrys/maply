@@ -7,6 +7,8 @@ import { studio } from "@/lib/i18n/dict/studio";
 import { projectById, type Unit } from "@/lib/mock";
 import { flatGeom, plotGeom, bearingDir } from "@/lib/scene/templates";
 import { walkStartStop, walkStops, type WalkStop } from "@/lib/scene/fit";
+import { glbOf } from "@/lib/scene/library";
+import { preloadGlb } from "@/lib/scene/models/glb";
 import { plotEnvelope } from "@/lib/scene/bylaws";
 import type { SceneDoc } from "@/lib/scene/types";
 import type { CamPreset, CanvasApi, Framing } from "@/components/studio/SceneCanvas";
@@ -129,6 +131,9 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
   bus.current.onFrame = (n) => setStage((s) => Math.max(s, n >= 3 ? 4 : 3));
 
   useEffect(() => { loadStage().then(() => setStage((s) => Math.max(s, 1))).catch(() => {}); }, []);
+  // detailed furniture (Standard / HD): start fetching while the 3D engine chunk downloads; the canvas
+  // shows procedural models until each asset is ready and joins the same in-flight requests
+  useEffect(() => { if (!lite) void preloadGlb(doc.objects.map((o) => glbOf(o.kind, o.color)).filter((x): x is string => !!x)); }, [lite, doc.objects]);
   useEffect(() => { setFsOk(!!document.fullscreenEnabled); const on = () => setFs(!!document.fullscreenElement); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
 
   // eased time of day: the sun travels to the new hour instead of jumping

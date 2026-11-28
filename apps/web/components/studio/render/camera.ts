@@ -62,11 +62,19 @@ export function shotFor(kind: ShotKind, s: Subject, aspect: number, interior: bo
   const y0 = s.y0 ?? 0;
   if (kind === "top") {
     const fov = 30;
-    // exteriors: the subject is the house; widen to the plot (side setbacks + the front yard and gate)
-    const t: Subject = interior ? s : { ...s, w: s.w + 3.2, d: s.d + 6.5, z: s.z + 1.6 };
+    if (interior) {
+      const look: Vec3 = [s.x, y0, s.z];
+      const d = fitDistance(corners({ ...s, h: 0.01 }), look, [0, 1, 0.0001], fov, aspect, 0.86);
+      return { pos: [s.x, y0 + d, s.z + 0.01], look, fov };
+    }
+    // exteriors: the subject is the house; widen to the whole plot (side setbacks, the front yard, gate and
+    // footpath) and tilt a few degrees from the road so the plan keeps a hint of volume
+    const t: Subject = { ...s, w: s.w + 3.6, d: s.d + 8, z: s.z + 2.3 };
     const look: Vec3 = [t.x, y0, t.z];
-    const d = fitDistance(corners({ ...t, h: 0.01 }), look, [0, 1, 0.0001], fov, aspect, interior ? 0.86 : 0.92);
-    return { pos: [t.x, y0 + d, t.z + 0.01], look, fov };
+    const el = 80 * RAD;
+    const dir: Vec3 = [0, Math.sin(el), Math.cos(el)];
+    const d = fitDistance(corners({ ...t, h: Math.min(t.h, 3) }), look, dir, fov, aspect, 0.86);
+    return { pos: [look[0], look[1] + dir[1] * d, look[2] + dir[2] * d], look, fov };
   }
   if (kind === "front") {
     if (interior) {

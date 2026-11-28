@@ -70,7 +70,7 @@ function angLerp(a: number, b: number, t: number) {
   return a + d * t;
 }
 
-export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPins, glideReq, bus, setback, onPin, activePin = null }: {
+export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPins, glideReq, bus, setback, onPin, activePin = null, hud = false }: {
   framing: Framing | null;
   preset: CamPreset;
   camN: number;
@@ -83,6 +83,8 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
   setback: { x: number; z: number; w: number; d: number } | null;
   onPin: (id: string) => void;
   activePin?: string | null;
+  /** full-screen tour with HUD bands: lift the picture so the subject centres in the free area on phones */
+  hud?: boolean;
 }) {
   const { camera, controls, size, invalidate } = useThree();
   const move = useRef<Move | null>(null);
@@ -160,6 +162,18 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
     invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [glideReq]);
+
+  // phones: the chips + Call / WhatsApp take ~200 px at the bottom and the header ~90 px at the top, so shift
+  // the projection centre up by half the difference (framing maths stay untouched)
+  useEffect(() => {
+    const pc = camera as THREE.PerspectiveCamera;
+    const shift = hud && size.width < 760 && !walking ? Math.round((196 - 92) / 2) : 0;
+    if (shift) pc.setViewOffset(size.width, size.height, 0, shift, size.width, size.height);
+    else pc.clearViewOffset();
+    pc.updateProjectionMatrix();
+    invalidate();
+    return () => { pc.clearViewOffset(); pc.updateProjectionMatrix(); };
+  }, [camera, size.width, size.height, hud, walking, invalidate]);
 
   // a drag / pinch cancels any glide or idle orbit (the user is in control)
   useEffect(() => {

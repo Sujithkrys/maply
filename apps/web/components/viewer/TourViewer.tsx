@@ -205,7 +205,7 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
 
   const overlay = (
     <TourLayer framing={framing} preset={cam.preset} camN={cam.n} intro={!introDone} introSec={INTRO_SEC}
-      pins={pins} showPins={showPins} glideReq={glide} bus={bus} setback={unit.kind === "plot" ? setback : null} onPin={onPin} activePin={activePin} />
+      pins={pins} showPins={showPins} glideReq={glide} bus={bus} setback={unit.kind === "plot" ? setback : null} onPin={onPin} activePin={activePin} hud />
   );
   const presets: TourCam[] = unit.kind === "flat" ? ["iso", "front", "top", "walk"] : ["iso", "front", "top"];
   const first = broker.name.split(" ")[0];

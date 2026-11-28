@@ -205,6 +205,9 @@ export function Pipeline({ tier, hd, aoRadius, handle }: {
     patchToneChunk(op);
     gl.toneMapping = THREE.CustomToneMapping;
     gl.toneMappingExposure = 1;
+    // the canvas is opaque (alpha: false) and the sky dome covers it, but render targets cleared with
+    // alpha 1 (contact shadows) showed as a grey slab in Lite: clear with alpha 0
+    gl.setClearAlpha(0);
     invalidate();
   }, [gl, op, invalidate]);
 

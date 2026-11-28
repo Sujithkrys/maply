@@ -300,8 +300,8 @@
   -webkit-mask-image: linear-gradient(160deg, #000 0%, transparent 70%);
 }
 
-.pTitle { font: 700 28px/1.1 var(--font-serif-accent); letter-spacing: -0.025em; color: var(--sand-200); }
-.pFlourish { display: block; margin-top: 2px; font: italic 400 25px/1.15 var(--font-serif-accent); letter-spacing: -0.015em; color: var(--sand-500); }
+.pTitle { font: 600 28px/1.15 var(--font-display); letter-spacing: -0.035em; color: var(--sand-200); }
+.pFlourish { display: block; margin-top: 4px; font: 400 25px/1.2 var(--font-display); letter-spacing: -0.03em; color: var(--sand-500); }
 .pLead { margin-top: 14px; font: var(--ui-sm); color: color-mix(in srgb, var(--sand-200) 70%, transparent); max-width: 380px; text-wrap: pretty; }
 .pLabel { margin-top: 24px; font: var(--label-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--sand-500); }
 

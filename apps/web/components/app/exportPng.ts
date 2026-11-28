@@ -66,7 +66,7 @@ export async function svgToPng(svg: SVGSVGElement, filename: string, footer?: Fo
       });
       if (footer.note) {
         ctx.fillStyle = muted;
-        ctx.font = "italic 400 9px system-ui, sans-serif";
+        ctx.font = "400 9px system-ui, sans-serif";
         ctx.fillText(footer.note, 16, y + 2, w - 32);
       }
     }

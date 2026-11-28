@@ -64,7 +64,6 @@
   --font-display: "Sora", "Noto Sans Telugu", "Noto Sans Devanagari", ui-sans-serif, sans-serif;
   --font-ui: "DM Sans", "Noto Sans Telugu", "Noto Sans Devanagari", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --font-serif-accent: ui-serif, Georgia, serif; /* login side-panel flourish */
 
   /* Type scale (measured) */
   --display-xl: 600 60px/1.05 var(--font-display);  --display-xl-ls: -0.04em;   /* hero h1 */

@@ -25,7 +25,7 @@
 | Eyebrow | JetBrains Mono | 12 / 18 | 400 | +0.24px | UPPERCASE. Okara precedes it with a 6px black square; maply drops it (house rule: no dot before any label) |
 | Mono label | JetBrains Mono | 11 / 16.5 | 500 | +0.66px | UPPERCASE: "SOCIAL", "TOOLS" |
 | Badge | JetBrains Mono | 10.5 | 400 | +0.63px | UPPERCASE white on #16171A pill |
-| Login flourish | ui-serif | 26 | 700 | −0.65px | "AI CMO" with an italic "for growth" |
+| Login flourish | ui-serif | 26 | 700 | −0.65px | "AI CMO" with an italic "for growth" (Okara only; maply does NOT use serif or italic type, founder decision 28 Nov 2026: Sora for display) |
 
 ### Colour
 | Token | Value | Use |

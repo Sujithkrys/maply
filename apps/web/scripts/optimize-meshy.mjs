@@ -1,10 +1,15 @@
 /**
- * Optimise the Meshy community (CC0) furniture/plant GLBs into web-ready library assets.
+ * Optimise the Meshy community (CC0) furniture/plant/outdoor GLBs into web-ready library assets.
  *
- *   node scripts/optimize-meshy.mjs [--in <raw dir>] [--out <dir>] [--only id1,id2]
+ *   node scripts/optimize-meshy.mjs [--in <raw dir>] [--in-outdoor <raw dir>] [--out <dir>] [--meta <file>] [--only id1,id2]
  *
- * Defaults: --in  <repo>/../maply-raw/meshy   (raw downloads + manifest.json, never committed)
- *           --out apps/web/public/models/meshy
+ * Defaults: --in         <repo>/../maply-raw/meshy           (interior raw downloads + manifest.json, never committed)
+ *           --in-outdoor <repo>/../maply-raw/meshy-outdoor   (outdoor raw downloads + manifest.json, never committed)
+ *           --out        apps/web/public/models/meshy
+ *           --meta       lib/scene/models/meshy-meta.ts, or <out>/meshy-meta.ts when --out is not the default
+ * Each asset names its raw set (`src`, default 'interior'). manifest.json, CREDITS.md and meshy-meta.ts are merged:
+ * assets that are skipped (--only) or whose raw set is not on disk keep their previous entry, and entries for ids no
+ * longer in ASSETS are kept at the end, so a partial run never drops an asset.
  *
  * Per asset: weld + dedup -> bake orientation/scale/floor/centre into the vertices (library
  * contract: metres, front faces +Z, origin at floor centre) -> attribute-aware meshoptimizer
@@ -37,10 +42,16 @@ const repoRoot = path.resolve(webRoot, '..', '..');
 
 const args = process.argv.slice(2);
 const arg = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const IN_DIR = path.resolve(arg('--in', path.join(repoRoot, '..', 'maply-raw', 'meshy')));
-const OUT_DIR = path.resolve(arg('--out', path.join(webRoot, 'public', 'models', 'meshy')));
+/** raw download folders per asset set (each holds the GLBs plus a manifest.json with id, file, title, creator, url) */
+const IN_DIRS = {
+  interior: path.resolve(arg('--in', path.join(repoRoot, '..', 'maply-raw', 'meshy'))),
+  outdoor: path.resolve(arg('--in-outdoor', path.join(repoRoot, '..', 'maply-raw', 'meshy-outdoor'))),
+};
+const DEFAULT_OUT = path.join(webRoot, 'public', 'models', 'meshy');
+const OUT_DIR = path.resolve(arg('--out', DEFAULT_OUT));
 const ONLY = arg('--only', '') ? new Set(arg('--only', '').split(',')) : null;
-const META_TS = path.join(webRoot, 'lib', 'scene', 'models', 'meshy-meta.ts');
+const META_TS = path.resolve(arg('--meta', OUT_DIR === path.resolve(DEFAULT_OUT)
+  ? path.join(webRoot, 'lib', 'scene', 'models', 'meshy-meta.ts') : path.join(OUT_DIR, 'meshy-meta.ts')));
 /** max texture size in the GLB (Standard tier), the HD base colour sidecar, and metallic-roughness maps */
 const TEX_PX = 512, HD_PX = 1024, MR_PX = 256;
 /** a metallic-roughness map whose roughness and metalness vary less than this (std dev, 0..1) becomes factors */
@@ -51,8 +62,10 @@ const MR_FLAT = 0.05;
  * fit: which real-world dimension (w = x, d = z, h = y, metres) the uniform scale is solved for.
  * rotY: radians about +Y baked into the vertices before fitting so the front faces +Z. The furniture
  *      and plants already face +Z; the lamp is turned so its handle loop points to the back.
+ * src: raw set the asset comes from ('interior', the default, or 'outdoor'; see IN_DIRS).
  * tris: triangle budget for the simplifier (sources at or under budget are left alone).
- * simplify: { permissive, uvWeight } lets meshoptimizer collapse across UV seams (UVs weighted as
+ * keep: false marks an asset that failed visual review (still built, so its record and numbers stay reproducible).
+ * simplify: { permissive, uvWeight, maxError } lets meshoptimizer collapse across UV seams (UVs weighted as
  *      attributes so the texture does not smear); only for sources whose
  *      fragmented texture atlas otherwise blocks reaching the budget (checked visually).
  * mat: material fixes. rough/metal: constant factors (texture dropped when `dropMR`).
@@ -89,6 +102,64 @@ const ASSETS = [
   { id: 'lamp-brass-diya-stand', category: 'lamp', fit: { h: 1.05 }, rotY: Math.PI / 2, tris: 15000,
     mat: { metal: 1, metalMap: 1, roughMap: { mean: 0.35, spread: 0.6 } },
     notes: 'Tiered brass lamp (source title "Aarti diya"): it has a curved handle loop at the base, so it is really a hand-held aarti lamp scaled up to a 1.05 m standing vilakku. Rotated 90 degrees about Y (baked) so the handle points to the back (-Z, wall side). Metallic 1 from source; roughness remapped from ~0.24 to brass ~0.35.' },
+
+  // Outdoor set (raw folder maply-raw/meshy-outdoor, src: 'outdoor'). Seen from a distance on plots, often several
+  // per scene, so the triangle budgets are lower than for the interior pieces. Every raw model already faced +Z
+  // (checked from four sides), so none needs a baked rotation. All are one opaque, double-sided material; foliage
+  // is real geometry (no alpha cutout), and double-sidedness is kept so single-sheet leaves render from both sides.
+  // Most sources are 270k-840k triangles with fragmented UV atlases, so they need the permissive simplifier with a
+  // strong UV weight (16; at 1 the canopy and bench slats picked up dark texture specks).
+  { id: 'garden-fountain', src: 'outdoor', category: 'fountain', fit: { h: 1.5 }, tris: 10000,
+    mat: { metal: 0, rough: 0.9 },
+    notes: 'Three-tier cream stone fountain, round basin 1.34 m across, 1.5 m high. Base colour carries weathering (dark streaks at the basin foot). Stone: metallic 0, roughness 0.9.' },
+  { id: 'terrace-lounge-set', src: 'outdoor', category: 'seating', fit: { h: 0.8 }, tris: 16000,
+    mat: { metal: 0, rough: 0.9 },
+    notes: 'Low L-shaped floor-seating set (majlis / baithak): black base cushions, mustard and patterned back cushions, black low table, floor cushions on a rug at the open (+Z) side. 2.5 x 2.4 m, 0.8 m to the top of the back cushions. Cushion prints are soft close up and the set reads dark: use on terraces, seen from a distance. Fabric roughness 0.9.' },
+  { id: 'birdbath', src: 'outdoor', category: 'decor', fit: { h: 0.85 }, tris: 6000, simplify: { permissive: true, uvWeight: 16, maxError: 0.3 },
+    mat: { metal: 0, rough: 0.9 },
+    notes: 'Stone birdbath: scalloped white bowl with painted water and a small bird finial on a grey carved pedestal. The bowl is wide for its height (1.12 m across at 0.85 m), so it reads as a small garden basin. Stone roughness 0.9.' },
+  { id: 'planter-flowers', src: 'outdoor', category: 'planter', fit: { w: 1.1 }, tris: 14000, simplify: { permissive: true, uvWeight: 32, maxError: 0.3 },
+    mat: { metal: 0, rough: 0.75 }, keep: false,
+    notes: 'REJECTED. Pine planter box of mixed flowers. The 82k-triangle source is thousands of tiny UV islands (flowers and leaves): seam-preserving simplification stalls at 30k triangles (730 KB), and the permissive simplifier at the 8k-14k decor budget smears flower texture across the box sides and turns petals into spikes. Use the procedural planter.' },
+  { id: 'patio-umbrella', src: 'outdoor', category: 'shade', fit: { h: 2.5 }, tris: 8000, simplify: { permissive: true, uvWeight: 16, maxError: 0.3 },
+    mat: { metal: 0, roughMap: { mean: 0.85, spread: 0.6 }, dropNormal: true },
+    notes: 'Square red market parasol (source title says blue; the canopy is red), 1.96 m canopy, 2.5 m high, black pole on a round weighted base. Flat source normal map stripped; metallic ~0 in the source (map dropped for factors); canvas roughness raised from ~0.36 to 0.85.' },
+  { id: 'garden-bench', src: 'outdoor', category: 'seating', fit: { h: 0.8 }, tris: 10000, simplify: { permissive: true, uvWeight: 16, maxError: 0.3 },
+    mat: { metalMap: 1, roughMap: { mean: 0.72, spread: 0.6 }, dropNormal: true, keepMR: true },
+    notes: 'Park bench: orange-oiled wooden slats on cast-iron ends, seat facing +Z. Scaled for a 0.8 m backrest, which makes it 2.12 m long (the source has three-seater proportions; uniform scale keeps them). Flat normal map stripped; metallic map kept so the iron ends stay metal; roughness remapped to ~0.72.' },
+  { id: 'bicycle', src: 'outdoor', category: 'vehicle', fit: { w: 1.75 }, tris: 15000, simplify: { permissive: true, uvWeight: 16, maxError: 0.3 },
+    mat: { metalMap: 1, roughMap: { mean: 0.5, spread: 0.8 }, dropNormal: true, keepMR: true },
+    notes: 'Black Edwardian ladies bicycle with a wicker front basket, 1.75 m long along x, 1.02 m high; its side faces +Z. Spokes survive as geometry at 15k. Flat normal map stripped; metallic map kept (frame and rims metal, basket and saddle not); roughness ~0.38 raised to ~0.5.' },
+  { id: 'stone-lantern', src: 'outdoor', category: 'decor', fit: { h: 1.15 }, tris: 6000,
+    mat: { metal: 0, rough: 0.9 },
+    notes: 'Japanese toro stone lantern in mossy grey-green stone, 1.15 m high, 0.56 m base; the light-box opening faces +Z. Source is 2.9k triangles (not simplified). Stone roughness 0.9.' },
+  { id: 'kids-swing-set', src: 'outdoor', category: 'play', fit: { h: 2.15 }, tris: 8000, simplify: { permissive: true, uvWeight: 16, maxError: 0.3 },
+    mat: { metal: 0, roughMap: { mean: 0.5, spread: 0.6 }, dropEmissive: true },
+    notes: 'Red painted steel A-frame swing with two seats on chains, 2.22 m wide, 2.15 m high; seats face +Z. Emissive map stripped; painted metal treated as dielectric (metallic 0) with roughness ~0.5.' },
+  { id: 'banana-plant', src: 'outdoor', category: 'plant', fit: { h: 3.0 }, tris: 10000, simplify: { permissive: true, uvWeight: 16, maxError: 0.3 },
+    mat: { metal: 0, roughMap: { mean: 0.65, spread: 0.6 }, dropEmissive: true },
+    notes: 'Clump of large paddle leaves on upright stalks, 3 m high, 1.9 x 2.1 m spread. It has no banana pseudostem trunk, so it reads more like a giant bird of paradise (Strelitzia nicolai) or heliconia clump than a banana tree. Bright yellow-green base colour: tone it down at runtime. Emissive stripped; metallic 0; leaf roughness ~0.65.' },
+  { id: 'coconut-palm', src: 'outdoor', category: 'tree', fit: { h: 8 }, tris: 12000,
+    mat: { metal: 0, roughMap: { mean: 0.68, spread: 0.6 }, dropEmissive: true },
+    notes: 'Coconut palm, 8 m high with a gently curved ringed trunk and a 4.2 m crown with coconuts. Stylised (chunky serrated fronds, saturated green), but the silhouette reads as a coconut palm at plot distance. Source 21k triangles, fronds kept readable at 12k. Emissive stripped; metallic 0; roughness ~0.68.' },
+  { id: 'tropical-planting', src: 'outdoor', category: 'plant', fit: { w: 1.6 }, tris: 20000, simplify: { permissive: true, uvWeight: 4, maxError: 0.3 },
+    mat: { metal: 0, roughMap: { mean: 0.68, spread: 0.6 }, dropEmissive: true }, keep: false,
+    notes: 'REJECTED. Dense planting bed (areca palms, monstera, ficus, ferns) on a dark soil slab, 1.6 x 1.3 m, 1.8 m high. The source is 838k triangles with 4096 px maps; at the 20k budget (2.4%) the palm fronds shred into a few strips and the monstera and ficus leaves crumple into faceted, texture-smeared shapes. Build beds from individual plants instead.' },
+  { id: 'gazebo', src: 'outdoor', category: 'structure', fit: { h: 3.3 }, tris: 16000,
+    mat: { metal: 0, rough: 0.75 },
+    notes: 'Open rustic gazebo of whitewashed round logs on a plank deck, hipped plank roof, 3.0 x 3.0 m, 3.3 m high; the same from all four sides. Weathered grey-white rather than painted white. Wood roughness 0.75.' },
+  { id: 'pergola-dining', src: 'outdoor', category: 'structure', fit: { w: 3.0 }, tris: 18000,
+    mat: { metal: 0, rough: 0.78 },
+    notes: 'Dark-stained timber pergola with lattice ends and rafters, a square table and two chairs (not benches) under it, 3.0 x 1.85 m, 2.6 m high. The open long side faces +Z. Wood roughness 0.78.' },
+  { id: 'terracotta-pot', src: 'outdoor', category: 'planter', fit: { h: 0.7 }, tris: 5000,
+    mat: { metal: 0, roughMap: { mean: 0.9, spread: 0.5 }, dropEmissive: true },
+    notes: 'Large round terracotta pot with a rolled rim and a moulded diamond band, 0.69 m across, 0.7 m high, open and empty. Emissive stripped; metallic 0; roughness raised from ~0.46 to terracotta 0.9.' },
+  { id: 'rope-hammock', src: 'outdoor', category: 'seating', fit: { w: 3.5 }, tris: 12000,
+    mat: { metal: 0, roughMap: { mean: 0.9, spread: 0.5 }, dropEmissive: true }, keep: false,
+    notes: 'REJECTED for the library. Rope-net hammock with spreader bars and end ropes, 3.4 m long, and nothing to hang from: no stand or posts. On the floor-origin contract its sag touches the ground and the ropes end in mid-air 1.5 m up. Geometry and texture survive simplification well, so it could come back with a stand or tree anchors.' },
+  { id: 'jhula', src: 'outdoor', category: 'seating', fit: { h: 2.3 }, tris: 15000,
+    mat: { metal: 0, rough: 0.7 }, keep: false,
+    notes: 'REJECTED. Carved canopy with a red-cushioned seat, 2.46 x 1.52 m, 2.3 m high (it has its own frame). The seat is a fixed bench on the plinth (no chains or hanging rods), so it is not really a swing, and the carving is melted into soft blobs in a saturated orange-red that reads as painted plastic rather than teak. Not simplified (10k source triangles).' },
 ];
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
@@ -288,17 +359,30 @@ function sizeOf(doc) { const b = getBounds(doc.getRoot().listScenes()[0]); retur
 async function main() {
   await MeshoptSimplifier.ready; await MeshoptEncoder.ready;
   const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8').replace(/^﻿/, ''));
-  const srcManifest = readJson(path.join(IN_DIR, 'manifest.json'));
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const manifestPath = path.join(OUT_DIR, 'manifest.json');
   const prev = fs.existsSync(manifestPath) ? readJson(manifestPath) : [];
+  const srcManifests = {};
+  const sourceOf = (set) => {
+    if (!(set in srcManifests)) {
+      const f = path.join(IN_DIRS[set], 'manifest.json');
+      srcManifests[set] = fs.existsSync(f) ? readJson(f) : null;
+      if (!srcManifests[set]) console.warn(`raw set '${set}' not found at ${IN_DIRS[set]}: keeping its previous outputs`);
+    }
+    return srcManifests[set];
+  };
   const out = [];
   for (const cfg of ASSETS) {
+    const set = cfg.src || 'interior';
+    if (!IN_DIRS[set]) throw new Error(`${cfg.id}: unknown raw set '${set}'`);
+    const keepPrev = () => { const p = prev.find(e => e.id === cfg.id); if (p) out.push(p); };
+    if (ONLY && !ONLY.has(cfg.id)) { keepPrev(); continue; }
+    const srcManifest = sourceOf(set);
+    if (!srcManifest) { keepPrev(); continue; }
     const src = srcManifest.find(s => s.id === cfg.id);
-    if (!src) throw new Error(`missing ${cfg.id} in source manifest`);
-    if (ONLY && !ONLY.has(cfg.id)) { const p = prev.find(e => e.id === cfg.id); if (p) out.push(p); continue; }
+    if (!src) throw new Error(`missing ${cfg.id} in the ${set} source manifest`);
     const t0 = Date.now();
-    const doc = await io.read(path.join(IN_DIR, src.file));
+    const doc = await io.read(path.join(IN_DIRS[set], src.file));
     const log = {};
     await doc.transform(dedup(), weld());
     // 1. orientation + real-world size + floor/centre, baked into vertices
@@ -333,11 +417,16 @@ async function main() {
       keep: cfg.keep !== false, notes: cfg.notes,
       v, mean, hd: hdEntry,
     };
+    // outdoor entries also record their raw set and download date (interior entries keep their original shape)
+    if (set !== 'interior') Object.assign(entry, { set, downloaded: src.downloaded || null });
     out.push(entry);
     console.log(JSON.stringify({ id: cfg.id, v, hdBytes: hdEntry?.bytes, scale: +scale.toFixed(4), rawSize: [raw.w, raw.d, raw.h].map(v => +v.toFixed(3)), size: entry.size, floorY: +b.min[1].toFixed(4), centre: [+((b.min[0] + b.max[0]) / 2).toFixed(4), +((b.min[2] + b.max[2]) / 2).toFixed(4)], tris: entry.tris, simplifyError: +log.simplify.error.toFixed(5), bytes, srcBytes: src.bytes, mr: log.mr, material: log.material, ms: Date.now() - t0 }));
   }
+  // never clobber: entries for ids that are no longer in ASSETS stay (at the end) until removed by hand
+  for (const p of prev) if (!ASSETS.some(a => a.id === p.id)) { console.warn(`keeping manifest entry ${p.id} (not in ASSETS)`); out.push(p); }
   fs.writeFileSync(manifestPath, JSON.stringify(out, null, 2) + '\n');
   const meta = Object.fromEntries(out.map((e) => [e.file, { v: e.v, mean: e.mean, ...(e.hd ? { hd: `${e.hd.file}?v=${e.hd.v}` } : {}) }]));
+  fs.mkdirSync(path.dirname(META_TS), { recursive: true });
   fs.writeFileSync(META_TS, [
     '/**',
     ' * GENERATED by apps/web/scripts/optimize-meshy.mjs: do not edit by hand.',
@@ -349,7 +438,7 @@ async function main() {
     `export const MESHY_META: Record<string, MeshyMeta> = ${JSON.stringify(meta, null, 2)};`,
     '',
   ].join('\n'));
-  const rows = out.map(e => `| ${e.id} | ${e.title.replace(/\|/g, '/')} | ${e.creator} | ${e.url} | CC0 1.0 | 2026-11-28 |`);
+  const rows = out.map(e => `| ${e.id} | ${e.title.replace(/\|/g, '/')} | ${e.creator} | ${e.url} | CC0 1.0 | ${e.downloaded || '2026-11-28'} |`);
   fs.writeFileSync(path.join(OUT_DIR, 'CREDITS.md'), [
     '# Meshy community models',
     '',

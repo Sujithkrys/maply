@@ -13,7 +13,7 @@ import type { WalkStop } from "@/lib/scene/fit";
 import { setWind } from "@/lib/scene/vegetation/wind";
 import { applyMetricUV, mergeStatic, setMaxAnisotropy, setRenderState, textureMemoryMB, textureReport } from "@/lib/scene/materials";
 import { SunRig, SKY_LAYER } from "./SunRig";
-import { lookAt } from "./render/look";
+import { interiorLook, lookAt } from "./render/look";
 import { HtmlLabel } from "./render/HtmlLabel";
 import { Pipeline, toneMode, type PipelineHandle } from "./render/Pipeline";
 import { ToneMappingMode } from "postprocessing";
@@ -100,10 +100,14 @@ function CameraRig({ cam, framing, walkAt, userMoved }: { cam: Props["cam"]; fra
   useEffect(() => {
     if (cam.preset === "walk" && walkAt) {
       const look = new THREE.Vector3(walkAt.x, EYE - 0.05, walkAt.z);
-      // keep the heading of the move (or face the balcony side when starting)
+      // keep the heading of the move; coming down from the overview, face the stop's own heading
+      // (the walk start looks into the living / dining area) or else the balcony side (+Z)
       const from = new THREE.Vector3(camera.position.x, 0, camera.position.z);
       const dir = new THREE.Vector3(walkAt.x, 0, walkAt.z).sub(from);
-      if (dir.lengthSq() < 0.04 || camera.position.y > EYE + 1) dir.set(0, 0, 1);
+      if (dir.lengthSq() < 0.04 || camera.position.y > EYE + 1) {
+        if (walkAt.heading) dir.set(walkAt.heading[0], 0, walkAt.heading[1]);
+        else dir.set(0, 0, 1);
+      }
       dir.normalize();
       anim.current = { to: new THREE.Vector3(walkAt.x - dir.x * 0.3, EYE, walkAt.z - dir.z * 0.3), look, fov: WALK_FOV, t: 0 };
     } else if (cam.preset !== "walk") {
@@ -404,7 +408,8 @@ function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: 
     }
   });
   const lamps = ((group.userData.lamps as Vec3[] | undefined) ?? []).slice();
-  if (template === "empty-plot") return { subject: { x: 0, z: 0, w: g.W, d: g.D, h: 1.6 }, interior: false, lamps };
+  const plot = { x: 0, z: 0, w: g.W, d: g.D };
+  if (template === "empty-plot") return { subject: { x: 0, z: 0, w: g.W, d: g.D, h: 1.6, plot }, interior: false, lamps };
   // builders merge by material, so mesh bounds span the whole street: measure the house height
   // with a few vertical rays over its footprint instead
   const ray = new THREE.Raycaster();
@@ -431,7 +436,7 @@ function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: 
   // the plot builder knows its context (low lots either side, the corner road): it names the hero side
   const side = (group.userData.heroSide as 1 | -1 | undefined) ?? (hr > hl + 0.8 ? -1 : 1);
   // hero subject = the house itself (spec: it fills ~55-65% of the frame)
-  return { subject: { x: H.x, z: H.z, w: H.w, d: H.d, h: Math.min(16, top + 0.3), side }, interior: false, lamps };
+  return { subject: { x: H.x, z: H.z, w: H.w, d: H.d, h: Math.min(16, top + 0.3), side, plot }, interior: false, lamps };
 }
 
 function Template({ unit, doc, dollhouse, onFraming }: { unit: Unit; doc: SceneDoc; dollhouse: boolean; onFraming: (f: Framing) => void }) {
@@ -576,14 +581,15 @@ function ShadowBake({ lite, deps }: { lite: boolean; deps: string }) {
   return null;
 }
 
-/** main camera also sees the sky layer; renderer gets tone mapping + texture anisotropy; dev stats on window */
+const DEV = process.env.NODE_ENV !== "production";
+/** main camera also sees the sky layer; renderer gets tone mapping + texture anisotropy; dev stats on window (dev builds only) */
 function Setup() {
   const { camera, gl, scene } = useThree();
   const n = useRef(0);
-  useEffect(() => { (window as unknown as { __maplyScene?: THREE.Scene }).__maplyScene = scene; }, [scene]);
+  useEffect(() => { if (DEV) (window as unknown as { __maplyScene?: THREE.Scene }).__maplyScene = scene; }, [scene]);
   useFrame(() => gl.info.reset(), -10);
   useFrame(() => {
-    if (++n.current % 30 !== 1) return;
+    if (!DEV || ++n.current % 30 !== 1) return;
     const i = gl.info.render;
     (window as unknown as { __maplyStats?: object }).__maplyStats = { calls: i.calls, triangles: i.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, textureMB: textureMemoryMB(), texReport: textureReport() };
   }, 4);
@@ -614,7 +620,8 @@ export default function SceneCanvas(p: Props) {
   const setHd = useCallback((v: boolean) => { setHdState(v); onHdChange?.(v); }, [onHdChange]);
   const dragAt = useRef(0);
   const walking = p.cam.preset === "walk";
-  const look = useMemo(() => lookAt(p.sun.alt), [p.sun.alt]);
+  // flats: the dollhouse and walk keep golden hour's low light but not its amber cast
+  const look = useMemo(() => (unit.kind === "flat" ? interiorLook(lookAt(p.sun.alt)) : lookAt(p.sun.alt)), [p.sun.alt, unit.kind]);
   const tier = lite ? "lite" : "standard";
   useEffect(() => { setRenderState({ tier, night: look.night }); }, [tier, look.night]);
 

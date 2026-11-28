@@ -29,7 +29,7 @@ export default function LivePreview({ unit, doc, hour, month, onShown, onStill, 
     }, stopAfterStill ? 600 : 1500);
   };
   const isReal = (f: Framing) => (unit.kind === "flat" ? f.subject.h < 2 : Array.isArray(f.lamps));
-  const overlay = <TourLayer framing={framing} preset="iso" camN={0} intro={false} introSec={0} pins={[]} showPins={false} glideReq={null} bus={bus} setback={null} onPin={() => {}} />;
+  const overlay = <TourLayer framing={framing} preset="iso" camN={0} intro={false} introSec={0} pins={[]} showPins={false} glideReq={null} bus={bus} onPin={() => {}} />;
   return (
     <span className={v.live} aria-hidden="true">
       <ViewerStage unit={unit} doc={doc} lite hour={hour} month={month} cam={cam} walk={NO_WALK} apiRef={apiRef} overlay={overlay}

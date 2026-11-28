@@ -2,6 +2,16 @@
 import type { Unit } from "@/lib/mock";
 import { duskHour, sunAt, sunDir } from "@/lib/scene/sun";
 
+/**
+ * How well the sun lights a plot's road-facing front (scene +Z) at an hour: the front component of the sun
+ * direction, 1 = straight on, 0 = grazing, < 0 = backlit (the fill card takes over, render/SunRig.tsx).
+ */
+export function frontLight(unit: Unit, lat: number, lng: number, month: number, hour: number) {
+  const p = sunAt(lat, lng, { hour, month });
+  if (p.altDeg < 1) return -2;
+  return sunDir(unit, p)[2];
+}
+
 /** the daytime hour (IST) that puts the most sun on a plot's road-facing front; 10:00 otherwise */
 export function heroHour(unit: Unit, lat: number, lng: number, month: number) {
   if (unit.kind !== "plot") return 10;
@@ -14,6 +24,25 @@ export function heroHour(unit: Unit, lat: number, lng: number, month: number) {
     if (sc > score) { score = sc; best = h; }
   }
   return score > 0.15 ? best : 10;
+}
+
+/**
+ * The best-lit morning hour for a plot (the "Morning" chip): of 7:30-11:30, the hour that puts the most sun on
+ * the front with the sun at least ~24 degrees up (a true morning look, not an early golden hour). A front that faces away from the sun all morning gets the
+ * hour with the most raking side light (least backlit) instead of a flat, fully backlit 9:30.
+ */
+export function morningHour(unit: Unit, lat: number, lng: number, month: number) {
+  if (unit.kind !== "plot") return 10;
+  let best = 9.5, score = -Infinity;
+  for (let h = 7.5; h <= 11.5; h += 0.25) {
+    const p = sunAt(lat, lng, { hour: h, month });
+    // a real morning light (blue sky, neutral-warm sun): low suns read as golden hour
+    if (p.altDeg < 24) continue;
+    // front light first; a slightly higher sun breaks ties (crisper, less amber)
+    const sc = sunDir(unit, p)[2] + 0.04 * Math.min(1, (p.altDeg - 24) / 30);
+    if (sc > score + 1e-6) { score = sc; best = h; }
+  }
+  return best;
 }
 
 /** late-afternoon hour with the sun ~6 degrees up (warm, long shadows) */

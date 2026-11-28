@@ -56,7 +56,11 @@ export function wallClashes(unit: Unit, objects: SceneObject[], walls = worldWal
   return out;
 }
 
-export interface WalkStop { id: string; kind: RoomKind; x: number; z: number; label: string }
+export interface WalkStop {
+  id: string; kind: RoomKind; x: number; z: number; label: string;
+  /** world XZ direction to face when the walk starts here (from the overview) */
+  heading?: [number, number];
+}
 
 /** One stop per room (centre), skipping tiny service rooms. */
 export function walkStops(unit: Unit): WalkStop[] {
@@ -76,4 +80,33 @@ export function firstStop(unit: Unit, stops: WalkStop[]) {
   const f = flatGeom(unit);
   const [ex, ez] = f.toWorld(f.plan.entry.x, f.plan.entry.y);
   return stops.reduce((best, s) => (Math.hypot(s.x - ex, s.z - ez) < Math.hypot(best.x - ex, best.z - ez) ? s : best), stops[0]);
+}
+
+/**
+ * Where a client's walk begins in a flat: standing at eye level in the living room's balcony-side corner
+ * farthest from the dining, looking diagonally across the living room into the dining area, so the room
+ * reads end to end (sofa and rug, TV wall, the opening to the dining) and the view is never against a wall
+ * or from behind the sofa. Other units (or plans without a living room) start at the room nearest the door.
+ */
+export function walkStartStop(unit: Unit, stops: WalkStop[]): WalkStop | null {
+  const liv = stops.find((s) => s.kind === "living");
+  if (unit.kind !== "flat" || !liv) return firstStop(unit, stops);
+  const f = flatGeom(unit);
+  const L = f.plan.rooms.find((r) => r.kind === "living");
+  if (!L) return liv;
+  const D = f.plan.rooms.find((r) => r.kind === "dining");
+  // plan coordinates (x right, y down; the balcony / facing side is the top edge, y = L.y)
+  const goal: [number, number] = D ? [D.x + D.w / 2, D.y + D.h / 2] : [L.x + L.w, L.y + L.h];
+  const inset = Math.min(0.75, L.w / 4), back = Math.min(0.6, L.h / 4);
+  const cands: [number, number][] = [[L.x + inset, L.y + back], [L.x + L.w - inset, L.y + back]];
+  const far = (p: [number, number]) => Math.hypot(p[0] - goal[0], p[1] - goal[1]);
+  const pick = far(cands[0]) >= far(cands[1]) ? cands[0] : cands[1];
+  // aim a little short of the dining centre: the living room fills most of the frame, the dining shows beyond
+  const aim: [number, number] = [pick[0] + (goal[0] - pick[0]) * 0.8, pick[1] + (goal[1] - pick[1]) * 0.8];
+  const [px, pz] = f.toWorld(pick[0], pick[1]);
+  const [ax, az] = f.toWorld(aim[0], aim[1]);
+  const n = Math.hypot(ax - px, az - pz) || 1;
+  const heading: [number, number] = [(ax - px) / n, (az - pz) / n];
+  // the studio rig stands 0.3 m behind the stop point, looking through it along the heading
+  return { ...liv, x: px + heading[0] * 0.3, z: pz + heading[1] * 0.3, heading };
 }

@@ -11,6 +11,8 @@ export interface Subject {
   y0?: number;
   /** hero side: 1 = from the front-right, -1 = front-left (the side with lower neighbours) */
   side?: number;
+  /** exteriors: the whole plot (centre + size, ground level), framed by the Top view */
+  plot?: { x: number; z: number; w: number; d: number };
 }
 export interface Shot { pos: Vec3; look: Vec3; fov: number }
 export type ShotKind = "iso" | "front" | "top";
@@ -18,7 +20,7 @@ export type ShotKind = "iso" | "front" | "top";
 const RAD = Math.PI / 180;
 
 /** distance at which a box (corner list) fits `fill` of the frame from direction `dir` */
-function fitDistance(corners: Vec3[], look: Vec3, dir: Vec3, fovDeg: number, aspect: number, fill: number) {
+function fitDistance(corners: Vec3[], look: Vec3, dir: Vec3, fovDeg: number, aspect: number, fill: number, fillY = fill) {
   // camera basis
   const f: Vec3 = [-dir[0], -dir[1], -dir[2]];
   let r: Vec3 = [f[2], 0, -f[0]]; // f x up (up = Y), points right
@@ -33,7 +35,7 @@ function fitDistance(corners: Vec3[], look: Vec3, dir: Vec3, fovDeg: number, asp
     const y = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
     const z = p[0] * f[0] + p[1] * f[1] + p[2] * f[2]; // towards the camera is negative f
     // depth = dist + z; projected |x| / depth <= th * fill
-    need = Math.max(need, Math.abs(x) / (th * fill) - z, Math.abs(y) / (tv * fill) - z);
+    need = Math.max(need, Math.abs(x) / (th * fill) - z, Math.abs(y) / (tv * fillY) - z);
   }
   return need;
 }
@@ -67,13 +69,17 @@ export function shotFor(kind: ShotKind, s: Subject, aspect: number, interior: bo
       const d = fitDistance(corners({ ...s, h: 0.01 }), look, [0, 1, 0.0001], fov, aspect, 0.86);
       return { pos: [s.x, y0 + d, s.z + 0.01], look, fov };
     }
-    // exteriors: the subject is the house; widen to the whole plot (side setbacks, the front yard, gate and
-    // footpath) and tilt a few degrees from the road so the plan keeps a hint of volume
-    const t: Subject = { ...s, w: s.w + 3.6, d: s.d + 8, z: s.z + 2.3 };
+    // exteriors: a true, centred top-down plan of the whole plot (compound wall to compound wall, plus a strip of
+    // footpath), road at the bottom. Portrait phones keep the chips / Call bar clear: the plot fits ~62% of the
+    // height (the tour shifts the projection centre into the free band) and ~92% of the width.
+    const P = s.plot ?? { x: s.x, z: s.z + 2.3, w: s.w + 3.6, d: s.d + 8 };
+    const t: Subject = { x: P.x, z: P.z + 0.6, w: P.w + 1, d: P.d + 1.4, h: 0 };
     const look: Vec3 = [t.x, y0, t.z];
-    const el = 80 * RAD;
-    const dir: Vec3 = [0, Math.sin(el), Math.cos(el)];
-    const d = fitDistance(corners({ ...t, h: Math.min(t.h, 3) }), look, dir, fov, aspect, 0.86);
+    // a hair off vertical keeps the orbit controls' up vector stable (road side at the bottom of the frame)
+    const dir: Vec3 = [0, 1, 0.004];
+    const fx = aspect < 0.7 ? 0.92 : 0.84, fy = aspect < 0.7 ? 0.62 : aspect < 1 ? 0.74 : 0.8;
+    const pts = [...corners(t), ...corners(s)];
+    const d = fitDistance(pts, look, dir, fov, aspect, fx, fy);
     return { pos: [look[0], look[1] + dir[1] * d, look[2] + dir[2] * d], look, fov };
   }
   if (kind === "front") {

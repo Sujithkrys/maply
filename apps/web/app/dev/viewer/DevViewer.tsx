@@ -25,14 +25,16 @@ export default function DevViewer() {
   if (!q) return null;
   if (!unit || !doc) return <p style={{ padding: 24 }}>Unknown unit. Use ?unit=sunrise-meadows~42</p>;
   const time = q.get("time");
-  const mood: Mood = time === "golden" || time === "night" ? time : "morning";
+  // no time= opens in the tour's own best-lit mood, no labels= in its own default (phones: plot + facing pins)
+  const mood: Mood | undefined = time === "golden" || time === "night" || time === "morning" ? time : undefined;
+  const labels = q.get("labels");
   const lang = q.get("lang");
   const L: Locale = lang === "hi" || lang === "te" ? lang : "en";
   return (
     <TourViewer
       unit={unit} doc={doc} L={L}
       broker={{ name: user?.name ?? "Ravi Kumar", agency: user?.agency ?? "Ravi Realty", color: branding.color, mark: branding.photo?.trim() || branding.logoText || "RR", phone: branding.whatsapp || user?.phone || "+91 98480 12345" }}
-      initial={{ mood, cam: CAMS[q.get("cam") ?? "hero"] ?? "iso", lite: q.get("lite") === "1" ? true : q.get("lite") === "0" ? false : undefined, intro: q.get("intro") !== "0", labels: q.get("labels") !== "0" }}
+      initial={{ mood, cam: CAMS[q.get("cam") ?? "hero"] ?? "iso", lite: q.get("lite") === "1" ? true : q.get("lite") === "0" ? false : undefined, intro: q.get("intro") !== "0", labels: labels === "1" ? true : labels === "0" ? false : undefined }}
       dev
     />
   );

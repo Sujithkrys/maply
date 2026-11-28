@@ -1,8 +1,8 @@
 "use client";
-import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type MutableRefObject } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { HtmlLabel } from "@/components/studio/render/HtmlLabel";
 import { shotFor, type ShotKind } from "@/components/studio/render/camera";
 import type { CamPreset, Framing } from "@/components/studio/SceneCanvas";
 import type { Vec3 } from "@/lib/scene/types";
@@ -19,8 +19,8 @@ export interface Pin {
   id: string; kind: PinKind; pos: Vec3; title: string; sub?: string;
   /** world XZ direction the pin's arrow points to (facing, north) */
   arrow?: [number, number];
-  /** glide: distance from the pin and the lowest elevation (deg) */
-  focus: { dist: number; minEl?: number };
+  /** glide: distance from the pin and the lowest elevation (deg); `at` aims somewhere else than the pin itself */
+  focus: { dist: number; minEl?: number; at?: Vec3 };
 }
 export interface TourBus {
   /** performance.now() of the last touch / wheel / key on the stage */
@@ -70,7 +70,7 @@ function angLerp(a: number, b: number, t: number) {
   return a + d * t;
 }
 
-export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPins, glideReq, bus, setback, onPin, activePin = null, hud = false }: {
+export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPins, glideReq, bus, onPin, activePin = null, hud = false }: {
   framing: Framing | null;
   preset: CamPreset;
   camN: number;
@@ -80,7 +80,6 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
   showPins: boolean;
   glideReq: { id: string; n: number } | null;
   bus: MutableRefObject<TourBus>;
-  setback: { x: number; z: number; w: number; d: number } | null;
   onPin: (id: string) => void;
   activePin?: string | null;
   /** full-screen tour with HUD bands: lift the picture so the subject centres in the free area on phones */
@@ -152,11 +151,13 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
     if (!pin) return;
     if (introState.current === "run") { introState.current = "done"; bus.current.onIntro(false); }
     const from = pose();
-    const look = new THREE.Vector3(...pin.pos);
-    look.y = Math.max(0, look.y - 0.6);
+    const look = new THREE.Vector3(...(pin.focus.at ?? pin.pos));
+    if (!pin.focus.at) look.y = Math.max(0, look.y - 0.6);
     const s = sph(from.pos, from.look);
     const el = Math.min(72, Math.max(pin.focus.minEl ?? 28, s.el / DEG)) * DEG;
-    move.current = { kind: "glide", from, to: { pos: fromSph(look, s.az, el, pin.focus.dist), look, fov: Math.min(from.fov, 40) }, t: 0, dur: 1.6, t0: performance.now() };
+    // portrait phones keep their taller lens (a 40 degree vertical fov is a telephoto there)
+    const fov = Math.min(from.fov, aspect < 1 ? 56 : 40);
+    move.current = { kind: "glide", from, to: { pos: fromSph(look, s.az, el, pin.focus.dist), look, fov }, t: 0, dur: 1.6, t0: performance.now() };
     idleAmt.current = 0;
     setControls(true);
     invalidate();
@@ -233,8 +234,9 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
       invalidate();
       return;
     }
-    // idle: after 6 s without touch, a very slow orbit around the target (eases in, stops on touch)
-    if (!c || walking || introState.current !== "done") return;
+    // idle: after 6 s without touch, a very slow orbit around the target (eases in, stops on touch);
+    // never in Top (it would just spin the plan) or Walk
+    if (!c || walking || preset === "top" || introState.current !== "done") return;
     const quiet = performance.now() - bus.current.lastTouch > 6000;
     idleAmt.current = quiet ? Math.min(1, idleAmt.current + dt / 2.5) : 0;
     if (idleAmt.current > 0) {
@@ -252,72 +254,139 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
   }, 3);
   useFrame(() => { frames.current += 1; if (frames.current <= 4) bus.current.onFrame(frames.current); }, 3);
 
-  return (
-    <group>
-      {showPins && pins.map((p) => <PinLabel key={p.id} pin={p} active={p.id === activePin} onTap={() => onPin(p.id)} />)}
-      {showPins && setback && <SetbackLine r={setback} />}
-    </group>
-  );
+  return showPins ? <PinDeck pins={pins} active={activePin} onPin={onPin} hud={hud} /> : null;
 }
 
-function PinLabel({ pin, active, onTap }: { pin: Pin; active: boolean; onTap: () => void }) {
-  const arrowRef = useRef<SVGSVGElement | null>(null);
-  const btnRef = useRef<HTMLButtonElement | null>(null);
-  const { camera, size } = useThree();
-  const a = useMemo(() => new THREE.Vector3(), []);
-  const b = useMemo(() => new THREE.Vector3(), []);
-  useFrame(() => {
-    a.set(...pin.pos).project(camera);
-    // keep pins out of the HUD bands (header on top, chips and Call / WhatsApp at the bottom)
-    const btn = btnRef.current;
-    if (btn) {
-      const y = (-a.y * 0.5 + 0.5) * size.height;
-      const bottom = size.width < 760 ? 196 : 92, top = size.width < 760 ? 92 : 70;
-      const fade = Math.max(0, Math.min(1, (size.height - bottom - y) / 40, (y - top) / 30));
-      btn.style.opacity = fade.toFixed(2);
-      btn.style.pointerEvents = fade < 0.3 ? "none" : "";
-    }
-    const el = arrowRef.current;
-    if (!el || !pin.arrow) return;
-    // map convention (like the compass): up = straight ahead of the camera on the ground, so perspective never flips it
-    camera.getWorldDirection(b);
-    const fl = Math.hypot(b.x, b.z) || 1, fx = b.x / fl, fz = b.z / fl;
-    const [dx, dz] = pin.arrow;
-    el.style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`;
+/* ------------------------------------------------------------------------------------------------
+ * Pins: one DOM layer over the canvas, laid out together every frame so they
+ *  - stay inside the safe area (never clipped by a screen edge or hidden under the header / chips),
+ *  - do not overlap (simple greedy declutter in priority order: active, plot, facing, road, setbacks, north,
+ *    door, rooms; a pin that cannot be nudged clear fades out until there is room again),
+ *  - and point their arrows (facing, north) in screen space like the compass.
+ * Its own React root (like HtmlLabel), so it never unmounts inside an R3F commit.
+ * ---------------------------------------------------------------------------------------------- */
+const PRIORITY: Record<PinKind, number> = { plot: 0, facing: 1, road: 2, setback: 3, north: 4, door: 5, room: 6 };
+const GAP = 6;
+interface Slot { x: number; y: number; vis: number; w: number; h: number; seen: number }
+
+function PinDeck({ pins, active, onPin, hud }: { pins: Pin[]; active: string | null; onPin: (id: string) => void; hud: boolean }) {
+  const { gl, camera, size } = useThree();
+  const host = useRef<{ el: HTMLDivElement; root: Root } | null>(null);
+  const slots = useRef(new Map<string, Slot>());
+  const frame = useRef(0);
+  const a = useRef(new THREE.Vector3());
+  const b = useRef(new THREE.Vector3());
+
+  useLayoutEffect(() => {
+    const parent = gl.domElement.parentNode as HTMLElement | null;
+    if (!parent) return;
+    const el = document.createElement("div");
+    el.style.cssText = "position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden";
+    parent.appendChild(el);
+    const root = createRoot(el);
+    host.current = { el, root };
+    return () => {
+      if (host.current?.root === root) host.current = null;
+      setTimeout(() => { root.unmount(); if (el.parentNode) el.parentNode.removeChild(el); }, 0);
+      el.style.display = "none";
+    };
+  }, [gl]);
+
+  useLayoutEffect(() => {
+    host.current?.root.render(<PinViews pins={pins} active={active} onPin={onPin} />);
   });
-  // compact by default; the tapped pin (and the facts that matter most: plot size, room sizes) show their detail
-  const detail = active || pin.kind === "plot" || pin.kind === "room";
-  return (
-    <HtmlLabel position={pin.pos} interactive zIndex={2}>
-      <span className={v.pinWrap}>
-        <button ref={btnRef} type="button" className={`${v.pin} ${v[`pin_${pin.kind}`] ?? ""} ${active ? v.pinOn : ""}`} onClick={onTap} data-pin={pin.id}
-          // OrbitControls listens on the canvas wrapper and captures the pointer, which would swallow the click
-          onPointerDown={(e) => e.stopPropagation()}>
-          <span className={v.pinDot} aria-hidden="true">
-            {pin.arrow
-              ? <svg ref={arrowRef} width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 18-7-4-7 4z" /></svg>
-              : <i />}
-          </span>
-          <span className={v.pinText}>
-            <b>{pin.title}</b>
-            {pin.sub && detail && <small>{pin.sub}</small>}
-          </span>
-        </button>
-      </span>
-    </HtmlLabel>
-  );
+
+  useFrame(() => {
+    const el = host.current?.el;
+    if (!el) return;
+    const W = size.width, H = size.height, phone = W < 760;
+    // safe area: side margins; the header band on top, the chips + Call / WhatsApp band at the bottom
+    const m = 10, top = hud ? (phone ? 100 : 74) : 8, bottom = hud ? (phone ? 204 : 98) : 8;
+    const measure = frame.current++ % 20 === 0;
+    const order = [...pins].sort((p, q) => (p.id === active ? -1 : q.id === active ? 1 : PRIORITY[p.kind] - PRIORITY[q.kind]));
+    const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
+    const hit = (x: number, y: number, w: number, h: number) => placed.find((r) => x - w / 2 < r.x1 + GAP && x + w / 2 > r.x0 - GAP && y - h / 2 < r.y1 + GAP && y + h / 2 > r.y0 - GAP);
+    camera.getWorldDirection(b.current);
+    const fl = Math.hypot(b.current.x, b.current.z) || 1, fx = b.current.x / fl, fz = b.current.z / fl;
+    for (const pin of order) {
+      const node = el.querySelector<HTMLElement>(`[data-slot="${pin.id}"]`);
+      if (!node) continue;
+      let sl = slots.current.get(pin.id);
+      if (!sl || measure || !sl.w) {
+        const w = node.offsetWidth, h = node.offsetHeight;
+        sl = sl ?? { x: NaN, y: NaN, vis: 0, w, h, seen: 0 };
+        sl.w = w; sl.h = h;
+        slots.current.set(pin.id, sl);
+      }
+      const v = a.current.set(...pin.pos).project(camera);
+      let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H;
+      // behind the camera or far outside the frame: hide (clamping would point at nothing)
+      let ok = v.z < 1 && v.z > -1 && x > -W * 0.25 && x < W * 1.25 && y > -H * 0.2 && y < H * 1.2;
+      const { w, h } = sl;
+      const clampX = (q: number) => Math.min(W - m - w / 2, Math.max(m + w / 2, q));
+      const clampY = (q: number) => Math.min(H - bottom - h / 2, Math.max(top + h / 2, q));
+      x = clampX(x); y = clampY(y);
+      if (ok) {
+        // nudge below / above whatever it overlaps, a few tries; otherwise give way to the higher-priority pin
+        for (let i = 0; i < 4; i++) {
+          const r = hit(x, y, w, h);
+          if (!r) break;
+          const down = clampY(r.y1 + GAP + h / 2), up = clampY(r.y0 - GAP - h / 2);
+          const cand = [down, up].sort((p, q) => Math.abs(p - y) - Math.abs(q - y));
+          const free = cand.find((cy) => !hit(x, cy, w, h));
+          y = free ?? cand[0];
+          if (i === 3 && hit(x, y, w, h)) ok = false;
+        }
+        if (ok && hit(x, y, w, h)) ok = false;
+      }
+      if (ok) placed.push({ x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 });
+      // ease towards the new spot (no jitter while orbiting), snap on first sight
+      if (Number.isNaN(sl.x) || sl.vis < 0.05) { sl.x = x; sl.y = y; }
+      else { sl.x += (x - sl.x) * 0.35; sl.y += (y - sl.y) * 0.35; }
+      sl.vis += ((ok ? 1 : 0) - sl.vis) * 0.3;
+      node.style.transform = `translate3d(${(sl.x - w / 2).toFixed(1)}px,${(sl.y - h / 2).toFixed(1)}px,0)`;
+      node.style.opacity = sl.vis.toFixed(2);
+      node.style.pointerEvents = sl.vis > 0.5 ? "auto" : "none";
+      node.style.visibility = sl.vis < 0.02 ? "hidden" : "";
+      if (pin.arrow) {
+        const svg = node.querySelector<SVGSVGElement>("svg[data-arrow]");
+        // map convention (like the compass): up = straight ahead of the camera on the ground, so perspective never flips it
+        const [dx, dz] = pin.arrow;
+        if (svg) svg.style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`;
+      }
+    }
+  }, 3);
+
+  return null;
 }
 
-function SetbackLine({ r }: { r: { x: number; z: number; w: number; d: number } }) {
-  const line = useMemo(() => {
-    const y = 0.06;
-    const x0 = r.x - r.w / 2, x1 = r.x + r.w / 2, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2;
-    const g = new THREE.BufferGeometry().setFromPoints([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]].map(([x, z]) => new THREE.Vector3(x, y, z)));
-    const l = new THREE.Line(g, new THREE.LineDashedMaterial({ color: "#FFFFFF", dashSize: 0.5, gapSize: 0.32, transparent: true, opacity: 0.9 }));
-    l.computeLineDistances();
-    l.raycast = () => null;
-    return l;
-  }, [r.x, r.z, r.w, r.d]);
-  useEffect(() => () => { line.geometry.dispose(); (line.material as THREE.Material).dispose(); }, [line]);
-  return <primitive object={line} />;
+function PinViews({ pins, active, onPin }: { pins: Pin[]; active: string | null; onPin: (id: string) => void }) {
+  return (
+    <>
+      {pins.map((pin) => {
+        // compact by default; the tapped pin (and the facts that matter most: plot size, room sizes) show their detail
+        const on = pin.id === active;
+        const detail = on || pin.kind === "plot" || pin.kind === "room";
+        return (
+          <div key={pin.id} data-slot={pin.id} style={{ position: "absolute", left: 0, top: 0, opacity: 0, transform: "translate3d(-9999px,0,0)", willChange: "transform", zIndex: on ? 3 : 2 }}>
+            <span className={v.pinWrap}>
+              <button type="button" className={`${v.pin} ${v[`pin_${pin.kind}`] ?? ""} ${on ? v.pinOn : ""}`} onClick={() => onPin(pin.id)} data-pin={pin.id}
+                // OrbitControls listens on the canvas wrapper and captures the pointer, which would swallow the click
+                onPointerDown={(e) => e.stopPropagation()}>
+                <span className={v.pinDot} aria-hidden="true">
+                  {pin.arrow
+                    ? <svg data-arrow="" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 18-7-4-7 4z" /></svg>
+                    : <i />}
+                </span>
+                <span className={v.pinText}>
+                  <b>{pin.title}</b>
+                  {pin.sub && detail && <small>{pin.sub}</small>}
+                </span>
+              </button>
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
 }

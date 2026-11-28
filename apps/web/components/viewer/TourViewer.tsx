@@ -6,11 +6,12 @@ import { common } from "@/lib/i18n/dict/common";
 import { studio } from "@/lib/i18n/dict/studio";
 import { projectById, type Unit } from "@/lib/mock";
 import { flatGeom, plotGeom, bearingDir } from "@/lib/scene/templates";
-import { firstStop, walkStops, type WalkStop } from "@/lib/scene/fit";
+import { walkStartStop, walkStops, type WalkStop } from "@/lib/scene/fit";
+import { plotEnvelope } from "@/lib/scene/bylaws";
 import type { SceneDoc } from "@/lib/scene/types";
 import type { CamPreset, CanvasApi, Framing } from "@/components/studio/SceneCanvas";
 import { detectLowEnd } from "@/components/studio/render/light";
-import { moodHours, type Mood } from "./hours";
+import { bestMood, moodHours, type Mood } from "./hours";
 import { st, unitLabel, unitsLabel, waUrl } from "@/components/share/text";
 import { WaIcon } from "@/components/share/WaIcon";
 import { TourLayer, type Pin, type TourBus } from "./TourLayer";
@@ -25,17 +26,12 @@ export interface TourBroker { name: string; agency?: string; color: string; mark
 const MOODS: Mood[] = ["morning", "golden", "night"];
 const INTRO_SEC = 9;
 
-/**
- * Where Walk begins: the middle of the living room, looking towards the balcony
- * (the studio rig faces +Z when it comes down from the overview), not at the stop nearest the door.
- */
-function walkStart(unit: Unit, stops: WalkStop[]): WalkStop | null {
-  const liv = stops.find((s) => s.kind === "living");
-  if (!liv || unit.kind !== "flat") return firstStop(unit, stops);
-  // the studio rig always faces +Z (the balcony) when it comes down from the overview; the centre of the
-  // living room keeps both the sofa and the balcony doors at a comfortable distance
-  return liv;
-}
+/** Where Walk begins: in the living room at eye level, looking into the living / dining area (lib/scene/fit.ts). */
+const walkStart = walkStartStop;
+
+/** pins a portrait phone shows by default (the rest come with the Labels toggle, or on desktop) */
+const ESSENTIAL = new Set<Pin["kind"]>(["plot", "facing"]);
+const isPhone = () => typeof window !== "undefined" && Math.min(window.innerWidth, window.innerHeight) < 600;
 
 const DIRS = ["N", "E", "S", "W"] as const;
 /** compass name of a world XZ direction for this unit */
@@ -49,7 +45,7 @@ function dirName(unit: Unit, d: [number, number], L: Locale) {
   return translate(common, L, `facing.${best}`);
 }
 
-function buildPins(unit: Unit, framing: Framing | null, L: Locale): { pins: Pin[]; setback: { x: number; z: number; w: number; d: number } | null } {
+function buildPins(unit: Unit, framing: Framing | null, L: Locale): Pin[] {
   const t = (k: string, vars?: Record<string, string | number>) => st(L, k, vars);
   const n1 = (x: number) => formatNumber(Math.round(x * 10) / 10, L);
   const facing = translate(common, L, `facing.${unit.facing[0]}`);
@@ -64,10 +60,10 @@ function buildPins(unit: Unit, framing: Framing | null, L: Locale): { pins: Pin[
       { id: "plot", kind: "plot", pos: [H.x, H.h + 1.4, H.z], title: t("pin.plot", { no: unit.no }), sub: t("pin.plotSub", { w: formatNumber(unit.widthFt ?? 0, L), d: formatNumber(unit.depthFt ?? 0, L), a: formatNumber(unit.areaSqYd ?? 0, L) }), focus: { dist: reach * 1.9, minEl: 26 } },
       { id: "facing", kind: "facing", pos: [g.wicket ?? -g.gate.x * 0.6, 0.5, front], title: t("pin.facing", { dir: facing }), sub: t("pin.facingSub"), arrow: [0, 1], focus: { dist: reach * 1.1, minEl: 24 } },
       { id: "road", kind: "road", pos: [g.gate.x, 0.25, g.D / 2 + g.roadM * 0.55], title: t("pin.road", { n: formatNumber(unit.roadWidthFt ?? 0, L) }), sub: t("pin.roadSub"), focus: { dist: reach * 1.2, minEl: 22 } },
-      { id: "setback", kind: "setback", pos: [g.env.x - g.env.w / 2 - sb.left / 2, 0.35, g.env.z - g.env.d * 0.18], title: t("pin.setback"), sub: t("pin.setbackSub", { f: n1(sb.front), s: n1(Math.min(sb.left, sb.right)), r: n1(sb.rear) }), focus: { dist: reach * 1.3, minEl: 40 } },
+      { id: "setback", kind: "setback", pos: [g.env.x - g.env.w / 2 - sb.left / 2, 0.35, g.env.z - g.env.d * 0.18], title: t("pin.setback"), sub: t("pin.setbackSub", { f: n1(sb.front), s: n1(Math.min(sb.left, sb.right)), r: n1(sb.rear) }), focus: { dist: reach * 2.3, minEl: 52, at: [g.env.x, 2, g.env.z + sb.front * 0.3] } },
       { id: "north", kind: "north", pos: [north[0] * (reach / 2 + 3), 0.4, north[1] * (reach / 2 + 3)], title: t("pin.north"), arrow: north, focus: { dist: reach * 1.6, minEl: 45 } },
     ];
-    return { pins, setback: g.env };
+    return pins;
   }
   const f = flatGeom(unit);
   const y = 1.45;
@@ -84,7 +80,7 @@ function buildPins(unit: Unit, framing: Framing | null, L: Locale): { pins: Pin[
   }
   const [ex, ez] = f.toWorld(f.plan.entry.x, f.plan.entry.y);
   pins.push({ id: "door", kind: "door", pos: [ex, y + 0.25, ez], title: t("pin.door"), sub: t("pin.doorSub", { dir: facing }), focus: { dist: 6, minEl: 45 } });
-  return { pins, setback: null };
+  return pins;
 }
 
 /**
@@ -105,12 +101,15 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
   const month = useMemo(() => new Date().getMonth(), []);
   const hours = useMemo(() => moodHours(unit, month), [unit, month]);
   const [lite] = useState(() => initial?.lite ?? detectLowEnd());
-  const [mood, setMood] = useState<Mood>(initial?.mood ?? "morning");
-  const [hour, setHour] = useState(() => hours[initial?.mood ?? "morning"]);
+  // open in the best-lit mood for this plot (its front in sun), unless the link asks for one
+  const [firstMood] = useState<Mood>(() => initial?.mood ?? bestMood(unit, month));
+  const [mood, setMood] = useState<Mood>(firstMood);
+  const [hour, setHour] = useState(() => hours[firstMood]);
   const [cam, setCam] = useState<{ preset: CamPreset; n: number }>({ preset: initial?.cam ?? "iso", n: 0 });
   const stops = useMemo(() => walkStops(unit), [unit]);
   const [walkAt, setWalkAt] = useState<WalkStop | null>(() => (initial?.cam === "walk" ? walkStart(unit, stops) : null));
-  const [labels, setLabels] = useState(initial?.labels ?? true);
+  // portrait phones open a plot with just the plot and facing pins; Labels adds the rest
+  const [labels, setLabels] = useState(() => initial?.labels ?? !(unit.kind === "plot" && isPhone()));
   const [framing, setFraming] = useState<Framing | null>(null);
   const [introOn, setIntroOn] = useState(false);
   const [introDone, setIntroDone] = useState(!(initial?.intro ?? true) || initial?.cam === "walk");
@@ -167,14 +166,17 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
   };
   const touch = () => { bus.current.lastTouch = performance.now(); };
 
-  const { pins, setback } = useMemo(() => buildPins(unit, framing, L), [unit, framing, L]);
+  const allPins = useMemo(() => buildPins(unit, framing, L), [unit, framing, L]);
   const onPin = useCallback((id: string) => {
     bus.current.lastTouch = performance.now();
     setActivePin(id);
     setGlide((g) => ({ id, n: (g?.n ?? 0) + 1 }));
   }, []);
   const walking = cam.preset === "walk";
-  const showPins = labels && introDone && !walking && stage >= 3;
+  const pins = useMemo(() => (labels ? allPins : allPins.filter((p) => ESSENTIAL.has(p.kind) || p.id === activePin)), [labels, allPins, activePin]);
+  const showPins = pins.length > 0 && introDone && !walking && stage >= 3;
+  // the setback envelope (translucent buildable volume) only while the Setbacks pin is the active one
+  const envelope = useMemo(() => (unit.kind === "plot" && project ? plotEnvelope(unit, project) : null), [unit, project]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -205,7 +207,7 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
 
   const overlay = (
     <TourLayer framing={framing} preset={cam.preset} camN={cam.n} intro={!introDone} introSec={INTRO_SEC}
-      pins={pins} showPins={showPins} glideReq={glide} bus={bus} setback={unit.kind === "plot" ? setback : null} onPin={onPin} activePin={activePin} hud />
+      pins={pins} showPins={showPins} glideReq={glide} bus={bus} onPin={onPin} activePin={activePin} hud />
   );
   const presets: TourCam[] = unit.kind === "flat" ? ["iso", "front", "top", "walk"] : ["iso", "front", "top"];
   const first = broker.name.split(" ")[0];
@@ -218,7 +220,7 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
       role="dialog" aria-modal="true" aria-label={t("v3d.title")} style={{ ["--brand" as string]: broker.color } as CSSProperties}>
       <div className={v.stage} onPointerDown={touch} onWheel={touch} onTouchStart={touch}>
         <Stage unit={unit} doc={doc} lite={lite} hour={hour} month={month} cam={cam} walk={walk} apiRef={apiRef}
-          overlay={overlay} onFraming={onFraming} compassRef={compassRef} />
+          overlay={overlay} onFraming={onFraming} compassRef={compassRef} envelope={activePin === "setback" && !walking ? envelope : null} />
       </div>
       <div className={v.vignette} aria-hidden="true" />
 

@@ -47,6 +47,8 @@ function corners(s: Subject): Vec3[] {
 
 /** exterior hero eye height (m) for a subject of height h: a person on the far footpath / first-floor window, 5–8 m */
 export function heroEye(h: number) {
+  // open land (empty plot, h ~1.6) reads from a little higher so the ground plane opens up
+  if (h < 3) return 9;
   return Math.min(8, Math.max(5, 3.4 + h * 0.3));
 }
 
@@ -106,13 +108,13 @@ export function shotFor(kind: ShotKind, s: Subject, aspect: number, interior: bo
   // aim at the facade's middle (a little forward of the box centre): the house sits on the lower-middle of the
   // frame with sky above, and portrait phones keep a calm band of street below
   const look: Vec3 = [s.x, y0 + s.h * (aspect < 1 ? 0.5 : 0.44), s.z + s.d * 0.08];
-  const fill = aspect < 1 ? 0.7 : 0.63;
+  const fill = (aspect < 0.6 ? 0.84 : aspect < 1 ? 0.72 : 0.63) * (s.h < 3 ? 1.1 : 1);
   const eye = y0 + heroEye(s.h);
   let el = 10 * RAD, d = 0;
   const dirOf = (e: number): Vec3 => [Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)];
   for (let i = 0; i < 4; i++) {
     d = fitDistance(corners(s), look, dirOf(el), fov, aspect, fill);
-    el = Math.asin(Math.min(Math.sin(22 * RAD), Math.max(Math.sin(3 * RAD), (eye - look[1]) / d)));
+    el = Math.asin(Math.min(Math.sin(30 * RAD), Math.max(Math.sin(3 * RAD), (eye - look[1]) / d)));
   }
   const dir = dirOf(el);
   d = fitDistance(corners(s), look, dir, fov, aspect, fill);

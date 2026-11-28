@@ -19,6 +19,14 @@ const has = (t: string, words: string[]) => words.some((w) => t.includes(w));
 
 const KINDS: [string, string[]][] = [
   // specific names first: the first table entry whose words appear wins
+  // people (architectural scale figures): before vehicles and furniture so "a family near the car" adds people
+  ["familyGroup", ["family", "families", "परिवार", "కుటుంబం"]],
+  ["coupleWalking", ["couple walking", "walking couple", "a couple of people", "जोड़ा", "दंपति", "జంట", "దంపతులు"]],
+  ["elderWithStick", ["elder", "walking stick", "cane", "old man", "old woman", "grandfather", "grandmother", "बुज़ुर्ग", "बुजुर्ग", "दादा", "दादी", "వృద్ధ", "పెద్దాయన", "తాత", "బామ్మ"]],
+  ["childPlaying", ["child", "children", "kid playing", "kids playing", "बच्चा", "बच्चे", "పిల్లవాడు", "పిల్లలు", "పిల్ల"]],
+  ["personSeated", ["sitting", "seated", "बैठा", "बैठे", "కూర్చున్న"]],
+  ["personWalking", ["walking", "pedestrian", "चलता", "चलते", "నడుస్తున్న"]],
+  ["personStanding", ["people", "person", "persons", "human figure", "scale figure", "लोग", "व्यक्ति", "इंसान", "ప్రజలు", "మనుషులు", "వ్యక్తి", "మనిషి"]],
   ["lawnLamp", ["lawn lamp", "garden light", "garden lamp", "post light", "लॉन लैंप", "गार्डन लाइट", "గార్డెన్ లైట్", "లాన్ ల్యాంప్"]],
   ["bollard", ["bollard", "pathway light", "बोलार्ड", "బొల్లార్డ్"]],
   ["lampPost", ["lamp post", "street light", "streetlight", "स्ट्रीट लाइट", "వీధి దీపం"]],

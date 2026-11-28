@@ -100,7 +100,7 @@ const DEFS: Record<MaterialId, Def> = {
   "roof.membrane": { color: "#BEB5A7", rough: 0.92, map: "membrane", group: "roof" },
   "paver.grey": { color: W, rough: 1, map: "paverGrey", group: "site" },
   "paver.terracotta": { color: W, rough: 1, map: "paverTerracotta", group: "site" },
-  "grass.lawn": { color: "#C4F0DA", rough: 0.95, map: "grass", group: "site" },
+  "grass.lawn": { color: "#B8E8CC", rough: 0.95, map: "grass", group: "site" },
   soil: { color: W, rough: 1, map: "soil", group: "site" },
   asphalt: { color: W, rough: 1, map: "asphalt", group: "site" },
   kerb: { color: "#C6C1B6", rough: 0.88, map: "kerb", group: "site" },

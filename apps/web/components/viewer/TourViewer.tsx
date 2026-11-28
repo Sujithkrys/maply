@@ -193,6 +193,8 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
     w.__viewerShot = () => apiRef.current?.capture()?.toDataURL("image/png") ?? null;
     w.__viewerPin = (id: string) => onPin(id);
     w.__viewerSeek = (k: number | null) => { bus.current.seekIntro = k; };
+    bus.current.debug = bus.current.debug ?? {};
+    w.__viewerDebug = bus.current.debug;
   }, [dev, stage, introDone, onPin]);
 
   const toggleFs = () => {

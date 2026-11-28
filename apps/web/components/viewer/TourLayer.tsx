@@ -30,6 +30,8 @@ export interface TourBus {
   onFrame: (n: number) => void;
   /** dev/review only: pin the intro at this fraction (0..1) for filmstrips */
   seekIntro?: number | null;
+  /** dev/review only: last camera pose */
+  debug?: { cam?: number[] };
 }
 
 type Orbit = THREE.EventDispatcher & {
@@ -231,6 +233,9 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
     }
   }, 1);
 
+  useFrame(() => {
+    if (bus.current.debug) bus.current.debug.cam = [camera.position.x, camera.position.y, camera.position.z, (controls as unknown as Orbit | null)?.target.x ?? 0, (controls as unknown as Orbit | null)?.target.z ?? 0];
+  }, 3);
   useFrame(() => { frames.current += 1; if (frames.current <= 4) bus.current.onFrame(frames.current); }, 3);
 
   return (
@@ -260,9 +265,11 @@ function PinLabel({ pin, active, onTap }: { pin: Pin; active: boolean; onTap: ()
     }
     const el = arrowRef.current;
     if (!el || !pin.arrow) return;
-    b.set(pin.pos[0] + pin.arrow[0] * 0.6, pin.pos[1], pin.pos[2] + pin.arrow[1] * 0.6).project(camera);
-    const dx = (b.x - a.x) * size.width, dy = -(b.y - a.y) * size.height;
-    el.style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
+    // map convention (like the compass): up = straight ahead of the camera on the ground, so perspective never flips it
+    camera.getWorldDirection(b);
+    const fl = Math.hypot(b.x, b.z) || 1, fx = b.x / fl, fz = b.z / fl;
+    const [dx, dz] = pin.arrow;
+    el.style.transform = `rotate(${Math.atan2(dx * -fz + dz * fx, dx * fx + dz * fz)}rad)`;
   });
   // compact by default; the tapped pin (and the facts that matter most: plot size, room sizes) show their detail
   const detail = active || pin.kind === "plot" || pin.kind === "room";

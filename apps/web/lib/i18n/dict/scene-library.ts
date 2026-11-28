@@ -21,6 +21,7 @@ export const sceneLibrary: NsDict = {
     "obj.swing": "Swing (jhula)", "obj.bench": "Garden bench", "obj.pergola": "Pergola", "obj.lampPost": "Lamp post",
     "obj.lawnLamp": "Lawn lamp", "obj.bollard": "Bollard light", "obj.waterTank": "Water tank", "obj.solarPanel": "Solar panels",
     "obj.gate": "Gate", "obj.wallSegment": "Compound wall, 3 m",
+    "obj.personStanding": "Person standing", "obj.personWalking": "Person walking", "obj.coupleWalking": "Couple walking", "obj.familyGroup": "Family", "obj.childPlaying": "Child playing", "obj.elderWithStick": "Elder with walking stick", "obj.personSeated": "Person seated",
   },
   hi: {
     "cat.all": "सभी", "cat.living": "लिविंग", "cat.bedroom": "बेडरूम", "cat.kitchen": "किचन और डाइनिंग", "cat.decor": "पूजा और सजावट",
@@ -41,6 +42,7 @@ export const sceneLibrary: NsDict = {
     "obj.swing": "झूला", "obj.bench": "गार्डन बेंच", "obj.pergola": "पर्गोला", "obj.lampPost": "लैंप पोस्ट",
     "obj.lawnLamp": "लॉन लैंप", "obj.bollard": "बोलार्ड लाइट", "obj.waterTank": "पानी की टंकी", "obj.solarPanel": "सोलर पैनल",
     "obj.gate": "गेट", "obj.wallSegment": "बाउंड्री वॉल, 3 मी",
+    "obj.personStanding": "खड़ा व्यक्ति", "obj.personWalking": "चलता व्यक्ति", "obj.coupleWalking": "टहलता जोड़ा", "obj.familyGroup": "परिवार", "obj.childPlaying": "खेलता बच्चा", "obj.elderWithStick": "छड़ी के साथ बुज़ुर्ग", "obj.personSeated": "बैठा व्यक्ति",
   },
   te: {
     "cat.all": "అన్నీ", "cat.living": "లివింగ్", "cat.bedroom": "బెడ్‌రూమ్", "cat.kitchen": "వంటగది & డైనింగ్", "cat.decor": "పూజ & అలంకరణ",
@@ -61,5 +63,6 @@ export const sceneLibrary: NsDict = {
     "obj.swing": "ఉయ్యాల", "obj.bench": "తోట బెంచ్", "obj.pergola": "పెర్గోలా", "obj.lampPost": "వీధి దీపం",
     "obj.lawnLamp": "లాన్ ల్యాంప్", "obj.bollard": "బొల్లార్డ్ లైట్", "obj.waterTank": "నీళ్ల ట్యాంక్", "obj.solarPanel": "సోలార్ ప్యానెల్స్",
     "obj.gate": "గేటు", "obj.wallSegment": "ప్రహరీ గోడ, 3 మీ",
+    "obj.personStanding": "నిలబడిన వ్యక్తి", "obj.personWalking": "నడుస్తున్న వ్యక్తి", "obj.coupleWalking": "నడుస్తున్న జంట", "obj.familyGroup": "కుటుంబం", "obj.childPlaying": "ఆడుకుంటున్న పిల్లవాడు", "obj.elderWithStick": "కర్రతో పెద్దాయన", "obj.personSeated": "కూర్చున్న వ్యక్తి",
   },
 };

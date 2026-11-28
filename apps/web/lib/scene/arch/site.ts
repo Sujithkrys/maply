@@ -263,11 +263,12 @@ export function modelTree(k: Kit, x: number, z: number, h: number, r: () => numb
     k.geo(tone, geo, T);
   };
   // a cloud-like crown: a core and four lobes around and below it
-  blob(0, 0, 0, cr * 0.9);
-  const a = r() * Math.PI * 2, n = near ? 4 : 3;
+  blob(0, cr * 0.1, 0, cr * 0.78);
+  const a = r() * Math.PI * 2, n = near ? 6 : 3;
   for (let i = 0; i < n; i++) {
     const t = a + (i / n) * Math.PI * 2 + r() * 0.5;
-    blob(Math.cos(t) * cr * 0.62, -cr * (0.18 + r() * 0.2), Math.sin(t) * cr * 0.62, cr * (0.55 + r() * 0.15));
+    const out = near ? 0.66 + r() * 0.12 : 0.62;
+    blob(Math.cos(t) * cr * out, cr * (near ? (i % 2 ? 0.15 : -0.3) : -0.25) + (r() - 0.5) * cr * 0.15, Math.sin(t) * cr * out, cr * (near ? 0.42 + r() * 0.14 : 0.58 + r() * 0.12));
   }
 }
 
@@ -381,7 +382,15 @@ export function context(k: Kit, S: ContextSpec) {
     k.span(MODEL_TRIM, [a, 0.55, pz0], [b, 0.61, pz0 + 0.3], { c: 0.008 });
     for (let x = a + 0.1; x < b - 0.1; x += 2.5) k.span("metal.black", [x, 0.61, pz0 + 0.13], [x + 0.04, 1.15, pz0 + 0.17]);
     k.span("metal.black", [a, 1.11, pz0 + 0.12], [b, 1.15, pz0 + 0.18]);
-    hedge(k, [a + 0.2, 0, pz0 + 0.5], [b - 0.2, 0, pz0 + 1.2], 0.9);
+    // park hedge; opposite the plot it drops to a low flowering border so the front elevation looks over it
+    const cx0 = -W / 2 - 4, cx1 = W / 2 + 4;
+    if (b <= cx0 || a >= cx1) hedge(k, [a + 0.2, 0, pz0 + 0.5], [b - 0.2, 0, pz0 + 1.2], 0.9);
+    else {
+      if (cx0 - a > 0.5) hedge(k, [a + 0.2, 0, pz0 + 0.5], [cx0, 0, pz0 + 1.2], 0.9);
+      if (b - cx1 > 0.5) hedge(k, [cx1, 0, pz0 + 0.5], [b - 0.2, 0, pz0 + 1.2], 0.9);
+      const l0 = Math.max(a + 0.2, cx0), l1 = Math.min(b - 0.2, cx1);
+      hedge(k, [l0, 0, pz0 + 0.55], [l1, 0, pz0 + 1.15], 0.4);
+    }
     k.span(MODEL_PAVE, [a, -0.01, pz0 + 6], [b, 0.025, pz0 + 7.6], { cast: false });
     for (let x = a + 3; x < b - 3; x += 6 + pr() * 4) {
       if (heroClear(x, 8, 30)) continue;
@@ -412,7 +421,7 @@ export function context(k: Kit, S: ContextSpec) {
     const x = ix * W;
     if (sideRoad && Math.sign(x) === sideRoad) continue;
     // the lots either side stay single-storey and set back, so the hero reads first
-    neighbour(k, x, 0, W, D, 1, r, Math.abs(ix) === 1 ? 1 : 2, front + (Math.abs(ix) === 1 ? 0.8 : 0), Math.abs(ix) === 1);
+    neighbour(k, x, 0, W, D, 1, r, Math.abs(ix) === 1 ? 1 : 2, front + (ix === camSide ? 2.6 : Math.abs(ix) === 1 ? 0.8 : 0), Math.abs(ix) === 1);
   }
   for (const ix of [-2, -1, 0, 1, 2]) {
     const x = ix * W;

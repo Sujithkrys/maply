@@ -108,8 +108,8 @@ export const LIBRARY: LibItem[] = [
   item("personStanding", "outdoor", "bollard", "#8E98A4", [0.5, 0.35, 1.76], people.personStanding, { ...OUT, tags: ["person", "people", "man", "figure"] }),
   item("personWalking", "outdoor", "bollard", "#D6C8B2", [0.5, 0.75, 1.66], people.personWalking, { ...OUT, tags: ["person", "people", "woman", "walking", "figure"] }),
   item("coupleWalking", "outdoor", "bollard", "#B98E74", [1.05, 0.75, 1.76], people.coupleWalking, { ...OUT, tags: ["couple", "people", "walking"] }),
-  item("familyGroup", "outdoor", "bollard", "#A2AB9B", [1.65, 0.7, 1.76], people.familyGroup, { ...OUT, tags: ["family", "people", "parents", "child"] }),
-  item("childPlaying", "outdoor", "bollard", "#A2AB9B", [0.55, 0.75, 1.15], people.childPlaying, { ...OUT, tags: ["child", "kid", "ball", "people"] }),
+  item("familyGroup", "outdoor", "bollard", "#A2AB9B", [1.45, 0.7, 1.76], people.familyGroup, { ...OUT, tags: ["family", "people", "parents", "child"] }),
+  item("childPlaying", "outdoor", "bollard", "#A2AB9B", [0.6, 0.95, 1.15], people.childPlaying, { ...OUT, tags: ["child", "kid", "ball", "people"] }),
   item("elderWithStick", "outdoor", "bollard", "#B8AE9F", [0.55, 0.6, 1.7], people.elderWithStick, { ...OUT, tags: ["elder", "grandfather", "walking stick", "people"] }),
   item("personSeated", "outdoor", "bollard", "#D6C8B2", [0.5, 0.75, 1.32], people.personSeated, { ...OUT, tags: ["sitting", "seated", "person", "people"] }),
   /* ---------- Outdoor ---------- */

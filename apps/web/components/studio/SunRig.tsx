@@ -73,11 +73,11 @@ void main() {
   // night: stars and a moon (hidden by clouds below)
   float starMask = 0.0;
   if (night > 0.05 && h > 0.0) {
-    vec3 sd = d * 260.0;
+    vec3 sd = d * 190.0;
     vec3 cell = floor(sd);
     float r = hash(cell.xy + cell.z * 7.31);
     float pt = smoothstep(0.32, 0.0, length(fract(sd) - 0.5));
-    starMask = step(0.9965, r) * pt * (0.35 + 0.9 * hash(cell.zx + 3.1)) * smoothstep(0.04, 0.35, h);
+    starMask = step(0.996, r) * pt * (0.35 + 0.9 * hash(cell.zx + 3.1)) * smoothstep(0.04, 0.35, h);
     float m = max(dot(d, normalize(moonDir)), 0.0);
     col += vec3(0.55, 0.62, 0.8) * (pow(m, 90.0) * 0.18 + pow(m, 9.0) * 0.05) * night;
     col += vec3(1.0, 0.97, 0.9) * smoothstep(0.99975, 0.99985, m) * 1.6 * night;
@@ -230,7 +230,14 @@ function FogFollow({ R }: { R: number }) {
   return null;
 }
 
-export function SunRig({ unit, R, focus, dir, look, tier, sunRef, lamps }: RigProps) {
+export function SunRig({ unit, R, focus, dir: sunDir, look, tier, sunRef, lamps }: RigProps) {
+  // dollhouse flats: a low golden sun is blocked by the cut walls and leaves every room in shade, so
+  // the key never drops below ~30 degrees there (still low enough for sun patches through windows)
+  const dir = useMemo<Vec3>(() => {
+    if (unit.kind === "plot" || sunDir[1] >= 0.5) return sunDir;
+    const h = Math.hypot(sunDir[0], sunDir[2]) || 1, c = Math.sqrt(1 - 0.25);
+    return [(sunDir[0] / h) * c, 0.5, (sunDir[2] / h) * c];
+  }, [unit.kind, sunDir]);
   const L = Math.max(30, focus.half * 3);
   const pos: Vec3 = [focus.x + dir[0] * L, dir[1] * L, focus.z + dir[2] * L];
   const light = useRef<THREE.DirectionalLight>(null);
@@ -306,8 +313,36 @@ export function SunRig({ unit, R, focus, dir, look, tier, sunRef, lamps }: RigPr
         {night > 0.3 && <Lightformer form="ring" intensity={night * 0.8} color="#FFB867" position={[0, 2, 18]} scale={4} target={[0, 0, 0]} />}
       </Environment>
       {night > 0.2 && <Lamps unit={unit} k={night} points={lamps} focus={focus} lite={tier === "lite"} />}
+      {!plot && <InteriorLights night={night} lite={tier === "lite"} rebuild={lamps} />}
     </>
   );
+}
+
+/**
+ * Interior builder lights (userData.interiorLight + userData.baseIntensity, warm 3000K, no shadows):
+ * off in Lite (each light costs every fragment on budget phones), at base intensity by day as warm
+ * accents, boosted after dusk so rooms glow.
+ */
+function InteriorLights({ night, lite, rebuild }: { night: number; lite: boolean; rebuild?: unknown }) {
+  const scene = useThree((st) => st.scene);
+  const invalidate = useThree((st) => st.invalidate);
+  useEffect(() => {
+    const apply = () => {
+      scene.traverse((o) => {
+        const l = o as THREE.Light;
+        if (!l.isLight || !l.userData?.interiorLight) return;
+        const base = typeof l.userData.baseIntensity === "number" ? l.userData.baseIntensity : l.intensity;
+        l.userData.baseIntensity = base;
+        l.visible = !lite;
+        l.intensity = base * (1 + 0.8 * night);
+      });
+      invalidate();
+    };
+    apply();
+    const t1 = setTimeout(apply, 300), t2 = setTimeout(apply, 2500);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [scene, night, lite, rebuild, invalidate]);
+  return null;
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -395,8 +430,8 @@ function Lamps({ unit, k, points, focus, lite }: { unit: Unit; k: number; points
     // flats: warm 3000K pools in the main rooms
     return (
       <>
-        {spots.slice(0, lite ? 2 : 5).map(([x, z], i) => (
-          <pointLight key={i} position={[x, 2.3, z]} color={warm} intensity={14 * k} distance={7} decay={2} />
+        {spots.slice(0, lite ? 2 : 3).map(([x, z], i) => (
+          <pointLight key={i} position={[x, 2.3, z]} color={warm} intensity={9 * k} distance={7} decay={2} />
         ))}
       </>
     );
@@ -406,15 +441,15 @@ function Lamps({ unit, k, points, focus, lite }: { unit: Unit; k: number; points
   return (
     <>
       {fixtures.map(([x, y, z], i) => (
-        <pointLight key={`f${i}`} position={[x, y - 0.15, z]} color={warm} intensity={8 * k} distance={6} decay={2} />
+        <pointLight key={`f${i}`} position={[x, y - 0.15, z]} color={warm} intensity={14 * k} distance={7} decay={2} />
       ))}
       {/* window light spilling onto the lawn / drive */}
       {windows.map(([x, y, z], i) => (
-        <pointLight key={`w${i}`} position={[x, y, z]} color="#FFB872" intensity={10 * k} distance={7} decay={2} />
+        <pointLight key={`w${i}`} position={[x, y, z]} color="#FFB872" intensity={20 * k} distance={8} decay={2} />
       ))}
       {/* lamp posts: a pool of light on the footpath and the road */}
       {posts.map(([x, y, z], i) => (
-        <pointLight key={`p${i}`} position={[x, y, z]} color="#FFC07A" intensity={40 * k} distance={14} decay={2} />
+        <pointLight key={`p${i}`} position={[x, y, z]} color="#FFC07A" intensity={70 * k} distance={16} decay={2} />
       ))}
       {!fixtures.length && spots.slice(0, 1).map(([x, z], i) => <pointLight key={`e${i}`} position={[x, 2.8, z]} color={warm} intensity={22 * k} distance={10} decay={2} />)}
     </>

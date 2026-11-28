@@ -440,11 +440,8 @@ function Template({ unit, doc, dollhouse, onFraming }: { unit: Unit; doc: SceneD
   // rebuild only when the build inputs change by VALUE (doc / materials / unit objects are often
   // re-created with the same content on load, which rebuilt flats 5-12 times)
   const buildKey = `${unit.id}|${template}|${finish ?? ""}|${JSON.stringify(materials ?? null)}|${JSON.stringify(slots ?? null)}|${dollhouse}`;
-  const latest = useRef({ unit, template, materials, finish, slots, dollhouse });
-  latest.current = { unit, template, materials, finish, slots, dollhouse };
   const group = useMemo(() => {
-    const l = latest.current;
-    const g = buildTemplate(l.unit, { template: l.template, materials: l.materials, finish: l.finish, slots: l.slots, objects: [], updatedAt: 0 }, { dollhouse: l.dollhouse });
+    const g = buildTemplate(unit, { template, materials, finish, slots, objects: [], updatedAt: 0 }, { dollhouse });
     mergeStatic(g);
     return g;
     // eslint-disable-next-line react-hooks/exhaustive-deps

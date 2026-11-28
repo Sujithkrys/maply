@@ -376,13 +376,6 @@ function archArc(o: Outline, zc: number, yc: number, Ra: number, ys: number, r: 
   const a = Math.asin(clamp((ys - yc) / Ra, -0.9, 0.9));
   o.l(zc + Ra * Math.cos(a), ys, r).arc(zc, yc, Ra, a, Math.PI - a, r * 0.6, 12);
 }
-/** mirror pod in body colour */
-function mirrors(g: THREE.Object3D, x: number, y: number, z: number, paint: Mat) {
-  for (const s of [-1, 1]) {
-    const m = rb(g, [0.13, 0.07, 0.065], [0, 0, 0], paint, 0.03, undefined, 2);
-    m.position.set(s * (x + 0.05), y, z); m.rotation.set(0, s * 0.22, 0);
-  }
-}
 /** thin light line across the front (dir 1) or rear (-1) face: [x half-span, y, height] */
 function lightLine(g: THREE.Object3D, key: string, body: Pillow, dir: 1 | -1, hx: number, y: number, h: number, m: Mat) {
   endPatch(g, key, body, dir, rrect(-hx, y - h / 2, hx, y + h / 2, h * 0.45, 2), m, 0.005, 16, 1);
@@ -436,7 +429,6 @@ export function sedan(c?: string) {
   // floating roof: a body-colour skin over the glasshouse crown, just proud of the glass
   const roof = cab.cap(1.36, 0.006);
   put(g, roof.geo("esedan.roof", { k: 3, step: 0.22, endF: 0.16, endR: 0.14, rows: [1, 1, 3] }), paint, [0, 0, 0]);
-  mirrors(g, 0.79, 0.94, 0.96, paint);
   // light lines: one soft LED line across the nose, a smoked intake slot, a full-width tail line
   lightLine(g, "esedan.drl", body, 1, 0.66, 0.705, 0.016, LED());
   endPatch(g, "esedan.slot", body, 1, rrect(-0.52, 0.37, 0.52, 0.44, 0.03, 2), LENS(), 0.003, 12, 1);
@@ -499,8 +491,7 @@ export function suv(c?: string) {
   put(g, body.geo("esuv.body", { k: 6, step: 0.3, endF: 0.36, endR: 0.3, dense: [[SU.zf - 0.45, SU.zf + 0.45, 0.11], [SU.zr - 0.45, SU.zr + 0.45, 0.11]], rows: [2, 1, 3] }), paint, [0, 0, 0]);
   put(g, cab.geo("esuv.cabin", { k: 4, step: 0.3, endF: 0.3, endR: 0.22, rows: [1, 1, 3] }), GLASS(), [0, 0, 0]);
   const roof = cab.cap(1.6, 0.006);
-  put(g, roof.geo("esuv.roof", { k: 3, step: 0.24, endF: 0.16, endR: 0.12, rows: [1, 1, 3] }), paint, [0, 0, 0]);
-  mirrors(g, 0.84, 1.12, 1.04, paint);
+  put(g, roof.geo("esuv.roof", { k: 2, step: 0.24, endF: 0.16, endR: 0.12, rows: [1, 1, 3] }), paint, [0, 0, 0]);
   // graphite cladding: arch eyebrows + sill (the one cue that says "SUV")
   for (const z of [SU.zf, SU.zr]) sidePatch(g, `esuv.arch${z}`, body, archBand(z, SU.R, 0.425, 0.095, 0.37), CLAD(), 0.004, 14, 1);
   sidePatch(g, "esuv.sill", body, [[SU.zf - 0.43, 0.37], [SU.zr + 0.43, 0.37], [SU.zr + 0.43, 0.5], [SU.zf - 0.43, 0.5]], CLAD(), 0.004, 8, 1);
@@ -509,8 +500,8 @@ export function suv(c?: string) {
     const pts: [number, number, number][] = [];
     for (const z of [0.1, -0.55, -1.25, -1.85]) { const h = roof.top(s * 0.6, z, 0); if (h) pts.push([s * 0.6, h.p.y + 0.035, z]); }
     if (pts.length > 1) {
-      put(g, tubeGeo(pts, 0.014, 6, 12), TRIM(), [0, 0, 0]);
-      for (const p of [pts[0], pts[pts.length - 1]]) strut(g, [p[0], p[1] - 0.045, p[2]], p, 0.012, TRIM(), 6);
+      put(g, tubeGeo(pts, 0.014, 5, 8), TRIM(), [0, 0, 0]);
+      for (const p of [pts[0], pts[pts.length - 1]]) strut(g, [p[0], p[1] - 0.045, p[2]], p, 0.012, TRIM(), 5);
     }
   }
   lightLine(g, "esuv.drl", body, 1, 0.7, 0.905, 0.018, LED());
@@ -538,7 +529,7 @@ export function scooter(c?: string) {
     .q(-0.3, 0.47, -0.22, 0.36, 0.06, 3)
     .l(-0.08, 0.31, 0.05),
   (z, y) => (0.17 - 0.03 * clamp((y - 0.5) / 0.27, 0, 1)) * (1 - 0.3 * sm(-z, 0.7, 1.0)), 2.6);
-  put(g, rear.geo("escooter.rear", { k: 3, step: 0.14, endF: 0.12, endR: 0.16, rows: [1, 1, 3] }), paint, [0, 0, 0]);
+  put(g, rear.geo("escooter.rear2", { k: 3, step: 0.12, endF: 0.12, endR: 0.16, rows: [1, 2, 3] }), paint, [0, 0, 0]);
   const apron = new Pillow(new Outline()
     .m(0.36, 0.33, 0.03).l(0.47, 0.42, 0.05).q(0.56, 0.5, 0.6, 0.57, 0.06, 3)
     .c(0.66, 0.7, 0.68, 0.86, 0.63, 0.95, 0.09, 5)
@@ -546,7 +537,7 @@ export function scooter(c?: string) {
     .l(0.44, 0.98, 0.04)
     .c(0.41, 0.8, 0.4, 0.55, 0.36, 0.33, 0.03, 4),
   (z, y) => 0.2 - 0.075 * clamp((y - 0.5) / 0.5, 0, 1), 2.6);
-  put(g, apron.geo("escooter.apron", { k: 3, step: 0.1, endF: 0.1, endR: 0.08, rows: [1, 1, 3] }), paint, [0, 0, 0]);
+  put(g, apron.geo("escooter.apron2", { k: 3, step: 0.09, endF: 0.1, endR: 0.08, rows: [1, 2, 3] }), paint, [0, 0, 0]);
   const floor = new Pillow(new Outline().m(-0.06, 0.29, 0.02).l(0.4, 0.29, 0.02).l(0.43, 0.37, 0.02).l(-0.06, 0.375, 0.02), () => 0.165, 3);
   put(g, floor.geo("escooter.floor", { k: 2, step: 0.25, endF: 0.04, endR: 0.04, rows: [1, 1, 1] }), TRIM(), [0, 0, 0]);
   const cowl = new Pillow(new Outline().m(0.37, 0.97, 0.03).q(0.55, 0.97, 0.63, 1.03, 0.05, 3).q(0.66, 1.1, 0.56, 1.125, 0.05, 3).l(0.4, 1.11, 0.04).q(0.35, 1.06, 0.37, 0.97, 0.03, 3), () => 0.135, 2.6);
@@ -578,51 +569,57 @@ export function scooter(c?: string) {
 export function motorbike(c?: string) {
   const g = G();
   const paint = satin(c ?? VEHICLE_FINISH.motorbike);
-  const zf = 0.68, zr = -0.64, R = 0.305;
-  bikeWheel(g, zf, R, 0.09, R * 0.68);
-  bikeWheel(g, zr, R, 0.105, R * 0.68);
-  // sculpted tank flowing into the side covers and a short tail
+  const eng = satin("#77726B", "dark");
+  const zf = 0.68, zr = -0.64, R = 0.3;
+  bikeWheel(g, zf, R, 0.09, R * 0.66);
+  bikeWheel(g, zr, R, 0.105, R * 0.66);
+  // sculpted teardrop tank, side panel under the seat, slim tail cowl
   const tank = new Pillow(new Outline()
-    .m(0.44, 0.84, 0.05).q(0.42, 1.01, 0.26, 1.04, 0.09, 4)
-    .q(0.08, 1.05, -0.04, 0.95, 0.08, 4)
-    .l(-0.1, 0.86, 0.04)
-    .q(0.1, 0.78, 0.44, 0.84, 0.05, 4),
-  (z, y) => 0.15 - 0.05 * clamp((y - 0.95) / 0.1, 0, 1) - 0.05 * sm(-z, -0.04, 0.12), 2.6);
-  put(g, tank.geo("ebike.tank", { k: 3, step: 0.1, endF: 0.08, endR: 0.08, rows: [1, 1, 3] }), paint, [0, 0, 0]);
+    .m(0.45, 0.86, 0.05).q(0.46, 0.99, 0.3, 1.02, 0.08, 4)
+    .q(0.1, 1.045, -0.06, 0.96, 0.08, 4)
+    .l(-0.07, 0.87, 0.04)
+    .q(0.2, 0.8, 0.45, 0.86, 0.05, 4),
+  (z, y) => (0.145 - 0.04 * clamp((y - 0.96) / 0.08, 0, 1)) * (1 - 0.3 * sm(-z, -0.06, 0.1)), 2.4);
+  put(g, tank.geo("ebike2.tank", { k: 3, step: 0.11, endF: 0.08, endR: 0.06, rows: [1, 1, 2] }), paint, [0, 0, 0]);
+  const panel = new Pillow(new Outline()
+    .m(0.02, 0.62, 0.04).l(0.0, 0.88, 0.04).l(-0.5, 0.9, 0.05)
+    .q(-0.62, 0.9, -0.6, 0.8, 0.04, 3).l(-0.2, 0.62, 0.04),
+  () => 0.1, 2.6);
+  put(g, panel.geo("ebike2.panel", { k: 2, step: 0.2, endF: 0.05, endR: 0.06, rows: [1, 1, 2] }), paint, [0, 0, 0]);
   const tail = new Pillow(new Outline()
-    .m(-0.06, 0.62, 0.04).l(-0.1, 0.86, 0.05)
-    .l(-0.62, 0.9, 0.06).q(-0.84, 0.92, -0.92, 0.88, 0.05, 3)
-    .q(-0.9, 0.82, -0.72, 0.78, 0.04, 3)
-    .l(-0.3, 0.66, 0.04),
-  (z) => 0.13 - 0.06 * sm(-z, 0.3, 0.9), 2.6);
-  put(g, tail.geo("ebike.tail", { k: 3, step: 0.14, endF: 0.06, endR: 0.08, rows: [1, 1, 2] }), paint, [0, 0, 0]);
+    .m(-0.5, 0.86, 0.04).l(-0.56, 0.93, 0.04).l(-0.8, 0.95, 0.05)
+    .q(-0.9, 0.95, -0.9, 0.9, 0.04, 3).q(-0.86, 0.85, -0.74, 0.84, 0.03, 3),
+  (z) => 0.1 - 0.04 * sm(-z, 0.55, 0.9), 2.6);
+  put(g, tail.geo("ebike2.tail", { k: 2, step: 0.12, endF: 0.05, endR: 0.05, rows: [1, 1, 2] }), paint, [0, 0, 0]);
   const seat = new Pillow(new Outline()
-    .m(-0.02, 0.9, 0.03).q(-0.02, 0.96, -0.12, 0.965, 0.05, 3)
-    .l(-0.64, 0.955, 0.05).q(-0.74, 0.95, -0.74, 0.9, 0.04, 3)
-    .l(-0.1, 0.86, 0.02),
-  (z) => 0.13 - 0.03 * sm(-z, 0.3, 0.7), 2.6);
-  put(g, seat.geo("ebike.seat", { k: 2, step: 0.16, endF: 0.05, endR: 0.06, rows: [1, 1, 2] }), SEAT(), [0, 0, 0]);
-  // engine block + exhaust, frame spine, swingarm, fork, handlebar
-  const eng = new Pillow(new Outline()
-    .m(0.3, 0.3, 0.06).q(0.36, 0.5, 0.3, 0.72, 0.06, 3)
-    .l(0.05, 0.76, 0.06).q(-0.14, 0.62, -0.16, 0.46, 0.06, 3)
-    .q(-0.14, 0.26, 0.05, 0.22, 0.06, 3),
-  () => 0.13, 3);
-  put(g, eng.geo("ebike.engine", { k: 2, step: 0.12, endF: 0.06, endR: 0.06, rows: [1, 1, 2] }), TRIM(), [0, 0, 0]);
-  put(g, tubeGeo([[0.12, 0.3, 0.32], [0.16, 0.2, 0.1], [0.17, 0.26, -0.3], [0.17, 0.38, -0.72]], 0.032, 8, 14), TRIM(), [0, 0, 0]);
-  put(g, tubeGeo([[0.0, 1.0, 0.5], [0.0, 0.84, 0.3], [0.0, 0.8, -0.05]], 0.03, 6, 8), TRIM(), [0, 0, 0]);
-  for (const s of [-1, 1]) strut(g, [s * 0.09, R, zr], [s * 0.09, 0.4, -0.08], 0.022, TRIM(), 6);
-  for (const s of [-1, 1]) strut(g, [s * 0.07, R, zf], [s * 0.065, 1.0, 0.5], 0.022, TRIM(), 8);
+    .m(-0.04, 0.9, 0.03).q(-0.05, 0.965, -0.14, 0.965, 0.05, 3)
+    .l(-0.6, 0.96, 0.05).q(-0.68, 0.955, -0.67, 0.92, 0.03, 3)
+    .l(-0.1, 0.88, 0.02),
+  (z) => 0.125 - 0.025 * sm(-z, 0.3, 0.65), 2.6);
+  put(g, seat.geo("ebike2.seat", { k: 2, step: 0.16, endF: 0.05, endR: 0.05, rows: [1, 1, 2] }), SEAT(), [0, 0, 0]);
+  // engine: one softly rounded block, warm graphite
+  const block = new Pillow(new Outline()
+    .m(0.28, 0.28, 0.08).q(0.36, 0.48, 0.28, 0.7, 0.08, 3)
+    .l(0.04, 0.76, 0.08).q(-0.16, 0.62, -0.17, 0.44, 0.08, 3)
+    .q(-0.14, 0.24, 0.06, 0.22, 0.08, 3),
+  (z, y) => 0.1 - 0.025 * clamp((y - 0.5) / 0.25, 0, 1), 2.4);
+  put(g, block.geo("ebike2.engine", { k: 2, step: 0.12, endF: 0.06, endR: 0.06, rows: [1, 1, 2] }), eng, [0, 0, 0]);
+  // exhaust, frame spine, swingarm + shock, fork, bar
+  put(g, tubeGeo([[0.1, 0.3, 0.27], [0.13, 0.23, 0.08], [0.15, 0.28, -0.3], [0.16, 0.42, -0.7]], 0.028, 6, 9), TRIM(), [0, 0, 0]);
+  put(g, tubeGeo([[0.0, 1.0, 0.5], [0.0, 0.88, 0.3], [0.0, 0.8, 0.0]], 0.028, 5, 6), TRIM(), [0, 0, 0]);
+  for (const s2 of [-1, 1]) strut(g, [s2 * 0.09, R, zr], [s2 * 0.08, 0.42, -0.1], 0.022, TRIM(), 6);
+  strut(g, [-0.09, 0.36, -0.42], [-0.09, 0.84, -0.32], 0.02, TRIM(), 6);
+  for (const s2 of [-1, 1]) strut(g, [s2 * 0.07, R, zf], [s2 * 0.065, 1.0, 0.5], 0.022, TRIM(), 6);
   strut(g, [-0.36, 1.12, 0.44], [0.36, 1.12, 0.44], 0.012, TRIM(), 6);
-  for (const s of [-1, 1]) strut(g, [s * 0.27, 1.12, 0.44], [s * 0.37, 1.12, 0.44], 0.019, SEAT(), 8);
+  for (const s2 of [-1, 1]) strut(g, [s2 * 0.27, 1.12, 0.44], [s2 * 0.37, 1.12, 0.44], 0.019, SEAT(), 6);
   strut(g, [0, 1.0, 0.5], [0, 1.12, 0.44], 0.02, TRIM(), 6);
   // front fender, round headlamp pod with a soft LED face, tail line
   const fender = new Outline();
   for (let i = 0; i <= 6; i++) { const a = 0.35 + (i / 6) * 1.9; fender.m(zf + (R + 0.055) * Math.cos(a), R + (R + 0.055) * Math.sin(a), 0.03); }
   for (let i = 6; i >= 0; i--) { const a = 0.35 + (i / 6) * 1.9; fender.m(zf + (R + 0.025) * Math.cos(a), R + (R + 0.025) * Math.sin(a), 0.03); }
-  put(g, new Pillow(fender, () => 0.06, 3).geo("ebike.fender", { k: 2, step: 0.08, endF: 0.03, endR: 0.03, rows: [1, 1, 1] }), paint, [0, 0, 0]);
-  put(g, latheGeo("ebike.lamp", [[0, -0.06], [0.06, -0.05], [0.085, 0.0], [0.08, 0.04], [0.0, 0.045]], 14), paint, [0, 1.0, 0.6], [Math.PI / 2, 0, 0]);
-  put(g, discGeo(0.066, 0.01, 14), LED(), [0, 1.0, 0.643], [Math.PI / 2, 0, 0], undefined, false);
-  put(g, patchGeo("ebike.tl", (x, y) => tail.end(x, y, -1, 0.004), rrect(-0.05, 0.87, 0.05, 0.888, 0.008, 2), 4, 1), TAIL(), [0, 0, 0], undefined, undefined, false);
+  put(g, new Pillow(fender, () => 0.06, 3).geo("ebike2.fender", { k: 2, step: 0.08, endF: 0.03, endR: 0.03, rows: [1, 1, 1] }), paint, [0, 0, 0]);
+  put(g, latheGeo("ebike2.lamp", [[0, -0.06], [0.06, -0.05], [0.085, 0.0], [0.08, 0.04], [0.0, 0.045]], 12), paint, [0, 1.0, 0.6], [Math.PI / 2, 0, 0]);
+  put(g, discGeo(0.066, 0.01, 12), LED(), [0, 1.0, 0.643], [Math.PI / 2, 0, 0], undefined, false);
+  put(g, patchGeo("ebike2.tl", (x, y) => tail.end(x, y, -1, 0.004), rrect(-0.045, 0.895, 0.045, 0.912, 0.008, 2), 4, 1), TAIL(), [0, 0, 0], undefined, undefined, false);
   return g;
 }

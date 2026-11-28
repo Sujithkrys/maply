@@ -31,13 +31,13 @@ export interface Look {
 type K = Look & { alt: number };
 const KEYS: K[] = [
   // night: deep indigo zenith, a faint warm city glow on the horizon, cool moonlight, warm lamps
-  { alt: -10, zenith: "#02050E", horizon: "#1A2440", ground: "#0C0E14", haze: "#161E33", sun: "#AFC2E6", sunI: 0.28, envI: 0.14, key: "#5D74A8", keyI: 0.12, bounce: "#2A2220", bounceI: 0.04, hemiSky: "#33415F", hemiGround: "#141210", hemiI: 0.12, night: 1, glow: 0, exposure: 1.5, far: "#070A12", cloud: "#1B2238", clouds: 0.25, fill: "#8FA6D6", fillI: 0.06 },
+  { alt: -10, zenith: "#040A1F", horizon: "#22305A", ground: "#0C0E14", haze: "#1B2542", sun: "#AFC2E6", sunI: 0.65, envI: 0.3, key: "#5D74A8", keyI: 0.12, bounce: "#2A2220", bounceI: 0.04, hemiSky: "#3A4D7A", hemiGround: "#141210", hemiI: 0.3, night: 1, glow: 0, exposure: 1.6, far: "#070A12", cloud: "#1B2238", clouds: 0.25, fill: "#8FA6D6", fillI: 0.25 },
   // blue hour
   { alt: -4, zenith: "#0E1D45", horizon: "#C27A62", ground: "#221E20", haze: "#6E5468", sun: "#FF9468", sunI: 0.45, envI: 0.3, key: "#E7997A", keyI: 0.35, bounce: "#4A3226", bounceI: 0.1, hemiSky: "#4E5F94", hemiGround: "#2E2420", hemiI: 0.2, night: 0.85, glow: 0.45, exposure: 1.2, far: "#1D1C2C", cloud: "#C9837A", clouds: 0.35, fill: "#9FB0D8", fillI: 0.2 },
   // sun on the horizon: amber key, peach horizon
-  { alt: 2, zenith: "#2C559C", horizon: "#F6BC88", ground: "#5A4636", haze: "#F0C59C", sun: "#FF9A4E", sunI: 3.4, envI: 0.28, key: "#FFBE8A", keyI: 0.45, bounce: "#B07E58", bounceI: 0.4, hemiSky: "#8EA7D2", hemiGround: "#7A5C42", hemiI: 0.26, night: 0.2, glow: 1, exposure: 1.12, far: "#5C5A62", cloud: "#FFC9A0", clouds: 0.4, fill: "#FFD9B8", fillI: 0.35 },
+  { alt: 2, zenith: "#2C559C", horizon: "#F6BC88", ground: "#5A4636", haze: "#F0C59C", sun: "#FFA65E", sunI: 3.4, envI: 0.28, key: "#FFBE8A", keyI: 0.45, bounce: "#B07E58", bounceI: 0.4, hemiSky: "#8EA7D2", hemiGround: "#7A5C42", hemiI: 0.26, night: 0.2, glow: 1, exposure: 1.12, far: "#5C5A62", cloud: "#FFC9A0", clouds: 0.4, fill: "#FFD9B8", fillI: 0.35 },
   // golden hour (~6-10 degrees): warm low key, cool blue shadows
-  { alt: 9, zenith: "#2A63B4", horizon: "#F2CFA6", ground: "#76664F", haze: "#EACDAB", sun: "#FFBC78", sunI: 4.3, envI: 0.3, key: "#FFD3A4", keyI: 0.45, bounce: "#BE8E64", bounceI: 0.42, hemiSky: "#9DB5DA", hemiGround: "#8E765A", hemiI: 0.2, night: 0, glow: 0.85, exposure: 1.12, far: "#55685E", cloud: "#FFE4C6", clouds: 0.4, fill: "#FFE2C4", fillI: 0.55 },
+  { alt: 9, zenith: "#2A63B4", horizon: "#F2CFA6", ground: "#76664F", haze: "#EACDAB", sun: "#FFC488", sunI: 4.3, envI: 0.3, key: "#FFD3A4", keyI: 0.45, bounce: "#BE8E64", bounceI: 0.42, hemiSky: "#9DB5DA", hemiGround: "#8E765A", hemiI: 0.2, night: 0, glow: 0.85, exposure: 1.12, far: "#55685E", cloud: "#FFE4C6", clouds: 0.4, fill: "#FFE2C4", fillI: 0.55 },
   // morning / afternoon
   { alt: 22, zenith: "#2662BE", horizon: "#A8C6E8", ground: "#7D7466", haze: "#C6D6E9", sun: "#FFDDB0", sunI: 4.7, envI: 0.32, key: "#FFF0DC", keyI: 0.45, bounce: "#C2A884", bounceI: 0.42, hemiSky: "#9EB8D9", hemiGround: "#9C8A70", hemiI: 0.14, night: 0, glow: 0.5, exposure: 1.08, far: "#5B7468", cloud: "#FFFFFF", clouds: 0.38, fill: "#FFEEDC", fillI: 0.9 },
   // midday

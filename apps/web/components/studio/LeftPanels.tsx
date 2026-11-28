@@ -84,7 +84,7 @@ export function LibraryPanel({ kind, onAdd }: { kind: "plot" | "flat"; onAdd: (i
   const t = useT(LEFT_DICT);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<LibCategory | "all">("all");
-  const cats: (LibCategory | "all")[] = useMemo(() => ["all", ...(kind === "plot" ? (["outdoor", "plants", "vehicles", "living", "bedroom", "kitchen", "decor"] as LibCategory[]) : LIB_CATEGORIES)], [kind]);
+  const cats: (LibCategory | "all")[] = useMemo(() => ["all", ...(kind === "plot" ? (["outdoor", "plants", "vehicles", "people", "living", "bedroom", "kitchen", "decor"] as LibCategory[]) : LIB_CATEGORIES)], [kind]);
   const items = useMemo(() => {
     const qq = q.trim().toLowerCase();
     const list = LIBRARY.filter((i) => (cat === "all" || i.category === cat) && (!qq || t(`obj.${i.id}`).toLowerCase().includes(qq) || i.id.toLowerCase().includes(qq) || (i.tags ?? []).some((w) => w.includes(qq))));

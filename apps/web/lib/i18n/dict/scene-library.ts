@@ -4,7 +4,7 @@ import type { NsDict } from "@/lib/i18n";
 export const sceneLibrary: NsDict = {
   en: {
     "cat.all": "All", "cat.living": "Living", "cat.bedroom": "Bedroom", "cat.kitchen": "Kitchen & dining", "cat.decor": "Pooja & decor",
-    "cat.plants": "Plants & trees", "cat.outdoor": "Outdoor", "cat.vehicles": "Vehicles",
+    "cat.plants": "Plants & trees", "cat.outdoor": "Outdoor", "cat.vehicles": "Vehicles", "cat.people": "People",
     "lib.generating": "Preparing previews…",
     "obj.sofa3": "Sofa, 3-seat", "obj.lsofa": "L-sofa with chaise", "obj.armchair": "Leather armchair", "obj.accentChair": "Accent chair",
     "obj.coffeeTable": "Coffee table", "obj.marbleCoffeeTable": "Marble coffee table", "obj.tvUnit": "TV unit", "obj.sideboard": "Sideboard",
@@ -25,7 +25,7 @@ export const sceneLibrary: NsDict = {
   },
   hi: {
     "cat.all": "सभी", "cat.living": "लिविंग", "cat.bedroom": "बेडरूम", "cat.kitchen": "किचन और डाइनिंग", "cat.decor": "पूजा और सजावट",
-    "cat.plants": "पौधे और पेड़", "cat.outdoor": "बाहर", "cat.vehicles": "गाड़ियाँ",
+    "cat.plants": "पौधे और पेड़", "cat.outdoor": "बाहर", "cat.vehicles": "गाड़ियाँ", "cat.people": "लोग",
     "lib.generating": "प्रीव्यू तैयार हो रहे हैं…",
     "obj.sofa3": "सोफ़ा, 3 सीट", "obj.lsofa": "शेज़ के साथ L-सोफ़ा", "obj.armchair": "लेदर आरामकुर्सी", "obj.accentChair": "एक्सेंट कुर्सी",
     "obj.coffeeTable": "कॉफ़ी टेबल", "obj.marbleCoffeeTable": "मार्बल कॉफ़ी टेबल", "obj.tvUnit": "टीवी यूनिट", "obj.sideboard": "साइडबोर्ड",
@@ -46,7 +46,7 @@ export const sceneLibrary: NsDict = {
   },
   te: {
     "cat.all": "అన్నీ", "cat.living": "లివింగ్", "cat.bedroom": "బెడ్‌రూమ్", "cat.kitchen": "వంటగది & డైనింగ్", "cat.decor": "పూజ & అలంకరణ",
-    "cat.plants": "మొక్కలు & చెట్లు", "cat.outdoor": "బయట", "cat.vehicles": "వాహనాలు",
+    "cat.plants": "మొక్కలు & చెట్లు", "cat.outdoor": "బయట", "cat.vehicles": "వాహనాలు", "cat.people": "వ్యక్తులు",
     "lib.generating": "ప్రివ్యూలు సిద్ధమవుతున్నాయి…",
     "obj.sofa3": "సోఫా, 3 సీట్లు", "obj.lsofa": "షేజ్‌తో L-సోఫా", "obj.armchair": "లెదర్ ఆర్మ్‌చైర్", "obj.accentChair": "యాక్సెంట్ కుర్చీ",
     "obj.coffeeTable": "కాఫీ టేబుల్", "obj.marbleCoffeeTable": "మార్బుల్ కాఫీ టేబుల్", "obj.tvUnit": "టీవీ యూనిట్", "obj.sideboard": "సైడ్‌బోర్డ్",

@@ -21,8 +21,8 @@ import * as people from "@/lib/scene/models/people";
 import * as trees from "@/lib/scene/vegetation/trees";
 import * as plants from "@/lib/scene/vegetation/plants";
 
-export type LibCategory = "living" | "bedroom" | "kitchen" | "decor" | "plants" | "outdoor" | "vehicles";
-export type LibIcon = "sofa" | "chair" | "table" | "tv" | "rug" | "lamp" | "shelf" | "bed" | "wardrobe" | "desk" | "counter" | "fridge" | "pooja" | "plant" | "frame" | "curtain" | "tree" | "palm" | "car" | "bike" | "swing" | "post" | "tank" | "solar" | "gate" | "wall" | "pergola" | "scooter" | "bollard" | "hedge" | "mirror" | "bunk";
+export type LibCategory = "living" | "bedroom" | "kitchen" | "decor" | "plants" | "outdoor" | "vehicles" | "people";
+export type LibIcon = "sofa" | "chair" | "table" | "tv" | "rug" | "lamp" | "shelf" | "bed" | "wardrobe" | "desk" | "counter" | "fridge" | "pooja" | "plant" | "frame" | "curtain" | "tree" | "palm" | "car" | "bike" | "swing" | "post" | "tank" | "solar" | "gate" | "wall" | "pergola" | "scooter" | "bollard" | "hedge" | "mirror" | "bunk" | "person";
 
 export interface LibItem {
   id: string;
@@ -105,13 +105,13 @@ export const LIBRARY: LibItem[] = [
   item("scooter", "vehicles", "scooter", "#DDD6CA", [0.72, 1.9, 1.3], vehicles.scooter, { ...OUT, tags: ["activa", "two wheeler"] }),
   item("bike", "vehicles", "bike", "#B9B3A8", [0.76, 2.0, 1.3], vehicles.motorbike, { ...OUT, tags: ["motorcycle", "two wheeler"] }),
   /* ---------- People (architectural scale figures) ---------- */
-  item("personStanding", "outdoor", "bollard", "#8E98A4", [0.5, 0.35, 1.76], people.personStanding, { ...OUT, tags: ["person", "people", "man", "figure"] }),
-  item("personWalking", "outdoor", "bollard", "#D6C8B2", [0.5, 0.75, 1.66], people.personWalking, { ...OUT, tags: ["person", "people", "woman", "walking", "figure"] }),
-  item("coupleWalking", "outdoor", "bollard", "#B98E74", [1.05, 0.75, 1.76], people.coupleWalking, { ...OUT, tags: ["couple", "people", "walking"] }),
-  item("familyGroup", "outdoor", "bollard", "#A2AB9B", [1.45, 0.7, 1.76], people.familyGroup, { ...OUT, tags: ["family", "people", "parents", "child"] }),
-  item("childPlaying", "outdoor", "bollard", "#A2AB9B", [0.6, 0.95, 1.15], people.childPlaying, { ...OUT, tags: ["child", "kid", "ball", "people"] }),
-  item("elderWithStick", "outdoor", "bollard", "#B8AE9F", [0.55, 0.6, 1.7], people.elderWithStick, { ...OUT, tags: ["elder", "grandfather", "walking stick", "people"] }),
-  item("personSeated", "outdoor", "bollard", "#D6C8B2", [0.5, 0.75, 1.32], people.personSeated, { ...OUT, tags: ["sitting", "seated", "person", "people"] }),
+  item("personStanding", "people", "person", "#8E98A4", [0.5, 0.35, 1.76], people.personStanding, { ...OUT, tags: ["person", "people", "man", "figure"] }),
+  item("personWalking", "people", "person", "#D6C8B2", [0.5, 0.75, 1.66], people.personWalking, { ...OUT, tags: ["person", "people", "woman", "walking", "figure"] }),
+  item("coupleWalking", "people", "person", "#B98E74", [1.05, 0.75, 1.76], people.coupleWalking, { ...OUT, tags: ["couple", "people", "walking"] }),
+  item("familyGroup", "people", "person", "#A2AB9B", [1.45, 0.7, 1.76], people.familyGroup, { ...OUT, tags: ["family", "people", "parents", "child"] }),
+  item("childPlaying", "people", "person", "#A2AB9B", [0.6, 0.95, 1.15], people.childPlaying, { ...OUT, tags: ["child", "kid", "ball", "people"] }),
+  item("elderWithStick", "people", "person", "#B8AE9F", [0.55, 0.6, 1.7], people.elderWithStick, { ...OUT, tags: ["elder", "grandfather", "walking stick", "people"] }),
+  item("personSeated", "people", "person", "#D6C8B2", [0.5, 0.75, 1.32], people.personSeated, { ...OUT, tags: ["sitting", "seated", "person", "people"] }),
   /* ---------- Outdoor ---------- */
   item("swing", "outdoor", "swing", "#8A5A33", [2.1, 1.35, 2.25], outdoor.swing, { ...OUT, tags: ["jhula", "oonjal"] }),
   item("bench", "outdoor", "chair", "#8A5A33", [1.6, 0.6, 0.86], outdoor.bench, { ...OUT, tags: ["garden bench", "seat"] }),
@@ -129,4 +129,4 @@ export const LIBRARY: LibItem[] = [
 const ALIASES: Record<string, string> = { sedan: "car", motorbike: "bike", motorcycle: "bike", coconut: "palm", coconutPalm: "palm", bush: "shrub", tulsi: "tulsiKota", queenBed: "bedQueen", kingBed: "bedKing" };
 const BY_ID = new Map(LIBRARY.map((i) => [i.id, i]));
 export const libById = (id: string) => BY_ID.get(id) ?? BY_ID.get(ALIASES[id] ?? "");
-export const LIB_CATEGORIES: LibCategory[] = ["living", "bedroom", "kitchen", "decor", "plants", "outdoor", "vehicles"];
+export const LIB_CATEGORIES: LibCategory[] = ["living", "bedroom", "kitchen", "decor", "plants", "outdoor", "vehicles", "people"];

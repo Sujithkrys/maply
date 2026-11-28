@@ -26,15 +26,15 @@ const MOODS: Mood[] = ["morning", "golden", "night"];
 const INTRO_SEC = 9;
 
 /**
- * Where Walk begins: at the back of the living room looking across it towards the balcony
+ * Where Walk begins: the middle of the living room, looking towards the balcony
  * (the studio rig faces +Z when it comes down from the overview), not at the stop nearest the door.
  */
 function walkStart(unit: Unit, stops: WalkStop[]): WalkStop | null {
   const liv = stops.find((s) => s.kind === "living");
   if (!liv || unit.kind !== "flat") return firstStop(unit, stops);
-  const room = flatGeom(unit).plan.rooms.find((r) => r.id === liv.id);
-  const back = room ? Math.min(room.h, room.w) * 0.32 : 1.2;
-  return { ...liv, z: liv.z - back };
+  // the studio rig always faces +Z (the balcony) when it comes down from the overview; the centre of the
+  // living room keeps both the sofa and the balcony doors at a comfortable distance
+  return liv;
 }
 
 const DIRS = ["N", "E", "S", "W"] as const;

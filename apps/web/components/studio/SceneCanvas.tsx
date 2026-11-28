@@ -123,7 +123,6 @@ function CameraRig({ cam, framing, walkAt, userMoved }: { cam: Props["cam"]; fra
     return () => c.removeEventListener("start", stop);
   }, [controls, userMoved]);
   useFrame((_, dt) => {
-    (window as unknown as Record<string, unknown>).__dbgCam = [camera.position.toArray(), (controls as unknown as OrbitLike | null)?.target.toArray(), !!anim.current];
     const a = anim.current;
     const c = controls as unknown as OrbitLike | null;
     if (!a || !c) return;

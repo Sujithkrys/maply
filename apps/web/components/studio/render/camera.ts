@@ -127,6 +127,5 @@ export function shotFor(kind: ShotKind, s: Subject, aspect: number, interior: bo
   const dir = dirOf(el);
   d = fitDistance(corners(s), look, dir, fov, aspect, fill);
   const pos: Vec3 = [look[0] + dir[0] * d, look[1] + dir[1] * d, look[2] + dir[2] * d];
-  if (typeof window !== "undefined") ((window as unknown as Record<string, unknown>).__dbgShots ??= [] as unknown[]) && ((window as unknown as Record<string, unknown[]>).__dbgShots.push({ s, aspect, pos, fov }));
   return { pos, look, fov };
 }

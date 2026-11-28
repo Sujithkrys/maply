@@ -356,7 +356,7 @@ export function context(k: Kit, S: ContextSpec) {
   // the hero camera stands over the far footpath / the park edge on its side: keep that wedge open
   const heroClear = (x: number, near: number, far: number) => (x * camSide > 0 ? Math.abs(x) < W / 2 + far : Math.abs(x) < W / 2 + near);
   for (let x = -EXT + 8 + tr() * 3; x < EXT - 8; x += 8 + tr() * 2) {
-    if (heroClear(x, 14, 30) || !clearOf(x)) continue;
+    if (heroClear(x, 14, 30) || !clearOf(x) || Math.abs(x) > 48) continue;
     modelTree(k, x, vzFar, 6 + tr() * 1.5, tr, TREE[Math.floor(tr() * TREE.length)], false, 0.08);
   }
   if (sideRoad) {
@@ -393,7 +393,7 @@ export function context(k: Kit, S: ContextSpec) {
     }
     k.span(MODEL_PAVE, [a, -0.01, pz0 + 6], [b, 0.025, pz0 + 7.6], { cast: false });
     for (let x = a + 3; x < b - 3; x += 6 + pr() * 4) {
-      if (heroClear(x, 8, 30)) continue;
+      if (heroClear(x, 8, 30) || Math.abs(x) > 48) continue;
       const z = pz0 + 9 + pr() * 12;
       modelTree(k, x, z, 7 + pr() * 3, pr, TREE[Math.floor(pr() * TREE.length)]);
       if (pr() < 0.5) modelTree(k, x + 2.5, z + 3 + pr() * 2, 6 + pr() * 2, pr, TREE[Math.floor(pr() * TREE.length)]);
@@ -402,7 +402,7 @@ export function context(k: Kit, S: ContextSpec) {
   });
   // distant soft tree-line closing the horizon (beyond the park, behind the rear lots, past the street ends)
   const lineZ = (z: number, dz: number) => {
-    for (let x = -EXT - 4; x < EXT + 4; x += 7 + tr() * 4) treeBand(k, x, z + dz * tr(), 7 + tr() * 4, tr, TREE_FAR[Math.floor(tr() * TREE_FAR.length)]);
+    for (let x = -EXT - 4; x < EXT + 4; x += 9 + tr() * 4) treeBand(k, x, z + dz * tr(), 7 + tr() * 4, tr, TREE_FAR[Math.floor(tr() * TREE_FAR.length)]);
   };
   lineZ(pz1 + 4, 8);
   lineZ(-1.5 * D - 14, -10);

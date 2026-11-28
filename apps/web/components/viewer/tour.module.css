@@ -48,7 +48,8 @@
 
 /* annotation pins (rendered by HtmlLabel above the canvas) */
 .pinWrap { display: block; animation: pinIn .5s cubic-bezier(.2,.9,.3,1.2) both; transform-origin: 50% 100%; }
-.pin { transition: opacity .2s linear; }
+.pin { position: relative; transition: opacity .2s linear; }
+.pin::before { content: ""; position: absolute; inset: -8px -6px; }
 .pinOn { box-shadow: 0 0 0 2px var(--brand), 0 6px 20px rgb(0 0 0 / .3) !important; }
 .pin { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 4px; border: 0; border-radius: 999px; background: rgb(255 255 255 / .93); color: #141210; box-shadow: 0 4px 16px rgb(0 0 0 / .22), 0 0 0 1px rgb(0 0 0 / .04); cursor: pointer; white-space: nowrap; font-family: var(--font-ui); }
 .pin:active { transform: scale(.96); }

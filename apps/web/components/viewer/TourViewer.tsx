@@ -25,6 +25,18 @@ export interface TourBroker { name: string; agency?: string; color: string; mark
 const MOODS: Mood[] = ["morning", "golden", "night"];
 const INTRO_SEC = 9;
 
+/**
+ * Where Walk begins: at the back of the living room looking across it towards the balcony
+ * (the studio rig faces +Z when it comes down from the overview), not at the stop nearest the door.
+ */
+function walkStart(unit: Unit, stops: WalkStop[]): WalkStop | null {
+  const liv = stops.find((s) => s.kind === "living");
+  if (!liv || unit.kind !== "flat") return firstStop(unit, stops);
+  const room = flatGeom(unit).plan.rooms.find((r) => r.id === liv.id);
+  const back = room ? Math.min(room.h, room.w) * 0.32 : 1.2;
+  return { ...liv, z: liv.z - back };
+}
+
 const DIRS = ["N", "E", "S", "W"] as const;
 /** compass name of a world XZ direction for this unit */
 function dirName(unit: Unit, d: [number, number], L: Locale) {
@@ -97,7 +109,7 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
   const [hour, setHour] = useState(() => hours[initial?.mood ?? "morning"]);
   const [cam, setCam] = useState<{ preset: CamPreset; n: number }>({ preset: initial?.cam ?? "iso", n: 0 });
   const stops = useMemo(() => walkStops(unit), [unit]);
-  const [walkAt, setWalkAt] = useState<WalkStop | null>(() => (initial?.cam === "walk" ? firstStop(unit, stops) : null));
+  const [walkAt, setWalkAt] = useState<WalkStop | null>(() => (initial?.cam === "walk" ? walkStart(unit, stops) : null));
   const [labels, setLabels] = useState(initial?.labels ?? true);
   const [framing, setFraming] = useState<Framing | null>(null);
   const [introOn, setIntroOn] = useState(false);
@@ -150,7 +162,7 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
   const pick = (p: CamPreset) => {
     touch();
     setActivePin(null);
-    if (p === "walk" && !walkAt) setWalkAt(firstStop(unit, stops));
+    if (p === "walk" && !walkAt) setWalkAt(walkStart(unit, stops));
     setCam((c) => ({ preset: p, n: c.n + 1 }));
   };
   const touch = () => { bus.current.lastTouch = performance.now(); };

@@ -269,7 +269,9 @@ function PinLabel({ pin, active, onTap }: { pin: Pin; active: boolean; onTap: ()
   return (
     <HtmlLabel position={pin.pos} interactive zIndex={2}>
       <span className={v.pinWrap}>
-        <button ref={btnRef} type="button" className={`${v.pin} ${v[`pin_${pin.kind}`] ?? ""} ${active ? v.pinOn : ""}`} onClick={onTap} data-pin={pin.id}>
+        <button ref={btnRef} type="button" className={`${v.pin} ${v[`pin_${pin.kind}`] ?? ""} ${active ? v.pinOn : ""}`} onClick={onTap} data-pin={pin.id}
+          // OrbitControls listens on the canvas wrapper and captures the pointer, which would swallow the click
+          onPointerDown={(e) => e.stopPropagation()}>
           <span className={v.pinDot} aria-hidden="true">
             {pin.arrow
               ? <svg ref={arrowRef} width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 18-7-4-7 4z" /></svg>

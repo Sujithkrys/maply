@@ -555,7 +555,7 @@ function WalkSpots({ walk }: { walk: Props["walk"] }) {
             <meshBasicMaterial color={SEL_COLOR} depthWrite={false} />
           </mesh>
           <HtmlLabel position={[0, 0.45, 0]} interactive zIndex={5}>
-            <button type="button" className={styles.walkTag} onClick={() => walk.onGo(s)}>{walk.labelOf(s)}</button>
+            <button type="button" className={styles.walkTag} onPointerDown={(e) => e.stopPropagation()} onClick={() => walk.onGo(s)}>{walk.labelOf(s)}</button>
           </HtmlLabel>
         </group>
       ))}

@@ -283,12 +283,18 @@ function plotDefaults(unit: Unit, template: TemplateId): SceneObject[] {
   if (template === "urban-g2") out.push(obj("car", bayX, hz1 - 2.7, 0));
   else if (template === "compact-g") out.push(obj("car", bayX, g.env.z + g.env.d / 2 - 2.45, 0));
   else out.push(obj("car", bayX, hz1 - 2.8, 0));
-  // tree in the front lawn (opposite the bay); columnar ashokas along the far side wall when the setback allows
-  const lawnX = -side * (g.W / 2 - 1.3);
-  if (g.setbacks.front >= 2.5 && template !== "compact-g") out.push(obj("neem", lawnX, fy - Math.min(1.6, (fy - hz1) / 2)));
-  else out.push(obj("ashoka", lawnX, fy - 0.8));
-  const far = side > 0 ? g.setbacks.left : g.setbacks.right;
-  if (far >= 1.5) for (const f of [0.15, 0.38]) out.push(obj("ashoka", -side * (g.W / 2 - far / 2 - 0.1), h.z - h.d * f));
+  // trees frame the house from the sides and rear, never in front of the facade (the hero and front cameras look
+  // at the road-facing elevation from either front corner): a shade tree in a rear corner (its canopy shows
+  // above / beside the house as a backdrop) and columnar ashokas along the far side wall, set back to the
+  // rear half of the house, when the setback allows
+  // corner plots: the side-road elevation is on show too, so the trees go to the other side
+  const ts = g.sideRoad ? -g.sideRoad : -side;
+  const rear = -g.D / 2;
+  const rx = ts * (g.W / 2 - Math.min(1.6, g.W * 0.18));
+  if (g.setbacks.rear >= 1.2 && template !== "compact-g") out.push(obj("neem", rx, rear + Math.max(1, g.setbacks.rear * 0.6)));
+  else out.push(obj("ashoka", rx, rear + 0.8));
+  const far = ts < 0 ? g.setbacks.left : g.setbacks.right;
+  if (far >= 1.5) for (const f of [0.72, 0.95]) out.push(obj("ashoka", ts * (g.W / 2 - far / 2 - 0.1), h.z + h.d / 2 - h.d * f));
   return out;
 }
 

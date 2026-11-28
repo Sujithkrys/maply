@@ -187,6 +187,20 @@ function loader(): Promise<Loader> {
   return loaderP;
 }
 
+/* swaps run one after another, each after an idle callback (bounded, so a busy page still gets its models) */
+let turn: Promise<unknown> = Promise.resolve();
+function idleSlot(): Promise<void> {
+  return new Promise((res) => {
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(() => res(), { timeout: 600 }); else setTimeout(res, 50);
+  });
+}
+function inTurn<T>(fn: () => Promise<T>): Promise<T> {
+  const run = turn.then(idleSlot).then(fn);
+  turn = run.catch(() => undefined);
+  return run;
+}
+
 /** start loading a model (idempotent). Resolves with null on failure (the proxy then stays). */
 export function preloadGlb(spec: GlbSpec): Promise<Template | null> {
   const key = spec.file;
@@ -199,26 +213,28 @@ export function preloadGlb(spec: GlbSpec): Promise<Template | null> {
   // build() can run during a React render: notify subscribers after it, never inside it
   queueMicrotask(() => publish(key));
   const v = MESHY_META[spec.file]?.v;
+  const finish = (t: Template | null) => {
+    inflight.delete(key);
+    const roots = waiting.get(key);
+    waiting.delete(key);
+    if (t && roots) for (const r of roots) swapIn(r, t);
+    publish(key);
+    return t;
+  };
   p = loader()
     .then((l) => l.loadAsync(BASE_URL + spec.file + (v ? `?v=${v}` : "")))
-    .then(async (gltf) => {
+    // one model at a time, each in an idle slot: its material set-up, shader warm-up, swap and the canvases'
+    // shadow re-bake then land in separate tasks instead of one long stall when several files arrive together
+    .then((gltf) => inTurn(async () => {
       const t = makeTemplate(gltf.scene, spec);
       await warm(t, spec.file);
       templates.set(key, t);
-      return t;
-    })
+      return finish(t);
+    }))
     .catch((e) => {
       failed.add(key);
       console.warn(`[maply] model ${spec.file} failed to load; keeping the procedural stand-in`, e);
-      return null;
-    })
-    .then((t) => {
-      inflight.delete(key);
-      const roots = waiting.get(key);
-      waiting.delete(key);
-      if (t && roots) for (const r of roots) swapIn(r, t);
-      publish(key);
-      return t;
+      return finish(null);
     });
   loading.set(key, p);
   return p;

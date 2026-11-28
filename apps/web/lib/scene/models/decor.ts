@@ -81,6 +81,8 @@ export function brassLamp(c?: string) {
       const a = (i / n) * Math.PI * 2 + 0.3;
       const cx = Math.cos(a), cz = Math.sin(a);
       strut(g, [cx * r * 0.9, y + 0.05, cz * r * 0.9], [cx * (r + 0.035), y + 0.085, cz * (r + 0.035)], 0.014, m, 8, 0.005);
+      // lit wicks on the top tier, like the diyas on the mandir
+      if (y > 0.7) put(g, latheGeo("flame", [[0, 0], [0.008, 0.012], [0.006, 0.03], [0, 0.045]], 10), glow("#FFB347", 2.4), [cx * (r + 0.035), y + 0.088, cz * (r + 0.035)], undefined, undefined, false);
     }
   }
   put(g, latheGeo("vil.top", [[0, 0], [0.024, 0.008], [0.046, 0.05], [0.036, 0.1], [0.012, 0.14], [0, 0.15]], 18), m, [0, 0.9, 0]);

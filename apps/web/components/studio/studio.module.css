@@ -55,7 +55,7 @@
 .headRight { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
 .autosave { white-space: nowrap; }
 .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 276px minmax(0, 1fr) 296px; }
-.panel { min-height: 0; overflow-y: auto; background: var(--surface); display: flex; flex-direction: column; }
+.panel { position: relative; min-height: 0; overflow-y: auto; background: var(--surface); display: flex; flex-direction: column; }
 .left { border-right: 1px solid var(--border); }
 .right { border-left: 1px solid var(--border); }
 .section { padding: 14px 14px 16px; border-bottom: 1px solid var(--border-ui); display: flex; flex-direction: column; gap: 10px; }

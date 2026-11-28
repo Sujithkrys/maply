@@ -80,7 +80,7 @@ export function TemplatesPanel({ templates, active, onPick, fits }: { unit: Unit
   );
 }
 
-export function LibraryPanel({ kind, onAdd }: { kind: "plot" | "flat"; onAdd: (id: string) => void }) {
+export function LibraryPanel({ kind, onAdd, lite = false }: { kind: "plot" | "flat"; onAdd: (id: string) => void; /** Lite tier: GLB items show their procedural stand-in */ lite?: boolean }) {
   const t = useT(LEFT_DICT);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<LibCategory | "all">("all");
@@ -91,7 +91,7 @@ export function LibraryPanel({ kind, onAdd }: { kind: "plot" | "flat"; onAdd: (i
     // outdoor first on plots, indoor first in flats
     return [...list].sort((a, b) => Number(kind === "plot" ? !a.outdoor : !!a.outdoor) - Number(kind === "plot" ? !b.outdoor : !!b.outdoor));
   }, [q, cat, kind, t]);
-  const thumbs = useLibThumbs(useMemo(() => items.map((i) => i.id), [items]));
+  const thumbs = useLibThumbs(useMemo(() => items.map((i) => i.id), [items]), lite);
   return (
     <div className={styles.lib}>
       <label className={styles.search}>

@@ -46,7 +46,7 @@ export function InspectorPanel({ obj, clash = false, onChange, onDelete, onDupli
       <div className={styles.inspHead}>
         {item && <span className={styles.tileIcon}><LibGlyph icon={item.icon} size={20} /></span>}
         <div>
-          <b>{t(`obj.${obj.kind}`)}</b>
+          <b>{t(`obj.${item?.id ?? obj.kind}`)}</b>
           {item && <small className="mono">{(item.size[0] * obj.scale).toFixed(1)} × {(item.size[1] * obj.scale).toFixed(1)} × {(item.size[2] * obj.scale).toFixed(1)} m</small>}
         </div>
       </div>
@@ -78,7 +78,6 @@ export function InspectorPanel({ obj, clash = false, onChange, onDelete, onDupli
               <button type="button" key={c} className={`${styles.sw} ${obj.color === c ? styles.swOn : ""}`} style={{ background: c }} onClick={() => set({ color: c })} aria-label={c} />
             ))}
           </div>
-          {item?.glb && <small className="caption">{t("lib.glbColor")}</small>}
         </div>
       </fieldset>
       <div className={styles.inspActions}>

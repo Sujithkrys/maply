@@ -6,8 +6,8 @@ import { ContactShadows, Grid, OrbitControls, TransformControls } from "@react-t
 import type { Unit } from "@/lib/mock";
 import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
 import { buildTemplate } from "@/lib/scene/build";
-import { glbOf, libById } from "@/lib/scene/library";
-import { glbReady, glbVersion, preloadGlb, subscribeGlb } from "@/lib/scene/models/glb";
+import { glbSpecOf, libById } from "@/lib/scene/library";
+import { glbTextureMB, glbVersion, onGlbChange, preloadGlb, registerGlbWarmer, whenGlbReady } from "@/lib/scene/models/glb";
 import { flatGeom, northAngle, plotGeom, sceneInfo } from "@/lib/scene/templates";
 import type { Envelope } from "@/lib/scene/bylaws";
 import type { WalkStop } from "@/lib/scene/fit";
@@ -291,6 +291,8 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
       renderHD: async (req) => {
         const cam = camera as THREE.PerspectiveCamera;
         const c = controls as unknown as OrbitLike | null;
+        // stills never show a stand-in: wait for photo-real models still loading (bounded)
+        await whenGlbReady(15000);
         setHd(true);
         setWind(false);
         // wait for the HD composer to mount (Lite has none) and settle
@@ -475,25 +477,19 @@ function SelectionBox({ size, scale, warn }: { size: [number, number, number]; s
   );
 }
 
-/** is this GLB asset loaded? (re-renders the caller once when it becomes ready) */
-function useGlbReady(asset: string | null) {
-  return useSyncExternalStore(subscribeGlb, () => (asset ? glbReady(asset) : false), () => false);
-}
-
 const ObjectNode = memo(function ObjectNode({ o, selected, warn, onPick, register, readOnly, glb }: {
   o: SceneObject; selected: boolean; warn: boolean; onPick: (id: string) => void; register: (id: string, g: THREE.Group | null) => void; readOnly?: boolean;
-  /** detailed GLB models allowed (Standard / HD tiers; Lite stays procedural) */
+  /** detailed GLB models allowed (Standard / HD tiers); Lite builds the procedural stand-in and fetches nothing */
   glb: boolean;
 }) {
   const item = libById(o.kind);
   const invalidate = useThree((s) => s.invalidate);
-  // the procedural model shows until the GLB is ready, then this node rebuilds once with the GLB
-  const glbOn = useGlbReady(glb ? glbOf(o.kind, o.color) : null);
+  // GLB items: the stand-in shows until the file has loaded, then glb.ts swaps the model in place
   const built = useMemo(() => {
-    const b = item?.build(o.color ?? item.color, { glb: glbOn });
+    const b = item?.build(o.color ?? item.color, { glb });
     if (b) { applyMetricUV(b); mergeStatic(b); }
     return b;
-  }, [item, o.color, glbOn]);
+  }, [item, o.color, glb]);
   // GLB clones share the cached template's geometry: only pipeline-made geometry (ownGeo) is freed here
   useEffect(() => () => { if (built) disposeMerged(built); }, [built]);
   useEffect(() => { invalidate(); }, [built, invalidate]);
@@ -594,17 +590,62 @@ function ShadowBake({ lite, deps }: { lite: boolean; deps: string }) {
   return null;
 }
 
+/**
+ * Photo-real library models arrive after the first frame (lib/scene/models/glb.ts swaps the stand-in in
+ * place): draw a new frame and re-bake shadows (Lite bakes them once) so they appear without interaction.
+ */
+function GlbRefresh({ files }: { files: string }) {
+  const { gl, invalidate, camera, scene } = useThree();
+  const used = useRef(files);
+  used.current = files;
+  useEffect(() => onGlbChange(() => {
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+    setTimeout(() => { gl.shadowMap.needsUpdate = true; invalidate(); }, 300);
+  }), [gl, invalidate]);
+  // before a model is swapped in: compile its programs against this scene's lights (parallel compile where
+  // supported) and upload its textures, so the swap does not stall a frame mid-flight
+  // (only for models this scene uses: library thumbnails load the others into their own context)
+  useEffect(() => registerGlbWarmer(async (root, file) => {
+    if (!used.current.split(",").includes(file)) return;
+    await gl.compileAsync(root, camera, scene);
+    const seen = new Set<THREE.Texture>();
+    root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m || !(o as THREE.Mesh).isMesh) return;
+      for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap]) if (t && !seen.has(t)) { seen.add(t); gl.initTexture(t); }
+    });
+  }), [gl, camera, scene]);
+  return null;
+}
+
 const DEV = process.env.NODE_ENV !== "production";
 /** main camera also sees the sky layer; renderer gets tone mapping + texture anisotropy; dev stats on window (dev builds only) */
 function Setup() {
   const { camera, gl, scene } = useThree();
   const n = useRef(0);
-  useEffect(() => { if (DEV) (window as unknown as { __maplyScene?: THREE.Scene }).__maplyScene = scene; }, [scene]);
+  const { controls, invalidate } = useThree();
+  useEffect(() => {
+    if (!DEV) return;
+    const w = window as unknown as { __maplyScene?: THREE.Scene; __maplyCam?: object };
+    w.__maplyScene = scene;
+    // review renders: place the camera precisely (pos, look-at)
+    w.__maplyCam = {
+      set: (pos: [number, number, number], look: [number, number, number], fov?: number) => {
+        const cam = camera as THREE.PerspectiveCamera;
+        const c = controls as unknown as OrbitLike | null;
+        cam.position.set(...pos);
+        if (fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+        if (c) { c.target.set(...look); c.update(); } else cam.lookAt(...look);
+        invalidate();
+      },
+    };
+  }, [scene, camera, controls, invalidate]);
   useFrame(() => gl.info.reset(), -10);
   useFrame(() => {
     if (!DEV || ++n.current % 30 !== 1) return;
     const i = gl.info.render;
-    (window as unknown as { __maplyStats?: object }).__maplyStats = { calls: i.calls, triangles: i.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, textureMB: textureMemoryMB(), texReport: textureReport() };
+    (window as unknown as { __maplyStats?: object }).__maplyStats = { calls: i.calls, triangles: i.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, textureMB: Math.round((textureMemoryMB() + glbTextureMB()) * 10) / 10, glbTextureMB: Math.round(glbTextureMB() * 10) / 10, texReport: textureReport() };
   }, 4);
   useLayoutEffect(() => {
     camera.layers.enable(SKY_LAYER);
@@ -666,19 +707,20 @@ export default function SceneCanvas(p: Props) {
     onTransform(selected.id, [snap(target.position.x), 0, snap(target.position.z)], target.rotation.y);
   };
 
-  // detailed GLB furniture (Standard / HD only): preload the assets this doc uses; each object swaps from its
-  // procedural model once its asset is ready. Lite keeps the procedural models (bytes, GPU memory, fps).
-  const glbIds = useMemo(() => (lite ? [] : [...new Set(doc.objects.map((o) => glbOf(o.kind, o.color)).filter((x): x is string => !!x))].sort()), [lite, doc.objects]);
-  const glbKey = glbIds.join(",");
-  useEffect(() => { if (glbKey) void preloadGlb(glbKey.split(",")); }, [glbKey]);
-  const glbV = useSyncExternalStore(subscribeGlb, glbVersion, () => 0);
-  // how many of them are ready: one-shot contact shadows and the Lite shadow bake re-run when this changes
-  const glbN = useMemo(() => (glbV >= 0 ? glbIds.filter(glbReady).length : 0), [glbIds, glbV]);
+  // detailed GLB furniture (Standard / HD only): start loading the files this doc uses (build() also starts
+  // them; this just does it before the first render). Lite builds the procedural stand-ins and fetches nothing.
+  const glbFiles = useMemo(() => (lite ? "" : [...new Set(doc.objects.map((o) => glbSpecOf(o.kind)?.file).filter(Boolean))].sort().join(",")), [lite, doc.objects]);
+  useEffect(() => {
+    if (lite) return;
+    for (const o of doc.objects) { const sp = glbSpecOf(o.kind); if (sp) void preloadGlb(sp); }
+  }, [lite, doc.objects]);
 
   const continuous = p.recording || p.cam.preset === "orbit";
   const clean = p.recording || hd;
   const contactSize = unit.kind === "plot" ? Math.max(plotGeom(unit).W, plotGeom(unit).D) + 2 : Math.max(info.bounds.w, info.bounds.d);
-  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}|${glbN}`, [doc.template, doc.objects, p.dollhouse, doc.finish, glbN]);
+  // contact shadows are baked once per layout: re-bake when a photo-real model replaces its stand-in
+  const glbV = useSyncExternalStore(onGlbChange, glbVersion, () => 0);
+  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}|${glbV}`, [doc.template, doc.objects, p.dollhouse, doc.finish, glbV]);
   const initial = useMemo(() => shotOf("iso", framing, 1.4), [framing]);
 
   return (
@@ -693,6 +735,7 @@ export default function SceneCanvas(p: Props) {
       style={{ touchAction: "none" }}
     >
       <Setup />
+      <GlbRefresh files={glbFiles} />
       <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} lamps={framing.lamps} />
       <Template unit={unit} doc={doc} dollhouse={p.dollhouse} onFraming={onFraming} />
       {doc.objects.map((o) => (

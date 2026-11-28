@@ -103,7 +103,7 @@ export const LIBRARY: LibItem[] = [
   item("bookshelf", "living", "shelf", "#C9A77C", [1.0, 0.35, 1.9], living.bookshelf, { tags: ["books", "shelves"] }),
   model("sofaCharcoal", "living", "sofa", "#4E4D4C", MESHY("sofa-charcoal.glb", [1.85, 0.94, 0.88], { rough: 0.6, flatten: 0.72, clip: 1.7, tintable: true }), ["sofa3", "#4E4D4C"], { tags: ["couch", "leather sofa", "two seater", "charcoal", "grey"] }),
   model("sofaAnthracite", "living", "sofa", "#3C3D3F", MESHY("sofa-anthracite.glb", [2.0, 0.8, 0.89], { rough: 0.92, flatten: 0.62, clip: 1.6, sheen: "#5E6064", sheenRough: 0.55, tintable: true }), ["sofa3", "#3C3D3F"], { tags: ["couch", "fabric sofa", "dark grey", "minimal"] }),
-  model("sofaMustard", "living", "sofa", "#C99A3B", MESHY("sofa-mustard.glb", [2.2, 0.9, 0.81], { flatten: 0.85, clip: 1.8, sheen: "#E9C982", sheenRough: 0.6, tintable: true }), ["sofa3", "#C99A3B"], { tags: ["couch", "yellow sofa", "fabric sofa", "mustard"] }),
+  model("sofaMustard", "living", "sofa", "#C99A3B", MESHY("sofa-mustard.glb", [2.2, 0.9, 0.81], { flatten: 0.62, clip: 1.5, sheen: "#E9C982", sheenRough: 0.6, tintable: true }), ["sofa3", "#C99A3B"], { tags: ["couch", "yellow sofa", "fabric sofa", "mustard"] }),
   model("armchairLeather", "living", "chair", "#7A4E33", MESHY("armchair-leather-swivel.glb", [0.88, 0.88, 0.77], { flatten: 0.85, clip: 1.9, tintable: true }), ["armchair", "#7A4E33"], { tags: ["leather", "lounge chair", "swivel chair", "brown"] }),
   /* ---------- Bedroom ---------- */
   item("bedKing", "bedroom", "bed", "#9C9A96", [1.95, 2.15, 1.15], bedroom.bedKing, { tags: ["double bed", "king size"] }),
@@ -118,7 +118,7 @@ export const LIBRARY: LibItem[] = [
   item("chair", "bedroom", "chair", "#3A3A3C", [0.48, 0.5, 0.9], bedroom.chair),
   item("officeChair", "bedroom", "chair", "#3A3A3C", [0.62, 0.62, 1.15], bedroom.officeChair, { tags: ["desk chair", "swivel"] }),
   model("bedUpholstered", "bedroom", "bed", "#9C9A96", MESHY("bed-upholstered-grey.glb", [1.85, 2.1, 0.89], { rough: 0.92, flatten: 0.75, clip: 1.6, sheen: "#C8C6C2", sheenRough: 0.7, tintable: true }), ["bedKing", "#9C9A96"], { tags: ["double bed", "king size", "upholstered bed", "grey"] }),
-  model("bedPlatform", "bedroom", "bed", "#B48E66", MESHY("bed-wooden-platform.glb", [1.63, 2.1, 0.93], { flatten: 0.9 }), ["bedQueen", "#B48E66"], { tags: ["double bed", "queen size", "wooden bed", "platform bed"] }),
+  model("bedPlatform", "bedroom", "bed", "#B48E66", MESHY("bed-wooden-platform.glb", [1.63, 2.1, 0.93], { flatten: 0.9, sat: 0.72, deepen: 0.32 }), ["bedQueen", "#B48E66"], { tags: ["double bed", "queen size", "wooden bed", "platform bed"] }),
   /* ---------- Kitchen & dining ---------- */
   item("kitchenCounter", "kitchen", "counter", "#A9B49A", [2.43, 0.62, 2.22], kitchen.kitchenCounter, { tags: ["modular kitchen", "sink", "hob"] }),
   item("fridge", "kitchen", "fridge", "#B8BABC", [0.7, 0.7, 1.8], kitchen.fridge, { tags: ["refrigerator"] }),

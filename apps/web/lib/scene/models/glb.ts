@@ -35,6 +35,13 @@ export interface GlbTune {
   clip?: number;
   /** overall albedo multiplier (calibrate to the library's albedo ranges) */
   gain?: number;
+  /**
+   * Colour calibration for single-material assets: `sat` scales saturation; `deepen` darkens strongly
+   * coloured texels (e.g. orange-looking wood becomes a teak mid-brown) while whites and greys
+   * (linen, pillows) stay as they are.
+   */
+  sat?: number;
+  deepen?: number;
   /** fabric sheen colour (MeshPhysicalMaterial), as on the library's linen and velvet */
   sheen?: string;
   sheenRough?: number;
@@ -122,7 +129,8 @@ export function preloadGlb(spec: GlbSpec): Promise<Template | null> {
   if (p) return p;
   if (typeof window === "undefined") return Promise.resolve(null);
   pending++;
-  publish();
+  // build() can run during a React render: notify subscribers after it, never inside it
+  queueMicrotask(publish);
   p = loader()
     .then((l) => l.loadAsync(BASE_URL + spec.file))
     .then((gltf) => {
@@ -176,12 +184,13 @@ function imageMean(tex: THREE.Texture | null): THREE.Color {
 
 /** de-bake + gain on the colour map, in the shader (one program per setting, shared by all copies) */
 function shade(m: THREE.MeshStandardMaterial, tune: GlbTune, meanLum: number) {
-  const flat = tune.flatten ?? 1, clip = tune.clip ?? 99, gain = tune.gain ?? 1;
-  if (flat === 1 && clip >= 99 && gain === 1) return;
+  const flat = tune.flatten ?? 1, clip = tune.clip ?? 99, gain = tune.gain ?? 1, sat = tune.sat ?? 1, deepen = tune.deepen ?? 0;
+  if (flat === 1 && clip >= 99 && gain === 1 && sat === 1 && deepen === 0) return;
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uDebake = { value: new THREE.Vector4(meanLum, flat, clip, gain) };
+    sh.uniforms.uGrade = { value: new THREE.Vector2(sat, deepen) };
     sh.fragmentShader = sh.fragmentShader
-      .replace("void main() {", "uniform vec4 uDebake;\nvoid main() {")
+      .replace("void main() {", "uniform vec4 uDebake;\nuniform vec2 uGrade;\nvoid main() {")
       .replace(
         "#include <map_fragment>",
         `#ifdef USE_MAP
@@ -189,11 +198,14 @@ function shade(m: THREE.MeshStandardMaterial, tune: GlbTune, meanLum: number) {
           float mlL = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
           float mlT = min( uDebake.x + ( mlL - uDebake.x ) * uDebake.y, uDebake.x * uDebake.z );
           sampledDiffuseColor.rgb *= uDebake.w * max( mlT, 0.0 ) / max( mlL, 1e-4 );
+          float mlC = max( sampledDiffuseColor.r, max( sampledDiffuseColor.g, sampledDiffuseColor.b ) ) - min( sampledDiffuseColor.r, min( sampledDiffuseColor.g, sampledDiffuseColor.b ) );
+          float mlY = dot( sampledDiffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+          sampledDiffuseColor.rgb = mix( vec3( mlY ), sampledDiffuseColor.rgb, uGrade.x ) * ( 1.0 - uGrade.y * smoothstep( 0.03, 0.3, mlC ) );
           diffuseColor *= sampledDiffuseColor;
         #endif`,
       );
   };
-  m.customProgramCacheKey = () => `maply-glb-${meanLum.toFixed(3)}-${flat}-${clip}-${gain}`;
+  m.customProgramCacheKey = () => "maply-glb-grade";
 }
 
 function tuneMaterial(src: THREE.Material, tune: GlbTune, meanLum: number): THREE.Material {

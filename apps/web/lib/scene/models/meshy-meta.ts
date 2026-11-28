@@ -86,5 +86,158 @@ export const MESHY_META: Record<string, MeshyMeta> = {
       0.0729
     ],
     "hd": "hd/lamp-brass-diya-stand.webp?v=54af9530ac"
+  },
+  "garden-fountain.glb": {
+    "v": "3b3e70c0df",
+    "mean": [
+      0.4132,
+      0.3623,
+      0.2973
+    ],
+    "hd": "hd/garden-fountain.webp?v=21058f6913"
+  },
+  "terrace-lounge-set.glb": {
+    "v": "399c4f6bbf",
+    "mean": [
+      0.0426,
+      0.0315,
+      0.02
+    ],
+    "hd": "hd/terrace-lounge-set.webp?v=5e381b1643"
+  },
+  "birdbath.glb": {
+    "v": "ea4d093b97",
+    "mean": [
+      0.1732,
+      0.1836,
+      0.1789
+    ],
+    "hd": "hd/birdbath.webp?v=8ad097e529"
+  },
+  "planter-flowers.glb": {
+    "v": "c261b8fa8c",
+    "mean": [
+      0.1991,
+      0.1552,
+      0.0776
+    ],
+    "hd": "hd/planter-flowers.webp?v=cb5fde6479"
+  },
+  "patio-umbrella.glb": {
+    "v": "2996bc711c",
+    "mean": [
+      0.6548,
+      0.001,
+      0.0052
+    ],
+    "hd": "hd/patio-umbrella.webp?v=5d4ebc1a98"
+  },
+  "garden-bench.glb": {
+    "v": "9f5ef2ff26",
+    "mean": [
+      0.2227,
+      0.1026,
+      0.0548
+    ],
+    "hd": "hd/garden-bench.webp?v=e60934e612"
+  },
+  "bicycle.glb": {
+    "v": "bf2c498800",
+    "mean": [
+      0.0553,
+      0.0389,
+      0.0227
+    ],
+    "hd": "hd/bicycle.webp?v=453dc78c9a"
+  },
+  "stone-lantern.glb": {
+    "v": "ec07cb93fe",
+    "mean": [
+      0.0467,
+      0.0497,
+      0.0343
+    ],
+    "hd": "hd/stone-lantern.webp?v=5f157a0ad6"
+  },
+  "kids-swing-set.glb": {
+    "v": "5113af9561",
+    "mean": [
+      0.6858,
+      0.0395,
+      0.0395
+    ],
+    "hd": "hd/kids-swing-set.webp?v=c21328b843"
+  },
+  "banana-plant.glb": {
+    "v": "f8930fc8a2",
+    "mean": [
+      0.1099,
+      0.2261,
+      0.007
+    ],
+    "hd": "hd/banana-plant.webp?v=8a83fa57cd"
+  },
+  "coconut-palm.glb": {
+    "v": "4621edc8bf",
+    "mean": [
+      0.1299,
+      0.1854,
+      0.0048
+    ],
+    "hd": "hd/coconut-palm.webp?v=83ef94f15c"
+  },
+  "tropical-planting.glb": {
+    "v": "b5272064f2",
+    "mean": [
+      0.1089,
+      0.2507,
+      0.0085
+    ],
+    "hd": "hd/tropical-planting.webp?v=8d60fe46ce"
+  },
+  "gazebo.glb": {
+    "v": "7a0f91c033",
+    "mean": [
+      0.2369,
+      0.2373,
+      0.2344
+    ],
+    "hd": "hd/gazebo.webp?v=49305731e5"
+  },
+  "pergola-dining.glb": {
+    "v": "3c92d8ff1e",
+    "mean": [
+      0.1017,
+      0.0679,
+      0.0443
+    ],
+    "hd": "hd/pergola-dining.webp?v=5de3567e08"
+  },
+  "terracotta-pot.glb": {
+    "v": "6440b53f4e",
+    "mean": [
+      0.7052,
+      0.2646,
+      0.1266
+    ],
+    "hd": "hd/terracotta-pot.webp?v=f7fb9eb430"
+  },
+  "rope-hammock.glb": {
+    "v": "044b2fab00",
+    "mean": [
+      0.0547,
+      0.0241,
+      0.0061
+    ],
+    "hd": "hd/rope-hammock.webp?v=32feeac235"
+  },
+  "jhula.glb": {
+    "v": "c2514cccc9",
+    "mean": [
+      0.2677,
+      0.0474,
+      0.0219
+    ],
+    "hd": "hd/jhula.webp?v=e19fcdc36c"
   }
 };

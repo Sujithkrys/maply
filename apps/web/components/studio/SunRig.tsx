@@ -7,6 +7,7 @@ import type { Unit } from "@/lib/mock";
 import type { Vec3 } from "@/lib/scene/types";
 import { sceneInfo } from "@/lib/scene/templates";
 import type { Look } from "./render/look";
+import { hdriFor, loadHdri, type Hdri } from "./render/hdri";
 
 /**
  * Sky, haze, sun and image-based light, driven by the sun position (lib/scene/sun.ts) through the
@@ -44,6 +45,7 @@ const SKY_FRAG = /* glsl */ `
 uniform vec3 zenith; uniform vec3 horizon; uniform vec3 ground; uniform vec3 haze; uniform vec3 far; uniform vec3 cloudCol;
 uniform vec3 sunDir; uniform vec3 moonDir; uniform vec3 sunCol; uniform float glow; uniform float disc; uniform float gain;
 uniform float night; uniform float clouds; uniform float detail;
+uniform sampler2D hdri; uniform float hdriMix; uniform float hdriRot; uniform float hdriGain; uniform float hdriClip;
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float vnoise(vec2 p) {
@@ -61,7 +63,7 @@ void main() {
   float h = d.y;
   float hp = max(h, 0.0);
   // deep zenith reached quickly; a warm haze band hugs the horizon
-  vec3 col = h > 0.0 ? mix(horizon, zenith, 1.0 - exp(-hp * 4.2)) : mix(horizon, ground, smoothstep(0.0, 0.12, -h));
+  vec3 col = h > 0.0 ? mix(horizon, zenith, 1.0 - exp(-hp * 5.0)) : mix(horizon, ground, smoothstep(0.0, 0.12, -h));
   col = mix(col, haze, exp(-abs(h) * 20.0) * 0.8);
   float s = max(dot(d, normalize(sunDir)), 0.0);
   vec3 glowCol = sunCol * (pow(s, 14.0) * 0.22 * glow + pow(s, 3.0) * 0.08 * glow);
@@ -85,7 +87,7 @@ void main() {
   // a few soft clouds: lit on the sun side, cooler underneath, thinning towards the horizon
   float ca = 0.0;
   if (h > 0.0 && clouds > 0.0) {
-    vec2 uv = d.xz / (h + 0.1) * 0.55;
+    vec2 uv = d.xz / (h + 0.12) * 2.4;
     float n = fbm(uv + vec2(4.7, 1.9));
     float lo = 0.72 - clouds * 0.34;
     ca = smoothstep(lo, lo + 0.24, n) * smoothstep(0.015, 0.16, h) * 0.9;
@@ -96,14 +98,23 @@ void main() {
   col += vec3(0.85, 0.9, 1.0) * starMask * night * (1.0 - ca);
   // distant hills and a tree-line on the horizon, faded into the haze (aerial perspective)
   if (detail > 0.5) {
-    float hill = 0.012 + 0.03 * vnoise(cxz * 2.3 + 11.0) + 0.008 * vnoise(cxz * 9.0);
+    float hill = 0.008 + 0.016 * vnoise(cxz * 2.3 + 11.0) + 0.004 * vnoise(cxz * 9.0);
     float hillA = smoothstep(hill + 0.0015, hill - 0.0015, h);
-    col = mix(col, mix(far, haze, 0.72), hillA);
+    col = mix(col, mix(far, haze, 0.8), hillA);
     float tree = 0.006 + 0.013 * vnoise(cxz * 5.0 + 3.0) + 0.007 * vnoise(cxz * 38.0) + 0.004 * vnoise(cxz * 120.0);
     float treeA = smoothstep(tree + 0.0012, tree - 0.0012, h);
     col = mix(col, mix(far, haze, mix(0.62, 0.42, clamp(h / tree, 0.0, 1.0))), treeA);
   }
   col += sunCol * pow(s, 900.0) * disc;
+#else
+  // environment: crossfade the procedural dome into the real HDRI (rotated onto our sun, sun clipped,
+  // brightness normalised to the look) once it has loaded
+  if (hdriMix > 0.0) {
+    float az = atan(d.z, d.x) + hdriRot;
+    vec2 huv = vec2(az / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5);
+    vec3 hc = min(texture2D(hdri, huv).rgb, vec3(hdriClip)) * hdriGain;
+    col = mix(col, hc, hdriMix);
+  }
 #endif
   col *= gain;
   // dithering against banding in 8-bit output
@@ -120,6 +131,7 @@ function useSkyMaterial(visible: boolean, lite: boolean) {
       far: { value: new THREE.Color() }, cloudCol: { value: new THREE.Color() },
       sunDir: { value: new THREE.Vector3(0, 1, 0) }, moonDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() },
       glow: { value: 0 }, disc: { value: 0 }, gain: { value: 1 }, night: { value: 0 }, clouds: { value: 0 }, detail: { value: 1 },
+      hdri: { value: null }, hdriMix: { value: 0 }, hdriRot: { value: 0 }, hdriGain: { value: 1 }, hdriClip: { value: 8 },
     },
     defines: { CLOUD_OCT: lite ? 3 : 4, ...(visible ? { VISIBLE: 1 } : {}) },
     vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
@@ -161,10 +173,42 @@ function SkyDome({ look, dir, studio, lite }: { look: Look; dir: Vec3; studio: b
   );
 }
 
-/** Sky dome as seen by the environment cube camera (no sun disc, ground = warm bounce). */
-function EnvDome({ look, dir }: { look: Look; dir: Vec3 }) {
+const lum = (hex: string) => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
+
+/**
+ * Sky dome as seen by the environment cube camera (no sun disc, ground = warm bounce), crossfading
+ * into the real HDRI for the mood once it has loaded. While fading the env cube re-renders every
+ * frame (`onFade(true)`); after that it is static again.
+ */
+function EnvDome({ look, dir, hdri, onFade }: { look: Look; dir: Vec3; hdri: Hdri | null; onFade: (v: boolean) => void }) {
   const mat = useSkyMaterial(false, true);
-  useLayoutEffect(() => setSky(mat, look, dir, { env: true }), [mat, look, dir]);
+  const mix = useRef(0);
+  const invalidate = useThree((st) => st.invalidate);
+  useLayoutEffect(() => {
+    setSky(mat, look, dir, { env: true });
+    const u = mat.uniforms;
+    if (hdri) {
+      // normalise the HDRI to the brightness of the procedural dome for this time of day
+      const proc = 0.5 * (0.6 * lum(look.zenith) + 0.4 * lum(look.horizon)) + 0.5 * lum(look.bounce);
+      u.hdri.value = hdri.tex;
+      u.hdriGain.value = (proc / hdri.mean) * 1.1;
+      u.hdriClip.value = hdri.mean * 7;
+      u.hdriRot.value = hdri.sunAz - Math.atan2(dir[2], dir[0]);
+    }
+  }, [mat, look, dir, hdri]);
+  useEffect(() => {
+    if (!hdri) return;
+    mix.current = 0;
+    mat.uniforms.hdriMix.value = 0;
+    onFade(true);
+  }, [hdri, mat, onFade]);
+  useFrame((_, dt) => {
+    if (!hdri || mix.current >= 1) return;
+    mix.current = Math.min(1, mix.current + Math.min(dt, 0.05) / 0.8);
+    mat.uniforms.hdriMix.value = mix.current * 0.85;
+    if (mix.current >= 1) onFade(false);
+    else invalidate();
+  });
   return (
     <mesh material={mat} scale={50}>
       <sphereGeometry args={[1, 32, 16]} />
@@ -218,6 +262,15 @@ export function SunRig({ unit, R, focus, dir, look, tier, sunRef, lamps }: RigPr
   }, [dir, L, focus.x, focus.z]);
   const fillTarget = useRef<THREE.Object3D>(null);
   const fill = useRef<THREE.DirectionalLight>(null);
+  // real HDRI ambient + reflections per mood (lazy, cached); procedural env until it arrives
+  const hdriName = hdriFor(plot ? "plot" : "flat", night, look.glow);
+  const [hdri, setHdri] = useState<Hdri | null>(null);
+  const [fading, setFading] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    loadHdri(hdriName).then((h) => { if (alive && h) setHdri(h); });
+    return () => { alive = false; };
+  }, [hdriName]);
   const fillI = look.fillI * ex * Math.max(backlit, night > 0.5 ? 1 : 0);
   const fillOn = fillI > 0.01;
   useLayoutEffect(() => {
@@ -243,8 +296,8 @@ export function SunRig({ unit, R, focus, dir, look, tier, sunRef, lamps }: RigPr
       />
       <object3D ref={fillTarget} />
       {fillOn && <directionalLight ref={fill} position={fillPos} color={look.fill} intensity={fillI} />}
-      <Environment resolution={tier === "lite" ? 128 : 256} frames={1} background={false}>
-        <EnvDome look={look} dir={dir} />
+      <Environment resolution={tier === "lite" ? 128 : 256} frames={fading ? Infinity : 1} background={false}>
+        <EnvDome look={look} dir={dir} hdri={hdri} onFade={setFading} />
         {/* key softbox on the sun side + two neutral fills: soft speculars on glass, metal and polished floors */}
         <Lightformer form="rect" intensity={look.keyI * 2.2 * ex} color={look.key} position={[kd.x * 20, kd.y * 20, kd.z * 20]} scale={[16, 9, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={look.keyI * 0.7 * ex} color={look.zenith} position={[-kd.x * 18, 14, -kd.z * 18]} scale={[22, 8, 1]} target={[0, 0, 0]} />

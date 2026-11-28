@@ -112,6 +112,8 @@ export function buildPlot(unit: Unit, template: TemplateId, materials: SceneDoc[
     /** hooks for street trees from the object library (world xyz on the footpath) */
     treeSpots: kc.treeSpots,
     finishPack: M.pack,
+    /** hero camera side: the corner road's side, else +x (the context keeps that side's line of sight clear) */
+    heroSide: P.sideRoad || 1,
   };
   return root;
 }

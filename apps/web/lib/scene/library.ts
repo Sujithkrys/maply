@@ -17,6 +17,7 @@ import * as kitchen from "@/lib/scene/models/kitchen";
 import * as decor from "@/lib/scene/models/decor";
 import * as outdoor from "@/lib/scene/models/outdoor";
 import * as vehicles from "@/lib/scene/models/vehicles";
+import * as people from "@/lib/scene/models/people";
 import * as trees from "@/lib/scene/vegetation/trees";
 import * as plants from "@/lib/scene/vegetation/plants";
 
@@ -99,10 +100,18 @@ export const LIBRARY: LibItem[] = [
   item("shrub", "plants", "plant", "#5E7F45", [1.0, 1.0, 0.92], trees.roundShrub, { ...OUT, tags: ["bush"] }),
   item("hedge", "plants", "hedge", "#3F6130", [2.0, 0.6, 1.1], () => trees.hedge(), { ...OUT, tags: ["boundary plants"] }),
   /* ---------- Vehicles ---------- */
-  item("car", "vehicles", "car", "#B8BCC2", [1.85, 4.5, 1.46], vehicles.sedan, { ...OUT, tags: ["sedan"] }),
-  item("suv", "vehicles", "car", "#2F3A46", [1.95, 4.6, 1.78], vehicles.suv, { ...OUT, tags: ["jeep"] }),
-  item("scooter", "vehicles", "scooter", "#8E2F2B", [0.72, 1.9, 1.3], vehicles.scooter, { ...OUT, tags: ["activa", "two wheeler"] }),
-  item("bike", "vehicles", "bike", "#2F3A46", [0.76, 2.0, 1.3], vehicles.motorbike, { ...OUT, tags: ["motorcycle", "two wheeler"] }),
+  item("car", "vehicles", "car", "#E6E1D7", [1.85, 4.5, 1.46], vehicles.sedan, { ...OUT, tags: ["sedan"] }),
+  item("suv", "vehicles", "car", "#C8C3B9", [1.95, 4.6, 1.78], vehicles.suv, { ...OUT, tags: ["jeep"] }),
+  item("scooter", "vehicles", "scooter", "#DDD6CA", [0.72, 1.9, 1.3], vehicles.scooter, { ...OUT, tags: ["activa", "two wheeler"] }),
+  item("bike", "vehicles", "bike", "#B9B3A8", [0.76, 2.0, 1.3], vehicles.motorbike, { ...OUT, tags: ["motorcycle", "two wheeler"] }),
+  /* ---------- People (architectural scale figures) ---------- */
+  item("personStanding", "outdoor", "bollard", "#8E98A4", [0.5, 0.35, 1.76], people.personStanding, { ...OUT, tags: ["person", "people", "man", "figure"] }),
+  item("personWalking", "outdoor", "bollard", "#D6C8B2", [0.5, 0.75, 1.66], people.personWalking, { ...OUT, tags: ["person", "people", "woman", "walking", "figure"] }),
+  item("coupleWalking", "outdoor", "bollard", "#B98E74", [1.05, 0.75, 1.76], people.coupleWalking, { ...OUT, tags: ["couple", "people", "walking"] }),
+  item("familyGroup", "outdoor", "bollard", "#A2AB9B", [1.65, 0.7, 1.76], people.familyGroup, { ...OUT, tags: ["family", "people", "parents", "child"] }),
+  item("childPlaying", "outdoor", "bollard", "#A2AB9B", [0.55, 0.75, 1.15], people.childPlaying, { ...OUT, tags: ["child", "kid", "ball", "people"] }),
+  item("elderWithStick", "outdoor", "bollard", "#B8AE9F", [0.55, 0.6, 1.7], people.elderWithStick, { ...OUT, tags: ["elder", "grandfather", "walking stick", "people"] }),
+  item("personSeated", "outdoor", "bollard", "#D6C8B2", [0.5, 0.75, 1.32], people.personSeated, { ...OUT, tags: ["sitting", "seated", "person", "people"] }),
   /* ---------- Outdoor ---------- */
   item("swing", "outdoor", "swing", "#8A5A33", [2.1, 1.35, 2.25], outdoor.swing, { ...OUT, tags: ["jhula", "oonjal"] }),
   item("bench", "outdoor", "chair", "#8A5A33", [1.6, 0.6, 0.86], outdoor.bench, { ...OUT, tags: ["garden bench", "seat"] }),

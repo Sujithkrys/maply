@@ -140,7 +140,7 @@ class LookEffect extends Effect {
     super("MaplyLook", LOOK_FX(op), {
       blendFunction: BlendFunction.SRC,
       uniforms: new Map<string, THREE.Uniform>([
-        ["amount", new THREE.Uniform(1)], ["night", new THREE.Uniform(0)], ["vignette", new THREE.Uniform(0.16)], ["exposure", new THREE.Uniform(1)],
+        ["amount", new THREE.Uniform(1)], ["night", new THREE.Uniform(0)], ["vignette", new THREE.Uniform(0.13)], ["exposure", new THREE.Uniform(1)],
       ]),
     });
   }
@@ -166,7 +166,7 @@ void main() {
 function LiteVignette() {
   const { size } = useThree();
   const mat = useMemo(() => new THREE.ShaderMaterial({
-    uniforms: { strength: { value: 0.16 }, res: { value: new THREE.Vector2(1, 1) } },
+    uniforms: { strength: { value: 0.13 }, res: { value: new THREE.Vector2(1, 1) } },
     vertexShader: VIG_VERT, fragmentShader: VIG_FRAG, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false,
   }), []);
   useEffect(() => () => mat.dispose(), [mat]);
@@ -216,7 +216,7 @@ export function Pipeline({ tier, hd, aoRadius, handle }: {
     if (n === lastNight.current) return;
     lastNight.current = n;
     look.uniforms.get("night")!.value = n;
-    look.uniforms.get("vignette")!.value = 0.16 + n * 0.1;
+    look.uniforms.get("vignette")!.value = 0.13 + n * 0.1;
     bloom.luminanceMaterial.threshold = 1.3 - n * 0.55;
     bloom.intensity = 0.3 + n * 0.55;
   }, 1);

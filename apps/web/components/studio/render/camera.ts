@@ -100,12 +100,13 @@ export function shotFor(kind: ShotKind, s: Subject, aspect: number, interior: bo
     return { pos: [look[0] + dir[0] * d, look[1] + dir[1] * d, look[2] + dir[2] * d], look, fov };
   }
   // exterior hero: 3/4 from the lower-neighbour side, eye height 5–8 m, solved with a couple of fixed-point steps
-  const fov = 36;
+  // a ~40° horizontal lens at least: portrait phones open the vertical fov (capped) instead of backing away
+  const fov = Math.min(62, Math.max(36, (2 * Math.atan(Math.tan(20 * RAD) / aspect)) / RAD));
   const az = 33 * RAD * (s.side ?? 1);
   // aim at the facade's middle (a little forward of the box centre): the house sits on the lower-middle of the
   // frame with sky above, and portrait phones keep a calm band of street below
   const look: Vec3 = [s.x, y0 + s.h * (aspect < 1 ? 0.5 : 0.44), s.z + s.d * 0.08];
-  const fill = aspect < 1 ? 0.76 : 0.63;
+  const fill = aspect < 1 ? 0.7 : 0.63;
   const eye = y0 + heroEye(s.h);
   let el = 10 * RAD, d = 0;
   const dirOf = (e: number): Vec3 => [Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)];
@@ -116,5 +117,6 @@ export function shotFor(kind: ShotKind, s: Subject, aspect: number, interior: bo
   const dir = dirOf(el);
   d = fitDistance(corners(s), look, dir, fov, aspect, fill);
   const pos: Vec3 = [look[0] + dir[0] * d, look[1] + dir[1] * d, look[2] + dir[2] * d];
+  if (typeof window !== "undefined") ((window as unknown as Record<string, unknown>).__dbgShots ??= [] as unknown[]) && ((window as unknown as Record<string, unknown[]>).__dbgShots.push({ s, aspect, pos, fov }));
   return { pos, look, fov };
 }

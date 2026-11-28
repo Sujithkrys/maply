@@ -2,7 +2,8 @@
  * "Render HD": progressive accumulation renderer for premium stills.
  * Each sub-frame jitters the camera by a sub-pixel (Halton 2,3) and moves the sun inside a small
  * disc, then is averaged on the GPU in a half-float target. The result is a supersampled image with
- * genuinely soft area-light shadows and smooth AO, finished with a light vignette.
+ * genuinely soft area-light shadows and smooth AO. The look (tone curve, grade, bloom, base vignette)
+ * comes from the composer (render/Pipeline.tsx); the final pass only adds a touch more vignette + dither.
  */
 import * as THREE from "three";
 
@@ -59,7 +60,7 @@ export async function accumulate(c: HdContext, o: HdOptions): Promise<HTMLCanvas
     depthTest: false, depthWrite: false, toneMapped: false,
   });
   const showMat = new THREE.ShaderMaterial({
-    uniforms: { tex: { value: acc.texture }, vignette: { value: o.vignette ?? 0.22 }, res: { value: new THREE.Vector2(W, H) } },
+    uniforms: { tex: { value: acc.texture }, vignette: { value: o.vignette ?? 0.06 }, res: { value: new THREE.Vector2(W, H) } },
     vertexShader: VERT, fragmentShader: SHOW, depthTest: false, depthWrite: false, toneMapped: false,
   });
   const sun = c.sun;

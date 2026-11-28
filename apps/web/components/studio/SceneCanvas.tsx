@@ -123,6 +123,7 @@ function CameraRig({ cam, framing, walkAt, userMoved }: { cam: Props["cam"]; fra
     return () => c.removeEventListener("start", stop);
   }, [controls, userMoved]);
   useFrame((_, dt) => {
+    (window as unknown as Record<string, unknown>).__dbgCam = [camera.position.toArray(), (controls as unknown as OrbitLike | null)?.target.toArray(), !!anim.current];
     const a = anim.current;
     const c = controls as unknown as OrbitLike | null;
     if (!a || !c) return;
@@ -385,7 +386,7 @@ function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: 
     const f = flatGeom(unit);
     return { subject: { x: 0, z: 0, w: f.W, d: f.D, h: dollhouse ? 1.2 : 2.9 }, interior: true };
   }
-  const g = plotGeom(unit);
+  const g = plotGeom(unit, template);
   const H = g.house;
   const box = new THREE.Box3();
   const bb = new THREE.Box3(), c = new THREE.Vector3();
@@ -428,18 +429,26 @@ function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: 
     return m;
   };
   hl = Math.max(hl, sideH(-1)); hr = Math.max(hr, sideH(1));
-  const side = hr > hl + 0.8 ? -1 : 1;
+  // the plot builder knows its context (low lots either side, the corner road): it names the hero side
+  const side = (group.userData.heroSide as 1 | -1 | undefined) ?? (hr > hl + 0.8 ? -1 : 1);
   // hero subject = the house itself (spec: it fills ~55-65% of the frame)
   return { subject: { x: H.x, z: H.z, w: H.w, d: H.d, h: Math.min(16, top + 0.3), side }, interior: false, lamps };
 }
 
 function Template({ unit, doc, dollhouse, onFraming }: { unit: Unit; doc: SceneDoc; dollhouse: boolean; onFraming: (f: Framing) => void }) {
   const { template, materials, finish, slots } = doc;
+  // rebuild only when the build inputs change by VALUE (doc / materials / unit objects are often
+  // re-created with the same content on load, which rebuilt flats 5-12 times)
+  const buildKey = `${unit.id}|${template}|${finish ?? ""}|${JSON.stringify(materials ?? null)}|${JSON.stringify(slots ?? null)}|${dollhouse}`;
+  const latest = useRef({ unit, template, materials, finish, slots, dollhouse });
+  latest.current = { unit, template, materials, finish, slots, dollhouse };
   const group = useMemo(() => {
-    const g = buildTemplate(unit, { template, materials, finish, slots, objects: [], updatedAt: 0 }, { dollhouse });
+    const l = latest.current;
+    const g = buildTemplate(l.unit, { template: l.template, materials: l.materials, finish: l.finish, slots: l.slots, objects: [], updatedAt: 0 }, { dollhouse: l.dollhouse });
     mergeStatic(g);
     return g;
-  }, [unit, template, materials, finish, slots, dollhouse]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buildKey]);
   useEffect(() => () => disposeMerged(group), [group]);
   useLayoutEffect(() => { onFraming(subjectOf(unit, group, template, dollhouse)); }, [group, unit, template, dollhouse, onFraming]);
   return <primitive object={group} />;

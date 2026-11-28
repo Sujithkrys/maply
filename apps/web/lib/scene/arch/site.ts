@@ -241,12 +241,12 @@ export function streetSection(roadM: number) {
 }
 
 /* the context is an "architectural model": warm off-white massing, soft sage trees; the hero is in full colour */
-const MODEL: Mref[] = [{ id: "paint.white", tint: "#F3EADC" }, { id: "paint.white", tint: "#EFE6D8" }, { id: "paint.white", tint: "#F5EEE3" }];
-const MODEL_TRIM: Mref = { id: "paint.white", tint: "#E4DACA" };
-const MODEL_ROOF: Mref = { id: "paint.white", tint: "#E0D7C9" };
+const MODEL: Mref[] = [{ id: "paint.white", tint: "#F3EDE3" }, { id: "paint.white", tint: "#EFE9DF" }, { id: "paint.white", tint: "#F5F1E9" }];
+const MODEL_TRIM: Mref = { id: "paint.white", tint: "#E3DCD0" };
+const MODEL_ROOF: Mref = { id: "paint.white", tint: "#DFD9CF" };
 const MODEL_PAVE: Mref = { id: "paver.grey", tint: "#F2E9DA" };
 const FOOT_PAVE: Mref = { id: "paver.grey", tint: "#F6EEE2" };
-const TREE: Mref[] = [{ id: "paint.white", tint: "#78985F" }, { id: "paint.white", tint: "#84A16B" }, { id: "paint.white", tint: "#8EA875" }];
+const TREE: Mref[] = [{ id: "paint.white", tint: "#6C8A5B" }, { id: "paint.white", tint: "#779466" }, { id: "paint.white", tint: "#829E70" }];
 const TREE_FAR: Mref[] = [{ id: "paint.white", tint: "#93AE8C" }, { id: "paint.white", tint: "#9DB697" }, { id: "paint.white", tint: "#88A584" }];
 
 const BLOB_LO = new THREE.IcosahedronGeometry(1, 1);
@@ -337,8 +337,8 @@ export function context(k: Kit, S: ContextSpec) {
     for (const [x0, x1] of [[sa, s0], [s1, sb]]) for (const [z0, z1] of [[ma, c0], [c1, mb]]) k.span(FOOT_PAVE, [x0, -0.02, z0], [x1, 0.1, z1], { cast: false });
   }
 
-  // street trees on the plot-side verge, a regular rhythm that keeps the hero frontage clear: slender library
-  // ashokas flank the plot, library neems shade the next lots, soft model trees continue beyond
+  // street trees on the plot-side verge, a regular rhythm that keeps the hero frontage clear: a slender library
+  // ashoka flanks the plot (not on the camera side), soft model trees continue along the street
   const vz = ma + FOOTPATH + verge / 2;
   const clearOf = (x: number) => !sideRoad || x < sa - 1.5 || x > sb + 1.5;
   // the hero camera stands on the side road's side (corner plots) or +x: no flank tree in its line of sight
@@ -347,14 +347,15 @@ export function context(k: Kit, S: ContextSpec) {
     const x = sx * (W / 2 + 2.4 + i * 8.5);
     if (!clearOf(x) || (i === 0 && sx === camSide)) continue;
     if (i === 0) k.prop("ashoka", [x, 0.08, vz], tr() * 6, 0.95 + tr() * 0.1);
-    else if (i === 1) k.prop("neem", [x, 0.08, vz], tr() * 6, 0.95 + tr() * 0.1);
     else modelTree(k, x, vz, 6.5 + tr() * 1.5, tr, TREE[Math.floor(tr() * TREE.length)], i < 3, 0.08);
     k.treeSpots.push([x, 0.08, vz]);
   }
   // the far verge: model trees, clear of the hero's foreground and the front-elevation corridor
   const vzFar = mb - FOOTPATH - verge / 2;
+  // the hero camera stands over the far footpath / the park edge on its side: keep that wedge open
+  const heroClear = (x: number, near: number, far: number) => (x * camSide > 0 ? Math.abs(x) < W / 2 + far : Math.abs(x) < W / 2 + near);
   for (let x = -EXT + 8 + tr() * 3; x < EXT - 8; x += 8 + tr() * 2) {
-    if (Math.abs(x) < W / 2 + 14 || !clearOf(x)) continue;
+    if (heroClear(x, 14, 30) || !clearOf(x)) continue;
     modelTree(k, x, vzFar, 6 + tr() * 1.5, tr, TREE[Math.floor(tr() * TREE.length)], false, 0.08);
   }
   if (sideRoad) {
@@ -383,7 +384,7 @@ export function context(k: Kit, S: ContextSpec) {
     hedge(k, [a + 0.2, 0, pz0 + 0.5], [b - 0.2, 0, pz0 + 1.2], 0.9);
     k.span(MODEL_PAVE, [a, -0.01, pz0 + 6], [b, 0.025, pz0 + 7.6], { cast: false });
     for (let x = a + 3; x < b - 3; x += 6 + pr() * 4) {
-      if (Math.abs(x) < W / 2 + 8) continue;
+      if (heroClear(x, 8, 30)) continue;
       const z = pz0 + 9 + pr() * 12;
       modelTree(k, x, z, 7 + pr() * 3, pr, TREE[Math.floor(pr() * TREE.length)]);
       if (pr() < 0.5) modelTree(k, x + 2.5, z + 3 + pr() * 2, 6 + pr() * 2, pr, TREE[Math.floor(pr() * TREE.length)]);
@@ -411,7 +412,7 @@ export function context(k: Kit, S: ContextSpec) {
     const x = ix * W;
     if (sideRoad && Math.sign(x) === sideRoad) continue;
     // the lots either side stay single-storey and set back, so the hero reads first
-    neighbour(k, x, 0, W, D, 1, r, Math.abs(ix) === 1 ? 1 : 2, front + (Math.abs(ix) === 1 ? 0.8 : 0));
+    neighbour(k, x, 0, W, D, 1, r, Math.abs(ix) === 1 ? 1 : 2, front + (Math.abs(ix) === 1 ? 0.8 : 0), Math.abs(ix) === 1);
   }
   for (const ix of [-2, -1, 0, 1, 2]) {
     const x = ix * W;
@@ -426,7 +427,7 @@ export function context(k: Kit, S: ContextSpec) {
  * simple punched windows with trim and chajjas, a lawn front yard with a low wall, hedge and a model tree.
  * face: +1 = front on +z (main road), -1 = front on -z (the rear lots face the next street).
  */
-function neighbour(k: Kit, cx: number, cz: number, W: number, D: number, face: 1 | -1, r: () => number, floors: 1 | 2, front: number) {
+function neighbour(k: Kit, cx: number, cz: number, W: number, D: number, face: 1 | -1, r: () => number, floors: 1 | 2, front: number, near = false) {
   const tone = MODEL[Math.floor(r() * MODEL.length)];
   const sb = 1.3, rear = 1.6;
   const hw = W - 2 * sb - r() * 0.6;
@@ -498,7 +499,7 @@ function neighbour(k: Kit, cx: number, cz: number, W: number, D: number, face: 1
   if (R2) win(R2, H1);
   // greenery in front: a model tree in the yard + soft shrubs by the house
   const tx = driveRight ? R.x0 + 1.4 : R.x1 - 1.4;
-  modelTree(k, tx, (zf + zh) / 2 - face * 0.3, 5.2 + r() * 1.6, r, TREE[Math.floor(r() * TREE.length)], true);
+  modelTree(k, tx, (zf + zh) / 2 - face * 0.3, 5.2 + r() * 1.6, r, TREE[Math.floor(r() * TREE.length)], near);
   for (const s of [0.3, 0.62]) shrub(k, R.x0 + (R.x1 - R.x0) * s, 0, zh + face * 0.6, 0.9 + r() * 0.4, r);
 }
 

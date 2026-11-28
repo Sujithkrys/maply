@@ -191,7 +191,7 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
 
   const overlay = (
     <TourLayer framing={framing} preset={cam.preset} camN={cam.n} intro={!introDone} introSec={INTRO_SEC}
-      pins={pins} showPins={showPins} glideReq={glide} bus={bus} setback={unit.kind === "plot" ? setback : null} onPin={onPin} />
+      pins={pins} showPins={showPins} glideReq={glide} bus={bus} setback={unit.kind === "plot" ? setback : null} onPin={onPin} activePin={activePin} />
   );
   const presets: TourCam[] = unit.kind === "flat" ? ["iso", "front", "top", "walk"] : ["iso", "front", "top"];
   const first = broker.name.split(" ")[0];
@@ -236,10 +236,11 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
         <div className={v.compass} title={t("tour.compass")} role="img" aria-label={t("tour.compass")}>
           <div ref={compassRef} className={v.needle}>
             <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-              <path d="M22 5l4.2 17H17.8z" fill="var(--brand)" />
-              <path d="M22 39l-4.2-17h8.4z" fill="rgb(255 255 255 / .55)" />
+              <path d="M22 13.5l3.6 9H18.4z" fill="var(--brand-hi, #FF6B57)" />
+              <path d="M22 34l-3.6-11.5h7.2z" fill="rgb(255 255 255 / .6)" />
+              <circle cx="22" cy="22.5" r="1.6" fill="#fff" />
             </svg>
-            <b>{translate(common, L, "facing.N").slice(0, L === "en" ? 1 : 2)}</b>
+            <b>{L === "en" ? "N" : translate(common, L, "facing.N").slice(0, 1)}</b>
           </div>
         </div>
         <button type="button" className={`${v.pill} ${v.legalPill}`} onClick={() => setLegal((x) => !x)} aria-expanded={legal}>{t("tour.artist")}</button>

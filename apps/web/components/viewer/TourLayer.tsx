@@ -45,6 +45,8 @@ interface Move {
   /** intro: extra sweep (radians) and lift so it starts high and wide */
   sweep?: number;
   t0: number;
+  /** wall clock of the first frame of the move: slow devices drop frames instead of slowing the film down */
+  start?: number;
 }
 
 const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
@@ -66,7 +68,7 @@ function angLerp(a: number, b: number, t: number) {
   return a + d * t;
 }
 
-export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPins, glideReq, bus, setback, onPin }: {
+export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPins, glideReq, bus, setback, onPin, activePin = null }: {
   framing: Framing | null;
   preset: CamPreset;
   camN: number;
@@ -78,6 +80,7 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
   bus: MutableRefObject<TourBus>;
   setback: { x: number; z: number; w: number; d: number } | null;
   onPin: (id: string) => void;
+  activePin?: string | null;
 }) {
   const { camera, controls, size, invalidate } = useThree();
   const move = useRef<Move | null>(null);
@@ -184,7 +187,10 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
         invalidate();
         return;
       }
-      m.t += dt;
+      const now = performance.now();
+      // the first frame of a move may follow a long shader compile: start the clock there
+      if (m.start == null) m.start = now - dt * 1000;
+      m.t = (now - m.start) / 1000;
       if (m.kind === "intro" && bus.current.seekIntro != null) m.t = bus.current.seekIntro * m.dur;
       const k = Math.min(1, m.t / m.dur);
       const e = m.kind === "intro" ? smoother(k) : easeInOut(k);
@@ -229,38 +235,52 @@ export function TourLayer({ framing, preset, camN, intro, introSec, pins, showPi
 
   return (
     <group>
-      {showPins && pins.map((p) => <PinLabel key={p.id} pin={p} onTap={() => onPin(p.id)} />)}
+      {showPins && pins.map((p) => <PinLabel key={p.id} pin={p} active={p.id === activePin} onTap={() => onPin(p.id)} />)}
       {showPins && setback && <SetbackLine r={setback} />}
     </group>
   );
 }
 
-function PinLabel({ pin, onTap }: { pin: Pin; onTap: () => void }) {
+function PinLabel({ pin, active, onTap }: { pin: Pin; active: boolean; onTap: () => void }) {
   const arrowRef = useRef<SVGSVGElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
   const { camera, size } = useThree();
   const a = useMemo(() => new THREE.Vector3(), []);
   const b = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
+    a.set(...pin.pos).project(camera);
+    // keep pins out of the HUD bands (header on top, chips and Call / WhatsApp at the bottom)
+    const btn = btnRef.current;
+    if (btn) {
+      const y = (-a.y * 0.5 + 0.5) * size.height;
+      const bottom = size.width < 760 ? 196 : 92, top = size.width < 760 ? 92 : 70;
+      const fade = Math.max(0, Math.min(1, (size.height - bottom - y) / 40, (y - top) / 30));
+      btn.style.opacity = fade.toFixed(2);
+      btn.style.pointerEvents = fade < 0.3 ? "none" : "";
+    }
     const el = arrowRef.current;
     if (!el || !pin.arrow) return;
-    a.set(...pin.pos).project(camera);
-    b.set(pin.pos[0] + pin.arrow[0] * 3, pin.pos[1], pin.pos[2] + pin.arrow[1] * 3).project(camera);
+    b.set(pin.pos[0] + pin.arrow[0] * 0.6, pin.pos[1], pin.pos[2] + pin.arrow[1] * 0.6).project(camera);
     const dx = (b.x - a.x) * size.width, dy = -(b.y - a.y) * size.height;
     el.style.transform = `rotate(${Math.atan2(dx, -dy)}rad)`;
   });
+  // compact by default; the tapped pin (and the facts that matter most: plot size, room sizes) show their detail
+  const detail = active || pin.kind === "plot" || pin.kind === "room";
   return (
-    <HtmlLabel position={pin.pos} interactive zIndex={3}>
-      <button type="button" className={`${v.pin} ${v[`pin_${pin.kind}`] ?? ""}`} onClick={onTap} data-pin={pin.id}>
-        <span className={v.pinDot} aria-hidden="true">
-          {pin.arrow
-            ? <svg ref={arrowRef} width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 18-7-4-7 4z" /></svg>
-            : <i />}
-        </span>
-        <span className={v.pinText}>
-          <b>{pin.title}</b>
-          {pin.sub && <small>{pin.sub}</small>}
-        </span>
-      </button>
+    <HtmlLabel position={pin.pos} interactive zIndex={2}>
+      <span className={v.pinWrap}>
+        <button ref={btnRef} type="button" className={`${v.pin} ${v[`pin_${pin.kind}`] ?? ""} ${active ? v.pinOn : ""}`} onClick={onTap} data-pin={pin.id}>
+          <span className={v.pinDot} aria-hidden="true">
+            {pin.arrow
+              ? <svg ref={arrowRef} width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 18-7-4-7 4z" /></svg>
+              : <i />}
+          </span>
+          <span className={v.pinText}>
+            <b>{pin.title}</b>
+            {pin.sub && detail && <small>{pin.sub}</small>}
+          </span>
+        </button>
+      </span>
     </HtmlLabel>
   );
 }

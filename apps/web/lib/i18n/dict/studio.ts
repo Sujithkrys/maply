@@ -108,7 +108,7 @@ export const studio: NsDict = {
     "fit.walls": "{n} object(s) cross a wall",
     "fit.objWarn": "This object crosses a wall. Move or rotate it so it fits the room.",
 
-    "walk.hint": "Tap a dot to walk to that room · drag to look around",
+    "walk.hint": "Tap a room name to walk there · drag to look around",
     "room.living": "Living", "room.dining": "Dining", "room.kitchen": "Kitchen", "room.bedroom": "Bedroom", "room.master": "Master bedroom",
     "room.bedroomN": "Bedroom {n}", "room.bath": "Bath", "room.balcony": "Balcony", "room.utility": "Utility", "room.pooja": "Pooja", "room.foyer": "Foyer",
 
@@ -269,7 +269,7 @@ export const studio: NsDict = {
     "fit.walls": "{n} वस्तु दीवार से टकरा रही है",
     "fit.objWarn": "यह वस्तु दीवार के आर-पार है। इसे खिसकाएँ या घुमाएँ ताकि कमरे में फ़िट हो।",
 
-    "walk.hint": "किसी बिंदु पर टैप करें, उस कमरे में जाएँ · चारों ओर देखने के लिए खींचें",
+    "walk.hint": "कमरे के नाम पर टैप करें, वहाँ जाएँ · चारों ओर देखने के लिए खींचें",
     "room.living": "लिविंग", "room.dining": "डाइनिंग", "room.kitchen": "रसोई", "room.bedroom": "बेडरूम", "room.master": "मास्टर बेडरूम",
     "room.bedroomN": "बेडरूम {n}", "room.bath": "बाथरूम", "room.balcony": "बालकनी", "room.utility": "यूटिलिटी", "room.pooja": "पूजा", "room.foyer": "फ़ोयर",
 
@@ -415,7 +415,7 @@ export const studio: NsDict = {
     "fit.walls": "{n} వస్తువు(లు) గోడను దాటుతున్నాయి",
     "fit.objWarn": "ఈ వస్తువు గోడను దాటుతోంది. గదిలో సరిపోయేలా జరపండి లేదా తిప్పండి.",
 
-    "walk.hint": "ఆ గదికి వెళ్లడానికి చుక్కపై తట్టండి · చుట్టూ చూడడానికి లాగండి",
+    "walk.hint": "గది పేరుపై తట్టి అక్కడికి వెళ్లండి · చుట్టూ చూడడానికి లాగండి",
     "room.living": "హాల్", "room.dining": "డైనింగ్", "room.kitchen": "వంటగది", "room.bedroom": "పడకగది", "room.master": "మాస్టర్ పడకగది",
     "room.bedroomN": "పడకగది {n}", "room.bath": "బాత్‌రూమ్", "room.balcony": "బాల్కనీ", "room.utility": "యుటిలిటీ", "room.pooja": "పూజ గది", "room.foyer": "ఫోయర్",
 

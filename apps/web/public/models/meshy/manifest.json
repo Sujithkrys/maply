@@ -8,7 +8,7 @@
       0.879
     ],
     "tris": 20000,
-    "bytes": 348540,
+    "bytes": 289132,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "sofa",
@@ -17,7 +17,18 @@
     "url": "https://www.meshy.ai/posts/0197d8d7-77f1-7974-a788-ed426b882488",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Grey leather 2-seater on a wood plinth. Base colour carries baked highlights/AO in the tufting. Single material, so the wood base shares the leather roughness (0.55)."
+    "notes": "Grey leather 2-seater on a wood plinth. Base colour carries baked highlights/AO in the tufting. Single material, so the wood base shares the leather roughness (0.55).",
+    "v": "91dbdd301d",
+    "mean": [
+      0.138,
+      0.1144,
+      0.1005
+    ],
+    "hd": {
+      "file": "hd/sofa-charcoal.webp",
+      "bytes": 99706,
+      "v": "a3761743dc"
+    }
   },
   {
     "id": "sofa-anthracite",
@@ -28,7 +39,7 @@
       0.888
     ],
     "tris": 20000,
-    "bytes": 221328,
+    "bytes": 195220,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "sofa",
@@ -37,7 +48,18 @@
     "url": "https://www.meshy.ai/posts/01953c25-44a3-7a68-8b2a-6d6770ddc32e",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Dark minimal sofa. Base colour has strong baked shading (reads almost like leather); roughness set to fabric 0.85."
+    "notes": "Dark minimal sofa. Base colour has strong baked shading (reads almost like leather); roughness set to fabric 0.85.",
+    "v": "44f20f0201",
+    "mean": [
+      0.0367,
+      0.0363,
+      0.0363
+    ],
+    "hd": {
+      "file": "hd/sofa-anthracite.webp",
+      "bytes": 42040,
+      "v": "f67b64ed82"
+    }
   },
   {
     "id": "sofa-mustard",
@@ -48,7 +70,7 @@
       0.805
     ],
     "tris": 21996,
-    "bytes": 429428,
+    "bytes": 327156,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "sofa",
@@ -57,18 +79,29 @@
     "url": "https://www.meshy.ai/posts/019c9ba2-4e38-7e9f-b34a-0558567f2044",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Mustard fabric sofa, black metal legs. Source normal map was perfectly flat (stripped). Roughness remapped to fabric ~0.9; metallic texture kept so the legs stay metal."
+    "notes": "Mustard fabric sofa, black metal legs. Source normal map was perfectly flat (stripped). Roughness remapped to fabric ~0.9; metallic texture kept so the legs stay metal.",
+    "v": "b396c2236a",
+    "mean": [
+      0.1961,
+      0.1326,
+      0.0626
+    ],
+    "hd": {
+      "file": "hd/sofa-mustard.webp",
+      "bytes": 137264,
+      "v": "549972a511"
+    }
   },
   {
     "id": "armchair-leather-swivel",
     "file": "armchair-leather-swivel.glb",
     "size": [
       0.88,
-      0.884,
+      0.883,
       0.771
     ],
-    "tris": 17999,
-    "bytes": 734084,
+    "tris": 11999,
+    "bytes": 372688,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "armchair",
@@ -77,7 +110,18 @@
     "url": "https://www.meshy.ai/posts/019846bd-4bf3-7c27-9f21-d262ce6b12b4",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Brown leather swivel lounge chair, 4-star metal base. Base colour has baked leather sheen. Source roughness was ~0.33 (too glossy); remapped to leather ~0.52; metallic boosted so the star base reads as metal."
+    "notes": "Brown leather swivel lounge chair, 4-star metal base. Base colour has baked leather sheen. Source roughness was ~0.33 (too glossy); remapped to leather ~0.52; metallic boosted so the star base reads as metal.",
+    "v": "162c57784d",
+    "mean": [
+      0.0928,
+      0.0543,
+      0.0435
+    ],
+    "hd": {
+      "file": "hd/armchair-leather-swivel.webp",
+      "bytes": 135812,
+      "v": "5603ee14de"
+    }
   },
   {
     "id": "plant-monstera",
@@ -88,7 +132,7 @@
       1
     ],
     "tris": 10290,
-    "bytes": 608272,
+    "bytes": 297536,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "plant",
@@ -97,7 +141,18 @@
     "url": "https://www.meshy.ai/posts/monstera-plant-01a04eaf-316b-71fd-b163-4235300fcd6b",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Monstera in terracotta pot. The plant is a flat fan (about 0.24 m deep); place it against a wall facing the room. Metallic forced to 0; roughness ~0.65 (leaves 0.6, pot slightly shinier than ideal, single material)."
+    "notes": "Monstera in terracotta pot. The plant is a flat fan (about 0.24 m deep); place it against a wall facing the room. Metallic forced to 0; roughness ~0.65 (leaves 0.6, pot slightly shinier than ideal, single material).",
+    "v": "d62d8ee1c3",
+    "mean": [
+      0.1039,
+      0.148,
+      0.0176
+    ],
+    "hd": {
+      "file": "hd/plant-monstera.webp",
+      "bytes": 173576,
+      "v": "9682d4b0ab"
+    }
   },
   {
     "id": "plant-snake",
@@ -108,7 +163,7 @@
       0.9
     ],
     "tris": 23975,
-    "bytes": 1065028,
+    "bytes": 551336,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "plant",
@@ -117,7 +172,18 @@
     "url": "https://www.meshy.ai/posts/0199ded2-f71c-78b3-93b3-3e2ec19aa44a",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Snake plant in dark stone pot. Metallic forced to 0; roughness kept near source (~0.7)."
+    "notes": "Snake plant in dark stone pot. Metallic forced to 0; roughness kept near source (~0.7).",
+    "v": "3b1cfd3627",
+    "mean": [
+      0.0947,
+      0.0967,
+      0.0325
+    ],
+    "hd": {
+      "file": "hd/plant-snake.webp",
+      "bytes": 260262,
+      "v": "42b7d3e8f8"
+    }
   },
   {
     "id": "bed-upholstered-grey",
@@ -128,7 +194,7 @@
       0.888
     ],
     "tris": 9989,
-    "bytes": 330492,
+    "bytes": 237444,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "bed",
@@ -137,7 +203,18 @@
     "url": "https://www.meshy.ai/posts/01966d1a-4b12-74e1-a494-e35bdd36c8d7",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "King-size bed, grey upholstered headboard, grey throw, striped pillows. Base colour has baked fold shading. Fabric roughness 0.9."
+    "notes": "King-size bed, grey upholstered headboard, grey throw, striped pillows. Base colour has baked fold shading. Fabric roughness 0.9.",
+    "v": "92483afc6c",
+    "mean": [
+      0.2989,
+      0.2988,
+      0.2967
+    ],
+    "hd": {
+      "file": "hd/bed-upholstered-grey.webp",
+      "bytes": 155484,
+      "v": "2b7be208c8"
+    }
   },
   {
     "id": "bed-wooden-platform",
@@ -148,7 +225,7 @@
       0.927
     ],
     "tris": 20000,
-    "bytes": 396800,
+    "bytes": 276208,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "bed",
@@ -157,7 +234,18 @@
     "url": "https://www.meshy.ai/posts/019fae93-9e1f-75f4-a608-e747f339376e",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Queen wooden bed with white linen. Source had an emissive map at factor 1 that made the linen glow (stripped); metallic forced to 0; roughness ~0.75 (linen and oiled wood share one material)."
+    "notes": "Queen wooden bed with white linen. Source had an emissive map at factor 1 that made the linen glow (stripped); metallic forced to 0; roughness ~0.75 (linen and oiled wood share one material).",
+    "v": "c442089924",
+    "mean": [
+      0.6712,
+      0.4618,
+      0.3789
+    ],
+    "hd": {
+      "file": "hd/bed-wooden-platform.webp",
+      "bytes": 121254,
+      "v": "556de8dab0"
+    }
   },
   {
     "id": "lamp-brass-diya-stand",
@@ -167,8 +255,8 @@
       0.611,
       1.05
     ],
-    "tris": 25000,
-    "bytes": 390188,
+    "tris": 15000,
+    "bytes": 215576,
     "rotY": 0,
     "bakedRotY": 1.5708,
     "category": "lamp",
@@ -177,6 +265,17 @@
     "url": "https://www.meshy.ai/posts/aarti-diya-01a0ad83-2543-771a-8085-cbc4d2ad668d",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Tiered brass lamp (source title \"Aarti diya\"): it has a curved handle loop at the base, so it is really a hand-held aarti lamp scaled up to a 1.05 m standing vilakku. Rotated 90 degrees about Y (baked) so the handle points to the back (-Z, wall side). Metallic 1 from source; roughness remapped from ~0.24 to brass ~0.35."
+    "notes": "Tiered brass lamp (source title \"Aarti diya\"): it has a curved handle loop at the base, so it is really a hand-held aarti lamp scaled up to a 1.05 m standing vilakku. Rotated 90 degrees about Y (baked) so the handle points to the back (-Z, wall side). Metallic 1 from source; roughness remapped from ~0.24 to brass ~0.35.",
+    "v": "3c6a291c45",
+    "mean": [
+      0.6395,
+      0.3524,
+      0.0729
+    ],
+    "hd": {
+      "file": "hd/lamp-brass-diya-stand.webp",
+      "bytes": 59352,
+      "v": "54af9530ac"
+    }
   }
 ]

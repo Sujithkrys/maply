@@ -94,17 +94,26 @@ function model(id: string, category: LibCategory, icon: LibIcon, color: string, 
 const MESHY = (file: string, size: [number, number, number], tune: GlbSpec["tune"], deco?: GlbSpec["deco"]): GlbSpec => ({ file, size, tune, deco });
 
 /**
- * Lit wicks on the vilakku model: one small flame in each of the 7 petal spouts of the top tier
- * (measured from the optimised file: tier rim at 0.80 m, spouts every 51.4 deg from -175 deg, r 0.19 m).
- * Same flame and glow as the diyas on the mandir.
+ * Lit wicks on the vilakku model: one small flame on the spout tip of every oil cup, on all three tiers
+ * (12 + 9 + 7). Measured from the optimised file (item space, metres): the lamp's axis is the column centroid
+ * (x -0.003, z 0.028, not the bounding-box centre), the tips are the radial peaks of each tier (every 30, 40 and
+ * 51.4 deg), moved 1.2 cm in from the tip, and y is the cup lip there. The flame base sits 4 mm below the lip,
+ * in the wick groove. Same flame and glow as the diyas on the mandir; one merged mesh.
  */
+const VILAKKU_TIPS: [number, number, number][] = [
+  [-0.2686, 0.3214, 0.0276], [-0.2344, 0.3212, -0.1025], [-0.1351, 0.3217, -0.1998], [-0.0021, 0.321, -0.2375], [0.126, 0.3169, -0.2063], [0.2211, 0.3222, -0.1166],
+  [0.2687, 0.3213, 0.0243], [0.2342, 0.3213, 0.1606], [0.1321, 0.3213, 0.2592], [-0.0006, 0.3216, 0.2932], [-0.1346, 0.3215, 0.2592], [-0.2366, 0.3211, 0.1619],
+  [-0.2171, 0.6063, -0.0608], [-0.1086, 0.6065, -0.1775], [0.0379, 0.6061, -0.2054], [0.1788, 0.6063, -0.1167], [0.2321, 0.6065, 0.037], [0.1635, 0.6064, 0.1882],
+  [0.0201, 0.6065, 0.2615], [-0.1347, 0.6063, 0.2188], [-0.2302, 0.6066, 0.1006],
+  [-0.1971, 0.8006, -0.0209], [-0.0896, 0.8003, -0.1498], [0.078, 0.8013, -0.1497], [0.1873, 0.8015, -0.0206], [0.1478, 0.7997, 0.1513], [-0.0121, 0.8019, 0.2162], [-0.1572, 0.8009, 0.1498],
+];
 function vilakkuFlames() {
-  const g = new THREE.Group();
-  for (let i = 0; i < 7; i++) {
-    const a = THREE.MathUtils.degToRad(-175 + i * (360 / 7));
-    put(g, latheGeo("flame", [[0, 0], [0.008, 0.012], [0.006, 0.03], [0, 0.045]], 10), glow("#FFB347", 2.4), [Math.cos(a) * 0.19, 0.8, Math.sin(a) * 0.19], undefined, [1.1, 1.1, 1.1], false);
-  }
-  return g;
+  return baked("vilakkuFlames", () => {
+    const g = new THREE.Group();
+    const flame = latheGeo("flame", [[0, 0], [0.008, 0.012], [0.006, 0.03], [0, 0.045]], 10), lit = glow("#FFB347", 2.4);
+    for (const [x, y, z] of VILAKKU_TIPS) put(g, flame, lit, [x, y - 0.004, z], undefined, [0.85, 0.85, 0.85], false);
+    return g;
+  });
 }
 
 /** brass standing lamp (kuthuvilakku): the procedural model is the stand-in for the diya stand model */
@@ -150,7 +159,7 @@ export const LIBRARY: LibItem[] = [
   item("poojaUnit", "decor", "pooja", "#8A5A33", [0.94, 0.48, 1.98], decor.poojaUnit, { tags: ["mandir", "temple"] }),
   item("wallArt", "decor", "frame", "#A9B49A", [0.9, 0.04, 1.6], decor.wallArt, { tags: ["painting", "frame"] }),
   item("curtain", "decor", "curtain", "#CDBFA8", [1.75, 0.12, 2.5], decor.curtain, { tags: ["drapes"] }),
-  model("diyaStand", "decor", "lamp", "#B08D57", MESHY("lamp-brass-diya-stand.glb", [0.56, 0.61, 1.05], { rough: 0.38 }, vilakkuFlames), vilakkuStandIn, { tags: ["diya", "deepam", "vilakku", "brass lamp", "oil lamp", "pooja lamp"] }),
+  model("diyaStand", "decor", "lamp", "#B08D57", MESHY("lamp-brass-diya-stand.glb", [0.56, 0.61, 1.05], { rough: 0.5, env: 0.8 }, vilakkuFlames), vilakkuStandIn, { tags: ["diya", "deepam", "vilakku", "brass lamp", "oil lamp", "pooja lamp"] }),
   /* ---------- Plants & trees ---------- */
   item("plantPot", "plants", "plant", "#B8664A", [0.6, 0.6, 1.05], living.plantPot, { tags: ["ficus", "indoor plant"] }),
   item("monstera", "plants", "plant", "#3E6B3A", [1.0, 1.0, 1.2], plants.monstera, { tags: ["indoor plant", "swiss cheese"] }),

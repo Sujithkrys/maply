@@ -313,17 +313,19 @@ export function SunRig({ unit, R, focus, dir: sunDir, look, tier, sunRef, lamps 
         {night > 0.3 && <Lightformer form="ring" intensity={night * 0.8} color="#FFB867" position={[0, 2, 18]} scale={4} target={[0, 0, 0]} />}
       </Environment>
       {night > 0.2 && <Lamps unit={unit} k={night} points={lamps} focus={focus} lite={tier === "lite"} />}
-      {!plot && <InteriorLights night={night} lite={tier === "lite"} rebuild={lamps} />}
+      {!plot && <InteriorLights night={night} warm={Math.max(0, Math.min(1, (look.glow - 0.5) / 0.35))} lite={tier === "lite"} rebuild={lamps} />}
     </>
   );
 }
 
 /**
  * Interior builder lights (userData.interiorLight + userData.baseIntensity, warm 3000K, no shadows):
- * off in Lite (each light costs every fragment on budget phones), at base intensity by day as warm
- * accents, boosted after dusk so rooms glow.
+ * off in Lite (each light costs every fragment on budget phones), boosted after dusk so rooms glow. By full
+ * daylight (Morning) they are dimmer and closer to neutral (~4000K): at 3000K they turned morning interiors as
+ * amber as golden hour, so the time-of-day chips looked alike. `warm`: 0 in daylight, 1 by golden hour.
  */
-function InteriorLights({ night, lite, rebuild }: { night: number; lite: boolean; rebuild?: unknown }) {
+const LAMP_WARM = new THREE.Color("#FFC88A"), LAMP_DAY = new THREE.Color("#FFE6CC");
+function InteriorLights({ night, warm, lite, rebuild }: { night: number; warm: number; lite: boolean; rebuild?: unknown }) {
   const scene = useThree((st) => st.scene);
   const invalidate = useThree((st) => st.invalidate);
   useEffect(() => {
@@ -334,14 +336,17 @@ function InteriorLights({ night, lite, rebuild }: { night: number; lite: boolean
         const base = typeof l.userData.baseIntensity === "number" ? l.userData.baseIntensity : l.intensity;
         l.userData.baseIntensity = base;
         l.visible = !lite;
-        l.intensity = base * (1 + 0.8 * night);
+        const w = Math.max(warm, night);
+        l.intensity = base * (1 + 0.8 * night) * (0.6 + 0.4 * w);
+        // flames (the mandir's diya glow) keep their colour
+        if (!l.userData.flame) l.color.copy(LAMP_DAY).lerp(LAMP_WARM, w);
       });
       invalidate();
     };
     apply();
     const t1 = setTimeout(apply, 300), t2 = setTimeout(apply, 2500);
     return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [scene, night, lite, rebuild, invalidate]);
+  }, [scene, night, warm, lite, rebuild, invalidate]);
   return null;
 }
 

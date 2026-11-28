@@ -15,7 +15,8 @@ const LED: Finish = { id: "led.warm" };
 const TEAK: Finish = { id: "wood.teak" };
 const BRASS: Finish = { id: "brass" };
 const MARBLE: Finish = { id: "tile.marble.statuario" };
-const SCREEN: Finish = { id: "quartz.black" };
+// switched-off screen: near-black gloss with no texture (the black quartz map read as glitter on a TV)
+const SCREEN: Finish = { id: "ceramic.white", tint: "#0E0F11" };
 const BLACK: Finish = { id: "metal.black" };
 const BOOKS: Finish[] = [{ id: "paint.charcoal" }, { id: "fabric.linen.beige" }, { id: "brass" }];
 
@@ -108,7 +109,10 @@ function headboard(c: Ctx, f: WallFrame, u0: number, u1: number, ledgeOnly = fal
       f.rect(a, b, 0.012, 0.06, 0.16, 1.26, s.headboard, { round: 0.025 });
     }
   }
-  f.rect(u0, u1, 0, 0.07, 1.32, 1.35, s.joinery, { round: 0.004 });
+  // timber ledge: on the panels' top edge, or (ledgeOnly) just above the bed's own low headboard (~0.93 m)
+  // so it reads as part of the bed wall, not a stray rail
+  const ly = ledgeOnly ? 1.02 : 1.32;
+  f.rect(u0, u1, 0, 0.07, ly, ly + 0.03, s.joinery, { round: 0.004 });
   // wall sconces either side (Walk)
   for (const u of [u0 + 0.22, u1 - 0.22]) f.rect(u - 0.05, u + 0.05, 0.02, 0.1, 1.55, 1.7, LED, { shadow: false, round: 0.02 });
 }
@@ -183,6 +187,7 @@ function pooja(c: Ctx, f: WallFrame, u0: number, u1: number) {
   const glow = new THREE.PointLight("#FFB061", 0.9, 2.2, 2);
   glow.position.set(...wpos(c, f.at(um, D - 0.08), 0.95));
   glow.userData.interiorLight = true;
+  glow.userData.flame = true;
   c.b.extra(glow);
 }
 

@@ -87,6 +87,16 @@ type OrbitLike = THREE.EventDispatcher & {
 
 const EYE = 1.6;
 const WALK_FOV = 55;
+/**
+ * Eye-level lens for the viewport shape: 55 deg vertical on landscape screens; in portrait (phones) widened so the
+ * horizontal view stays near what a square screen shows (a bed with both nightstands, a sofa with its rug), up to
+ * 80 deg vertical. At 55 deg a 390 x 844 phone only saw 27 deg across: pillows and the runner, nothing else.
+ */
+function walkFov(aspect: number) {
+  if (aspect >= 1) return WALK_FOV;
+  const half = Math.atan(Math.tan((WALK_FOV * Math.PI) / 360) / Math.max(aspect, 0.3));
+  return Math.min(80, (half * 360) / Math.PI);
+}
 
 export interface Framing { subject: Subject; interior: boolean; lamps?: Vec3[] }
 function shotOf(preset: CamPreset, f: Framing, aspect: number): Shot {
@@ -102,10 +112,14 @@ function CameraRig({ cam, framing, walkAt, userMoved }: { cam: Props["cam"]; fra
   useEffect(() => {
     if (cam.preset === "walk" && walkAt?.eye && walkAt.heading) {
       // designed view (bedrooms): stand at the eye point and face the heading, from wherever the walk came
-      const [ex, ez] = walkAt.eye, [hx, hz] = walkAt.heading;
-      anim.current = { to: new THREE.Vector3(ex, EYE, ez), look: new THREE.Vector3(ex + hx * 0.3, EYE - 0.05, ez + hz * 0.3), fov: WALK_FOV, t: 0 };
+      // portrait screens take the stop's tall view when it has one (further back, a little more downward)
+      const v = aspect < 0.8 && walkAt.tall ? walkAt.tall : { eye: walkAt.eye, heading: walkAt.heading, pitch: walkAt.pitch };
+      const [ex, ez] = v.eye, [hx, hz] = v.heading;
+      const drop = v.pitch !== undefined ? -Math.tan((v.pitch * Math.PI) / 180) * 0.3 : 0.05;
+      anim.current = { to: new THREE.Vector3(ex, EYE, ez), look: new THREE.Vector3(ex + hx * 0.3, EYE - drop, ez + hz * 0.3), fov: walkFov(aspect), t: 0 };
     } else if (cam.preset === "walk" && walkAt) {
-      const look = new THREE.Vector3(walkAt.x, EYE - 0.05, walkAt.z);
+      // portrait: look a little further down (the tall frame otherwise shows mostly ceiling)
+      const look = new THREE.Vector3(walkAt.x, EYE - (aspect < 0.8 ? 0.08 : 0.05), walkAt.z);
       // keep the heading of the move; coming down from the overview, face the stop's own heading
       // (the walk start looks into the living / dining area) or else the balcony side (+Z)
       const from = new THREE.Vector3(camera.position.x, 0, camera.position.z);
@@ -115,7 +129,7 @@ function CameraRig({ cam, framing, walkAt, userMoved }: { cam: Props["cam"]; fra
         else dir.set(0, 0, 1);
       }
       dir.normalize();
-      anim.current = { to: new THREE.Vector3(walkAt.x - dir.x * 0.3, EYE, walkAt.z - dir.z * 0.3), look, fov: WALK_FOV, t: 0 };
+      anim.current = { to: new THREE.Vector3(walkAt.x - dir.x * 0.3, EYE, walkAt.z - dir.z * 0.3), look, fov: walkFov(aspect), t: 0 };
     } else if (cam.preset !== "walk") {
       const s = shotOf(cam.preset, framing, aspect);
       anim.current = { to: new THREE.Vector3(...s.pos), look: new THREE.Vector3(...s.look), fov: s.fov, t: 0 };

@@ -186,35 +186,43 @@ export function resolveScheme(template: string | undefined, M: SceneDoc["materia
  * Positions are explicit per floor-plan type, in plan metres; unknown plans fall back to [].
  * WIRING: templates.ts flatDefaults(unit, template) should return flatFurniture(unit, template).
  */
-interface Alt { kind: string; /** uniform scale for this replacement (overrides `scale`) */ scale?: number }
+interface Alt {
+  kind: string; /** uniform scale for this replacement (overrides `scale`) */ scale?: number;
+  /** colour for this replacement (tintable models keep their texture detail); omitted: the model's own finish */
+  color?: string;
+}
 interface Place {
   kind: string; x: number; y: number; /** plan direction the item's front faces */ face: [number, number]; scale?: number; color?: Partial<Record<FlatTemplateId, string>>;
   /**
-   * per-template replacement item, chosen to suit that template's palette. Replacements are the detailed
-   * (GLB-backed) library items: they keep their own designed finish, so `color` does not apply to them.
+   * per-template replacement item, chosen to suit that template's palette (mostly the detailed GLB-backed
+   * items): `color` does not apply to them; an Alt may carry its own colour.
    */
   alt?: Partial<Record<FlatTemplateId, Alt>>;
 }
 
 const SOFA = { "interior-modern": "#9C9A94", "interior-warm": "#B07A52", "interior-luxe": "#3E5A47" };
-const RUG = { "interior-modern": "#CFC5B4", "interior-warm": "#B9845A", "interior-luxe": "#B9AFA2" };
-const WOOD = { "interior-modern": "#B48E66", "interior-warm": "#7A4A2A", "interior-luxe": "#4A3426" };
+// warm: a sand rug, so the mustard sofa stands off the teak floor (a terracotta rug made the room one orange)
+const RUG = { "interior-modern": "#CFC5B4", "interior-warm": "#D8C6A8", "interior-luxe": "#B9AFA2" };
+// modern: a desaturated light oak (#B48E66 rendered orange next to the detailed models)
+const WOOD = { "interior-modern": "#A88E72", "interior-warm": "#7A4A2A", "interior-luxe": "#4A3426" };
 const BED = { "interior-modern": "#CFC6B8", "interior-warm": "#8A5A35", "interior-luxe": "#5A3D2B" };
 // modern: muted sage, the green accent of the brief (the leather sofa model has no green cushions)
 const ACC = { "interior-modern": "#7E8C76", "interior-warm": "#9C6B42", "interior-luxe": "#8C6A43" };
 /**
  * Detailed furniture per template (lib/scene/library.ts, GLB-backed):
- *  modern: charcoal leather sofa (scaled to 2.0 m for the 5 m living room) + sage procedural armchair
- *  warm:   mustard sofa + wooden platform bed (teak, terracotta, sandstone); master headboard wall is a ledge
- *  luxe:   dark anthracite sofa + leather swivel chair (walnut, marble, bronze)
- * Every furnished template: monstera against the living-room end wall, brass vilakku beside the mandir.
+ *  modern: leather sofa in a mid warm grey (true size, 1.85 m) + a sage velvet tub chair (procedural, fabric
+ *          sheen: the glossy leather armchair and the brown leather model tinted sage both looked wrong beside it)
+ *  warm:   mustard sofa + wooden platform bed (teak, sand, sandstone); master headboard wall is a ledge
+ *  luxe:   fabric sofa in bottle-green velvet (the brief's muted green) + leather swivel chair (walnut, marble, bronze)
+ * Every furnished template: a monstera in the living-room corner and one in the foyer facing the living room
+ * (seen from the walk start), a brass vilakku in front of / beside the mandir.
  * Kept procedural on purpose: the modern / luxe master bed (the upholstered bed model has a smeared
  * cushion texture at walk height; the procedural bed carries the green runner of the palette), the warm
  * armchair (keeps warm under the 300k flat budget), and the snake plant (1 MB / 24k triangles).
  * Footprints are checked against walls, doors and fixtures.
  */
-const SOFA_ALT: Place["alt"] = { "interior-modern": { kind: "sofaCharcoal", scale: 1.08 }, "interior-warm": { kind: "sofaMustard" }, "interior-luxe": { kind: "sofaAnthracite" } };
-const CHAIR_ALT: Place["alt"] = { "interior-luxe": { kind: "armchairLeather" } };
+const SOFA_ALT: Place["alt"] = { "interior-modern": { kind: "sofaCharcoal", color: "#8C8780" }, "interior-warm": { kind: "sofaMustard" }, "interior-luxe": { kind: "sofaAnthracite", color: "#3E5A47" } };
+const CHAIR_ALT: Place["alt"] = { "interior-modern": { kind: "accentChair", color: "#7E8C76" }, "interior-luxe": { kind: "armchairLeather" } };
 const BED_ALT: Place["alt"] = { "interior-warm": { kind: "bedPlatform" } };
 
 const LAYOUTS: Record<FloorPlan["type"], Place[]> = {
@@ -225,12 +233,14 @@ const LAYOUTS: Record<FloorPlan["type"], Place[]> = {
     { kind: "coffeeTable", x: 3.75, y: 3.75, face: [0, 1], color: WOOD },
     { kind: "armchair", x: 1.35, y: 3.9, face: [1, 0], color: ACC, alt: CHAIR_ALT },
     { kind: "floorLamp", x: 5.5, y: 2.05, face: [0, 1] },
-    // monstera fan against the end wall (x = 0), facing into the room, clear of the window (y 2.95-4.45)
-    { kind: "monsteraReal", x: 0.22, y: 5.3, face: [1, 0] },
+    // monstera fan turned 45 deg out of the corner (x = 0, y = 6), facing the sofa; clear of the window
+    // curtain stack (window y 2.95-4.45) by ~0.4 m
+    { kind: "monsteraReal", x: 0.55, y: 5.42, face: [1, -1], scale: 1.15 },
     // dining
     { kind: "diningTable6", x: 7.35, y: 5.2, face: [0, 1], scale: 0.7, color: WOOD },
-    // foyer
-    { kind: "plantPot", x: 8.55, y: 3.9, face: [0, 1] },
+    // foyer: monstera against the kitchen-side wall (x = 9), facing the living room, between the kitchen door
+    // (y 2.45-3.35) and the dining wall (y = 4.4)
+    { kind: "monsteraReal", x: 8.8, y: 3.9, face: [-1, 0], scale: 0.9 },
     // master: bed head on the exterior wall x = 0
     { kind: "bedKing", x: 1.17, y: 8.35, face: [1, 0], color: BED, alt: BED_ALT },
     { kind: "sideTable", x: 0.3, y: 7.1, face: [1, 0], color: WOOD },
@@ -244,9 +254,9 @@ const LAYOUTS: Record<FloorPlan["type"], Place[]> = {
     { kind: "bedSingle", x: 10.5, y: 8.75, face: [1, 0], color: BED },
     { kind: "sideTable", x: 9.7, y: 9.6, face: [1, 0], color: WOOD },
     { kind: "chair", x: 11.6, y: 9.75, face: [0, 1] },
-    // pooja room: vilakku beside the mandir on the side away from the kitchen pier, so it shows through the
-    // arch (x 11.25-12.15); clear of the shrine (y >= 5.53) and the x = 12.4 wall
-    { kind: "diyaStand", x: 12.08, y: 5.15, face: [0, -1], scale: 0.85 },
+    // pooja room (x 11-12.4, y 4.4-6): vilakku on the mandir's axis (x 11.7, also the arch's), 0.35 m in front of
+    // the shrine cabinet (front y 5.49), as a kuthuvilakku stands; 0.25 m clear of the arch wall
+    { kind: "diyaStand", x: 11.7, y: 4.92, face: [0, -1], scale: 0.7 },
     // balcony
     { kind: "swing", x: 1.35, y: 0.7, face: [0, -1], color: WOOD },
   ],
@@ -256,11 +266,11 @@ const LAYOUTS: Record<FloorPlan["type"], Place[]> = {
     { kind: "coffeeTable", x: 3.75, y: 3.75, face: [0, 1], color: WOOD },
     { kind: "armchair", x: 1.3, y: 3.2, face: [1, 0], color: ACC, alt: CHAIR_ALT },
     { kind: "floorLamp", x: 4.75, y: 1.85, face: [0, 1] },
-    { kind: "monsteraReal", x: 0.22, y: 5.3, face: [1, 0] },
+    { kind: "monsteraReal", x: 0.55, y: 5.42, face: [1, -1], scale: 1.15 },
     { kind: "diningTable6", x: 6.9, y: 5.2, face: [0, 1], scale: 0.7, color: WOOD },
-    // the mandir is in the dining (x 8.65-9.55 on y = 6): vilakku tucked against the wall at its left side,
-    // framing it instead of standing in the dining circulation
-    { kind: "diyaStand", x: 8.4, y: 5.72, face: [0, -1], scale: 0.85 },
+    // the mandir is in the dining (x 8.65-9.55 on y = 6): vilakku at its left side, framing it instead of standing
+    // in the dining circulation; its back cups 3 cm off the wall face (y 5.94)
+    { kind: "diyaStand", x: 8.4, y: 5.65, face: [0, -1], scale: 0.85 },
     { kind: "bedKing", x: 1.17, y: 8.0, face: [1, 0], color: BED, alt: BED_ALT },
     { kind: "sideTable", x: 0.3, y: 6.75, face: [1, 0], color: WOOD },
     { kind: "sideTable", x: 0.3, y: 9.25, face: [1, 0], color: WOOD },
@@ -283,7 +293,7 @@ export function flatFurniture(unit: Unit, template: string): SceneObject[] {
     // plan (x right, y down) -> world XZ: x' = W/2 - x, z' = D/2 - y (see templates.ts flatGeom)
     const rot = Math.atan2(-p.face[0], -p.face[1]);
     const alt = p.alt?.[tid];
-    const color = alt ? undefined : p.color?.[tid];
+    const color = alt ? alt.color : p.color?.[tid];
     return {
       id: fid(), kind: alt?.kind ?? p.kind,
       position: [Math.round((W / 2 - p.x) * 100) / 100, 0, Math.round((D / 2 - p.y) * 100) / 100],

@@ -1,0 +1,182 @@
+[
+  {
+    "id": "sofa-charcoal",
+    "file": "sofa-charcoal.glb",
+    "size": [
+      1.847,
+      0.942,
+      0.879
+    ],
+    "tris": 20000,
+    "bytes": 348540,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "sofa",
+    "creator": "ymgc.yj",
+    "title": "Modern Charcoal Sofa",
+    "url": "https://www.meshy.ai/posts/0197d8d7-77f1-7974-a788-ed426b882488",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Grey leather 2-seater on a wood plinth. Base colour carries baked highlights/AO in the tufting. Single material, so the wood base shares the leather roughness (0.55)."
+  },
+  {
+    "id": "sofa-anthracite",
+    "file": "sofa-anthracite.glb",
+    "size": [
+      2,
+      0.804,
+      0.888
+    ],
+    "tris": 20000,
+    "bytes": 221328,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "sofa",
+    "creator": "moritz",
+    "title": "modern minimalistic couch in a Anthrazit fabric",
+    "url": "https://www.meshy.ai/posts/01953c25-44a3-7a68-8b2a-6d6770ddc32e",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Dark minimal sofa. Base colour has strong baked shading (reads almost like leather); roughness set to fabric 0.85."
+  },
+  {
+    "id": "sofa-mustard",
+    "file": "sofa-mustard.glb",
+    "size": [
+      2.2,
+      0.896,
+      0.805
+    ],
+    "tris": 21996,
+    "bytes": 429428,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "sofa",
+    "creator": "milaroric",
+    "title": "sofa",
+    "url": "https://www.meshy.ai/posts/019c9ba2-4e38-7e9f-b34a-0558567f2044",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Mustard fabric sofa, black metal legs. Source normal map was perfectly flat (stripped). Roughness remapped to fabric ~0.9; metallic texture kept so the legs stay metal."
+  },
+  {
+    "id": "armchair-leather-swivel",
+    "file": "armchair-leather-swivel.glb",
+    "size": [
+      0.88,
+      0.884,
+      0.771
+    ],
+    "tris": 17999,
+    "bytes": 734084,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "armchair",
+    "creator": "Artisan",
+    "title": "Armchair Jensen",
+    "url": "https://www.meshy.ai/posts/019846bd-4bf3-7c27-9f21-d262ce6b12b4",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Brown leather swivel lounge chair, 4-star metal base. Base colour has baked leather sheen. Source roughness was ~0.33 (too glossy); remapped to leather ~0.52; metallic boosted so the star base reads as metal."
+  },
+  {
+    "id": "plant-monstera",
+    "file": "plant-monstera.glb",
+    "size": [
+      0.918,
+      0.24,
+      1
+    ],
+    "tris": 10290,
+    "bytes": 608272,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "plant",
+    "creator": "bisdikis",
+    "title": "Monstera plant",
+    "url": "https://www.meshy.ai/posts/monstera-plant-01a04eaf-316b-71fd-b163-4235300fcd6b",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Monstera in terracotta pot. The plant is a flat fan (about 0.24 m deep); place it against a wall facing the room. Metallic forced to 0; roughness ~0.65 (leaves 0.6, pot slightly shinier than ideal, single material)."
+  },
+  {
+    "id": "plant-snake",
+    "file": "plant-snake.glb",
+    "size": [
+      0.485,
+      0.446,
+      0.9
+    ],
+    "tris": 23975,
+    "bytes": 1065028,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "plant",
+    "creator": "osvaldo.js.casillas",
+    "title": "Snake Plant",
+    "url": "https://www.meshy.ai/posts/0199ded2-f71c-78b3-93b3-3e2ec19aa44a",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Snake plant in dark stone pot. Metallic forced to 0; roughness kept near source (~0.7)."
+  },
+  {
+    "id": "bed-upholstered-grey",
+    "file": "bed-upholstered-grey.glb",
+    "size": [
+      1.845,
+      2.1,
+      0.888
+    ],
+    "tris": 9989,
+    "bytes": 330492,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "bed",
+    "creator": "allegrafidan",
+    "title": "make me a modern bed with 2 pillow with white black and grey",
+    "url": "https://www.meshy.ai/posts/01966d1a-4b12-74e1-a494-e35bdd36c8d7",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "King-size bed, grey upholstered headboard, grey throw, striped pillows. Base colour has baked fold shading. Fabric roughness 0.9."
+  },
+  {
+    "id": "bed-wooden-platform",
+    "file": "bed-wooden-platform.glb",
+    "size": [
+      1.634,
+      2.1,
+      0.927
+    ],
+    "tris": 20000,
+    "bytes": 396800,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "bed",
+    "creator": "nxtup291",
+    "title": "Minimalist Wooden Platform Bed",
+    "url": "https://www.meshy.ai/posts/019fae93-9e1f-75f4-a608-e747f339376e",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Queen wooden bed with white linen. Source had an emissive map at factor 1 that made the linen glow (stripped); metallic forced to 0; roughness ~0.75 (linen and oiled wood share one material)."
+  },
+  {
+    "id": "lamp-brass-diya-stand",
+    "file": "lamp-brass-diya-stand.glb",
+    "size": [
+      0.561,
+      0.611,
+      1.05
+    ],
+    "tris": 25000,
+    "bytes": 390188,
+    "rotY": 0,
+    "bakedRotY": 1.5708,
+    "category": "lamp",
+    "creator": "myfactory2035",
+    "title": "Aarti diya",
+    "url": "https://www.meshy.ai/posts/aarti-diya-01a0ad83-2543-771a-8085-cbc4d2ad668d",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Tiered brass lamp (source title \"Aarti diya\"): it has a curved handle loop at the base, so it is really a hand-held aarti lamp scaled up to a 1.05 m standing vilakku. Rotated 90 degrees about Y (baked) so the handle points to the back (-Z, wall side). Metallic 1 from source; roughness remapped from ~0.24 to brass ~0.35."
+  }
+]

@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import { LIBRARY, libById, type LibItem } from "@/lib/scene/library";
 import { triCount } from "@/lib/scene/models/kit";
 import { setWind } from "@/lib/scene/vegetation/wind";
+import { glbVersion, onGlbChange } from "@/lib/scene/models/glb";
 
-interface Placed { it: LibItem; x: number; z: number; tris: number; draws: number }
+interface Placed { it: LibItem; x: number; z: number }
 
 function layout(items: LibItem[], rowW: number): Placed[] {
   const out: Placed[] = [];
@@ -15,7 +16,7 @@ function layout(items: LibItem[], rowW: number): Placed[] {
   for (const it of items) {
     const w = it.size[0] + 0.6, d = it.size[1] + 0.6;
     if (x + w > rowW && x > 0) { x = 0; z += rowD; rowD = 0; }
-    out.push({ it, x: x + w / 2, z: z + d / 2, tris: 0, draws: 0 });
+    out.push({ it, x: x + w / 2, z: z + d / 2 });
     x += w; rowD = Math.max(rowD, d);
   }
   const maxX = Math.max(...out.map((p) => p.x + p.it.size[0] / 2)), maxZ = Math.max(...out.map((p) => p.z + p.it.size[1] / 2));
@@ -53,16 +54,17 @@ export default function Showroom() {
   const rowW = Number(q?.get("row") ?? 0) || Math.max(4, Math.sqrt(items.reduce((a, i) => a + (i.size[0] + 0.6) * (i.size[1] + 0.6), 0)) * 1.3);
   const placed = useMemo(() => layout(items, rowW), [items, rowW]);
   const view = q?.get("view") ?? "iso";
-  const built = useMemo(() => placed.map((p) => {
-    const g = p.it.build(q?.get("color") ?? p.it.color);
-    p.tris = triCount(g); p.draws = g.children.length;
-    (p as Placed & { parts?: string[] }).parts = g.children.map((c) => `${((c as THREE.Mesh).material as THREE.Material).name || ((c as THREE.Mesh).material as THREE.Material).userData?.derivedFrom || "?"}:${triCount(c)}`);
-    return g;
-  }), [placed, q]);
+  const built = useMemo(() => placed.map((p) => p.it.build(q?.get("color") ?? p.it.color)), [placed, q]);
+  // photo-real models swap in after load: recount then
+  const glbV = useSyncExternalStore(onGlbChange, glbVersion, () => 0);
   useEffect(() => { if (q?.get("wind") === "0") setWind(false); }, [q]);
   useEffect(() => {
-    (window as unknown as { __libStats?: unknown }).__libStats = placed.map((p) => ({ id: p.it.id, tris: p.tris, draws: p.draws, parts: (p as Placed & { parts?: string[] }).parts }));
-  }, [placed, built]);
+    const meshes = (g: THREE.Object3D) => { const out: THREE.Mesh[] = []; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) out.push(o as THREE.Mesh); }); return out; };
+    (window as unknown as { __libStats?: unknown }).__libStats = placed.map((p, i) => {
+      const ms = meshes(built[i]);
+      return { id: p.it.id, tris: triCount(built[i]), draws: ms.length, glb: !!p.it.glb, parts: ms.map((c) => `${(c.material as THREE.Material).name || (c.material as THREE.Material).userData?.derivedFrom || "?"}:${triCount(c)}`) };
+    });
+  }, [placed, built, glbV]);
   if (!q) return null;
   return (
     <div style={{ position: "fixed", inset: 0, background: "#E9E5DD" }}>

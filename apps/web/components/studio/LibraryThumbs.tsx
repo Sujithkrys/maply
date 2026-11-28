@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { LIBRARY, libById } from "@/lib/scene/library";
 import { setWind, windOn } from "@/lib/scene/vegetation/wind";
+import { glbLoaded, preloadGlb } from "@/lib/scene/models/glb";
 
 const VERSION = "lt3";
 const STORE_KEY = `maply.libthumbs.${VERSION}`;
@@ -133,6 +134,17 @@ function pump() {
   }
   if (cache.has(next)) { pump(); return; }
   busy = true;
+  // photo-real models: thumbnail the model itself, not its stand-in (load first, then render)
+  const spec = libById(next)?.glb;
+  if (spec && !glbLoaded(spec.file)) {
+    void preloadGlb(spec).then((t) => {
+      busy = false;
+      if (t) queue.unshift(next);
+      else { const u = renderThumb(next); if (u) { cache.set(next, u); emit(); } }
+      pump();
+    });
+    return;
+  }
   const run = () => {
     try {
       const url = renderThumb(next);

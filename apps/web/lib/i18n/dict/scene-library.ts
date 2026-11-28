@@ -22,6 +22,7 @@ export const sceneLibrary: NsDict = {
     "obj.lawnLamp": "Lawn lamp", "obj.bollard": "Bollard light", "obj.waterTank": "Water tank", "obj.solarPanel": "Solar panels",
     "obj.gate": "Gate", "obj.wallSegment": "Compound wall, 3 m",
     "obj.personStanding": "Person standing", "obj.personWalking": "Person walking", "obj.coupleWalking": "Couple walking", "obj.familyGroup": "Family", "obj.childPlaying": "Child playing", "obj.elderWithStick": "Elder with walking stick", "obj.personSeated": "Person seated",
+    "obj.sofaCharcoal": "Charcoal leather sofa", "obj.sofaAnthracite": "Dark grey fabric sofa", "obj.sofaMustard": "Mustard sofa", "obj.armchairLeather": "Leather swivel chair", "obj.monsteraReal": "Monstera in terracotta pot", "obj.snakePlantReal": "Snake plant in stone pot", "obj.bedUpholstered": "Upholstered king bed", "obj.bedPlatform": "Wooden platform bed", "obj.diyaStand": "Brass diya stand",
   },
   hi: {
     "cat.all": "सभी", "cat.living": "लिविंग", "cat.bedroom": "बेडरूम", "cat.kitchen": "किचन और डाइनिंग", "cat.decor": "पूजा और सजावट",
@@ -43,6 +44,7 @@ export const sceneLibrary: NsDict = {
     "obj.lawnLamp": "लॉन लैंप", "obj.bollard": "बोलार्ड लाइट", "obj.waterTank": "पानी की टंकी", "obj.solarPanel": "सोलर पैनल",
     "obj.gate": "गेट", "obj.wallSegment": "बाउंड्री वॉल, 3 मी",
     "obj.personStanding": "खड़ा व्यक्ति", "obj.personWalking": "चलता व्यक्ति", "obj.coupleWalking": "टहलता जोड़ा", "obj.familyGroup": "परिवार", "obj.childPlaying": "खेलता बच्चा", "obj.elderWithStick": "छड़ी के साथ बुज़ुर्ग", "obj.personSeated": "बैठा व्यक्ति",
+    "obj.sofaCharcoal": "चारकोल लेदर सोफ़ा", "obj.sofaAnthracite": "गहरा ग्रे फ़ैब्रिक सोफ़ा", "obj.sofaMustard": "सरसों रंग का सोफ़ा", "obj.armchairLeather": "लेदर स्विवल कुर्सी", "obj.monsteraReal": "टेराकोटा गमले में मॉन्स्टेरा", "obj.snakePlantReal": "पत्थर के गमले में स्नेक प्लांट", "obj.bedUpholstered": "गद्देदार किंग बेड", "obj.bedPlatform": "लकड़ी का प्लेटफ़ॉर्म बेड", "obj.diyaStand": "पीतल का दीप स्तंभ",
   },
   te: {
     "cat.all": "అన్నీ", "cat.living": "లివింగ్", "cat.bedroom": "బెడ్‌రూమ్", "cat.kitchen": "వంటగది & డైనింగ్", "cat.decor": "పూజ & అలంకరణ",
@@ -64,5 +66,6 @@ export const sceneLibrary: NsDict = {
     "obj.lawnLamp": "లాన్ ల్యాంప్", "obj.bollard": "బొల్లార్డ్ లైట్", "obj.waterTank": "నీళ్ల ట్యాంక్", "obj.solarPanel": "సోలార్ ప్యానెల్స్",
     "obj.gate": "గేటు", "obj.wallSegment": "ప్రహరీ గోడ, 3 మీ",
     "obj.personStanding": "నిలబడిన వ్యక్తి", "obj.personWalking": "నడుస్తున్న వ్యక్తి", "obj.coupleWalking": "నడుస్తున్న జంట", "obj.familyGroup": "కుటుంబం", "obj.childPlaying": "ఆడుకుంటున్న పిల్లవాడు", "obj.elderWithStick": "కర్రతో పెద్దాయన", "obj.personSeated": "కూర్చున్న వ్యక్తి",
+    "obj.sofaCharcoal": "చార్‌కోల్ లెదర్ సోఫా", "obj.sofaAnthracite": "ముదురు బూడిద ఫ్యాబ్రిక్ సోఫా", "obj.sofaMustard": "ఆవ పసుపు సోఫా", "obj.armchairLeather": "లెదర్ స్వివెల్ కుర్చీ", "obj.monsteraReal": "మట్టి కుండీలో మాన్‌స్టెరా", "obj.snakePlantReal": "రాతి కుండీలో స్నేక్ ప్లాంట్", "obj.bedUpholstered": "కుషన్ కింగ్ బెడ్", "obj.bedPlatform": "చెక్క ప్లాట్‌ఫామ్ మంచం", "obj.diyaStand": "ఇత్తడి దీపపు స్తంభం",
   },
 };

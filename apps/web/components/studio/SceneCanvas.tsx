@@ -1,5 +1,5 @@
 "use client";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Grid, OrbitControls, TransformControls } from "@react-three/drei";
@@ -7,6 +7,7 @@ import type { Unit } from "@/lib/mock";
 import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
 import { buildTemplate } from "@/lib/scene/build";
 import { libById } from "@/lib/scene/library";
+import { glbVersion, onGlbChange, whenGlbReady } from "@/lib/scene/models/glb";
 import { flatGeom, northAngle, plotGeom, sceneInfo } from "@/lib/scene/templates";
 import type { Envelope } from "@/lib/scene/bylaws";
 import type { WalkStop } from "@/lib/scene/fit";
@@ -290,6 +291,8 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
       renderHD: async (req) => {
         const cam = camera as THREE.PerspectiveCamera;
         const c = controls as unknown as OrbitLike | null;
+        // stills never show a stand-in: wait for photo-real models still loading (bounded)
+        await whenGlbReady(15000);
         setHd(true);
         setWind(false);
         // wait for the HD composer to mount (Lite has none) and settle
@@ -581,12 +584,42 @@ function ShadowBake({ lite, deps }: { lite: boolean; deps: string }) {
   return null;
 }
 
+/**
+ * Photo-real library models arrive after the first frame (lib/scene/models/glb.ts swaps the stand-in in
+ * place): draw a new frame and re-bake shadows (Lite bakes them once) so they appear without interaction.
+ */
+function GlbRefresh() {
+  const { gl, invalidate } = useThree();
+  useEffect(() => onGlbChange(() => {
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+    setTimeout(() => { gl.shadowMap.needsUpdate = true; invalidate(); }, 300);
+  }), [gl, invalidate]);
+  return null;
+}
+
 const DEV = process.env.NODE_ENV !== "production";
 /** main camera also sees the sky layer; renderer gets tone mapping + texture anisotropy; dev stats on window (dev builds only) */
 function Setup() {
   const { camera, gl, scene } = useThree();
   const n = useRef(0);
-  useEffect(() => { if (DEV) (window as unknown as { __maplyScene?: THREE.Scene }).__maplyScene = scene; }, [scene]);
+  const { controls, invalidate } = useThree();
+  useEffect(() => {
+    if (!DEV) return;
+    const w = window as unknown as { __maplyScene?: THREE.Scene; __maplyCam?: object };
+    w.__maplyScene = scene;
+    // review renders: place the camera precisely (pos, look-at)
+    w.__maplyCam = {
+      set: (pos: [number, number, number], look: [number, number, number], fov?: number) => {
+        const cam = camera as THREE.PerspectiveCamera;
+        const c = controls as unknown as OrbitLike | null;
+        cam.position.set(...pos);
+        if (fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+        if (c) { c.target.set(...look); c.update(); } else cam.lookAt(...look);
+        invalidate();
+      },
+    };
+  }, [scene, camera, controls, invalidate]);
   useFrame(() => gl.info.reset(), -10);
   useFrame(() => {
     if (!DEV || ++n.current % 30 !== 1) return;
@@ -656,7 +689,9 @@ export default function SceneCanvas(p: Props) {
   const continuous = p.recording || p.cam.preset === "orbit";
   const clean = p.recording || hd;
   const contactSize = unit.kind === "plot" ? Math.max(plotGeom(unit).W, plotGeom(unit).D) + 2 : Math.max(info.bounds.w, info.bounds.d);
-  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}`, [doc.template, doc.objects, p.dollhouse, doc.finish]);
+  // contact shadows are baked once per layout: re-bake when a photo-real model replaces its stand-in
+  const glbV = useSyncExternalStore(onGlbChange, glbVersion, () => 0);
+  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}|${glbV}`, [doc.template, doc.objects, p.dollhouse, doc.finish, glbV]);
   const initial = useMemo(() => shotOf("iso", framing, 1.4), [framing]);
 
   return (
@@ -671,6 +706,7 @@ export default function SceneCanvas(p: Props) {
       style={{ touchAction: "none" }}
     >
       <Setup />
+      <GlbRefresh />
       <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} lamps={framing.lamps} />
       <Template unit={unit} doc={doc} dollhouse={p.dollhouse} onFraming={onFraming} />
       {doc.objects.map((o) => (

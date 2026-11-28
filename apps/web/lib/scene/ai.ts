@@ -27,6 +27,16 @@ const KINDS: [string, string[]][] = [
   ["personSeated", ["sitting", "seated", "बैठा", "बैठे", "కూర్చున్న"]],
   ["personWalking", ["walking", "pedestrian", "चलता", "चलते", "నడుస్తున్న"]],
   ["personStanding", ["people", "person", "persons", "human figure", "scale figure", "लोग", "व्यक्ति", "इंसान", "ప్రజలు", "మనుషులు", "వ్యక్తి", "మనిషి"]],
+  // photo-real models (lib/scene/models/glb.ts): their specific names before the generic sofa / bed / lamp / plant words
+  ["diyaStand", ["diya", "deepam", "vilakku", "oil lamp", "brass lamp", "pooja lamp", "puja lamp", "lamp stand", "दीया", "दिया", "दीपक", "दीप स्तंभ", "दीपस्तंभ", "దీపపు స్తంభం", "దీప స్తంభం", "కుందె", "ఇత్తడి దీపం", "దీపారాధన"]],
+  ["sofaMustard", ["mustard sofa", "mustard couch", "yellow sofa", "yellow couch", "सरसों के रंग का सोफ़ा", "पीला सोफ़ा", "पीला सोफा", "पीले रंग का सोफ़ा", "పసుపు సోఫా", "పసుపు రంగు సోఫా"]],
+  ["sofaCharcoal", ["charcoal sofa", "leather sofa", "grey leather sofa", "चारकोल सोफ़ा", "चारकोल सोफा", "लेदर सोफ़ा", "लेदर सोफा", "చార్‌కోల్ సోఫా", "లెదర్ సోఫా", "తోలు సోఫా"]],
+  ["sofaAnthracite", ["anthracite", "dark grey sofa", "dark gray sofa", "dark sofa", "minimal sofa", "गहरा ग्रे सोफ़ा", "गहरे रंग का सोफ़ा", "ముదురు బూడిద సోఫా", "ముదురు రంగు సోఫా"]],
+  ["armchairLeather", ["swivel armchair", "leather armchair", "lounge chair", "brown armchair", "लेदर आरामकुर्सी", "घूमने वाली आरामकुर्सी", "లెదర్ ఆర్మ్‌చైర్", "తోలు కుర్చీ"]],
+  ["bedUpholstered", ["upholstered bed", "grey bed", "gray bed", "cushioned bed", "गद्देदार बेड", "ग्रे बेड", "కుషన్ బెడ్", "బూడిద రంగు బెడ్"]],
+  ["bedPlatform", ["platform bed", "wooden bed", "wood bed", "लकड़ी का बेड", "लकड़ी का पलंग", "చెక్క మంచం", "చెక్క బెడ్"]],
+  ["monsteraReal", ["monstera in a terracotta pot", "terracotta monstera", "real monstera", "मिट्टी के गमले में मॉन्स्टेरा", "మట్టి కుండీలో మాన్‌స్టెరా"]],
+  ["snakePlantReal", ["snake plant in a stone pot", "real snake plant", "पत्थर के गमले में स्नेक प्लांट", "రాతి కుండీలో స్నేక్ ప్లాంట్"]],
   ["lawnLamp", ["lawn lamp", "garden light", "garden lamp", "post light", "लॉन लैंप", "गार्डन लाइट", "గార్డెన్ లైట్", "లాన్ ల్యాంప్"]],
   ["bollard", ["bollard", "pathway light", "बोलार्ड", "బొల్లార్డ్"]],
   ["lampPost", ["lamp post", "street light", "streetlight", "स्ट्रीट लाइट", "వీధి దీపం"]],
@@ -149,9 +159,13 @@ export function parseCommand(text: string): SceneOp[] {
     const anchor = anchorHit?.[0];
     let rest = c;
     if (anchorHit) for (const w of anchorHit[1]) rest = rest.split(w).join(" ");
-    const kind = KINDS.find(([, w]) => has(rest, w))?.[0] ?? KINDS.find(([, w]) => has(c, w))?.[0];
-    if (!kind) continue;
-    if (color) {
+    const hit = KINDS.find(([, w]) => has(rest, w)) ?? KINDS.find(([, w]) => has(c, w));
+    if (!hit) continue;
+    const kind = hit[0];
+    // "add a yellow sofa" / "a charcoal sofa" name an item (the colour is part of its name), not a recolour
+    const named = hit[1].find((w) => c.includes(w)) ?? "";
+    const colourIsName = !!color && color[2].some((w) => named.includes(w));
+    if (color && !colourIsName) {
       ops.push({ op: "setColor", kind, color: color[1], name: color[0] });
     } else if (has(c, REMOVE)) {
       ops.push({ op: "remove", kind, count: has(c, ALL) ? "all" : count(rest) });

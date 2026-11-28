@@ -10,7 +10,8 @@
  * Production: Claude only emits JSON ops that reference these ids; it never generates geometry.
  */
 import * as THREE from "three";
-import { baked } from "@/lib/scene/models/kit";
+import { baked, latheGeo, M, put } from "@/lib/scene/models/kit";
+import { fitProxy, glbObject, type GlbSpec } from "@/lib/scene/models/glb";
 import * as living from "@/lib/scene/models/living";
 import * as bedroom from "@/lib/scene/models/bedroom";
 import * as kitchen from "@/lib/scene/models/kitchen";
@@ -36,6 +37,8 @@ export interface LibItem {
   outdoor?: boolean;
   /** extra search words (English); localised names come from the dict */
   tags?: string[];
+  /** set for photo-real GLB assets (public/models/meshy): build() shows a stand-in until the file has loaded */
+  glb?: GlbSpec;
   build: (color: string) => THREE.Group;
 }
 
@@ -53,6 +56,38 @@ function item(id: string, category: LibCategory, icon: LibIcon, color: string, s
 }
 const OUT = { outdoor: true };
 
+/**
+ * Photo-real CC0 model (public/models/meshy, manifest.json). `size` comes from the asset; the stand-in
+ * while it loads (or if it cannot load) is the closest procedural item, fitted to the same footprint.
+ * Material tuning: see GlbTune in lib/scene/models/glb.ts and the manifest notes.
+ */
+function model(id: string, category: LibCategory, icon: LibIcon, color: string, spec: GlbSpec, standIn: [string, string] | (() => THREE.Object3D), extra: Partial<LibItem> = {}): LibItem {
+  return {
+    id, category, icon, color, size: spec.size, glb: spec, ...extra,
+    build: (c: string) => {
+      const col = (c || color).toUpperCase();
+      const tint = col === color.toUpperCase() ? null : col;
+      const g = glbObject(spec, tint, () => {
+        if (typeof standIn === "function") return standIn();
+        const it = BY_ID.get(standIn[0]);
+        return it ? fitProxy(it.build(tint ?? standIn[1]), it.size, spec.size) : new THREE.Group();
+      });
+      g.userData.libId = id;
+      return g;
+    },
+  };
+}
+const MESHY = (file: string, size: [number, number, number], tune: GlbSpec["tune"]): GlbSpec => ({ file, size, tune });
+
+/** brass standing lamp (kuthu vilakku) silhouette: stand-in for the diya stand model */
+function vilakkuStandIn() {
+  return baked("vilakkuStandIn", () => {
+    const g = new THREE.Group();
+    put(g, latheGeo("vilakku", [[0, 0], [0.2, 0], [0.2, 0.03], [0.07, 0.08], [0.03, 0.14], [0.025, 0.8], [0.06, 0.84], [0.17, 0.88], [0.16, 0.92], [0.03, 0.9], [0.02, 1.0], [0.04, 1.05], [0, 1.05]], 32), M("brass"), [0, 0, 0]);
+    return g;
+  });
+}
+
 export const LIBRARY: LibItem[] = [
   /* ---------- Living ---------- */
   item("sofa3", "living", "sofa", "#9C9A96", [2.2, 0.95, 0.86], living.sofa3, { tags: ["couch", "three seater"] }),
@@ -66,6 +101,10 @@ export const LIBRARY: LibItem[] = [
   item("rug", "living", "rug", "#C9B9A0", [2.4, 1.7, 0.02], living.rug, { tags: ["carpet", "dhurrie"] }),
   item("floorLamp", "living", "lamp", "#CDBFA8", [0.46, 0.46, 1.62], living.floorLamp),
   item("bookshelf", "living", "shelf", "#C9A77C", [1.0, 0.35, 1.9], living.bookshelf, { tags: ["books", "shelves"] }),
+  model("sofaCharcoal", "living", "sofa", "#4E4D4C", MESHY("sofa-charcoal.glb", [1.85, 0.94, 0.88], { rough: 0.6, flatten: 0.72, clip: 1.7, tintable: true }), ["sofa3", "#4E4D4C"], { tags: ["couch", "leather sofa", "two seater", "charcoal", "grey"] }),
+  model("sofaAnthracite", "living", "sofa", "#3C3D3F", MESHY("sofa-anthracite.glb", [2.0, 0.8, 0.89], { rough: 0.92, flatten: 0.62, clip: 1.6, sheen: "#5E6064", sheenRough: 0.55, tintable: true }), ["sofa3", "#3C3D3F"], { tags: ["couch", "fabric sofa", "dark grey", "minimal"] }),
+  model("sofaMustard", "living", "sofa", "#C99A3B", MESHY("sofa-mustard.glb", [2.2, 0.9, 0.81], { flatten: 0.85, clip: 1.8, sheen: "#E9C982", sheenRough: 0.6, tintable: true }), ["sofa3", "#C99A3B"], { tags: ["couch", "yellow sofa", "fabric sofa", "mustard"] }),
+  model("armchairLeather", "living", "chair", "#7A4E33", MESHY("armchair-leather-swivel.glb", [0.88, 0.88, 0.77], { flatten: 0.85, clip: 1.9, tintable: true }), ["armchair", "#7A4E33"], { tags: ["leather", "lounge chair", "swivel chair", "brown"] }),
   /* ---------- Bedroom ---------- */
   item("bedKing", "bedroom", "bed", "#9C9A96", [1.95, 2.15, 1.15], bedroom.bedKing, { tags: ["double bed", "king size"] }),
   item("bedQueen", "bedroom", "bed", "#8A5A33", [1.66, 2.12, 1.05], bedroom.bedQueen, { tags: ["double bed", "queen size"] }),
@@ -78,6 +117,8 @@ export const LIBRARY: LibItem[] = [
   item("studySet", "bedroom", "desk", "#C9A77C", [1.2, 1.2, 1.15], bedroom.studySet, { tags: ["desk and chair", "work from home"] }),
   item("chair", "bedroom", "chair", "#3A3A3C", [0.48, 0.5, 0.9], bedroom.chair),
   item("officeChair", "bedroom", "chair", "#3A3A3C", [0.62, 0.62, 1.15], bedroom.officeChair, { tags: ["desk chair", "swivel"] }),
+  model("bedUpholstered", "bedroom", "bed", "#9C9A96", MESHY("bed-upholstered-grey.glb", [1.85, 2.1, 0.89], { rough: 0.92, flatten: 0.75, clip: 1.6, sheen: "#C8C6C2", sheenRough: 0.7, tintable: true }), ["bedKing", "#9C9A96"], { tags: ["double bed", "king size", "upholstered bed", "grey"] }),
+  model("bedPlatform", "bedroom", "bed", "#B48E66", MESHY("bed-wooden-platform.glb", [1.63, 2.1, 0.93], { flatten: 0.9 }), ["bedQueen", "#B48E66"], { tags: ["double bed", "queen size", "wooden bed", "platform bed"] }),
   /* ---------- Kitchen & dining ---------- */
   item("kitchenCounter", "kitchen", "counter", "#A9B49A", [2.43, 0.62, 2.22], kitchen.kitchenCounter, { tags: ["modular kitchen", "sink", "hob"] }),
   item("fridge", "kitchen", "fridge", "#B8BABC", [0.7, 0.7, 1.8], kitchen.fridge, { tags: ["refrigerator"] }),
@@ -87,11 +128,14 @@ export const LIBRARY: LibItem[] = [
   item("poojaUnit", "decor", "pooja", "#8A5A33", [0.94, 0.48, 1.98], decor.poojaUnit, { tags: ["mandir", "temple"] }),
   item("wallArt", "decor", "frame", "#A9B49A", [0.9, 0.04, 1.6], decor.wallArt, { tags: ["painting", "frame"] }),
   item("curtain", "decor", "curtain", "#CDBFA8", [1.75, 0.12, 2.5], decor.curtain, { tags: ["drapes"] }),
+  model("diyaStand", "decor", "lamp", "#B08D57", MESHY("lamp-brass-diya-stand.glb", [0.56, 0.61, 1.05], { rough: 0.38 }), vilakkuStandIn, { tags: ["diya", "deepam", "vilakku", "brass lamp", "oil lamp", "pooja lamp"] }),
   /* ---------- Plants & trees ---------- */
   item("plantPot", "plants", "plant", "#B8664A", [0.6, 0.6, 1.05], living.plantPot, { tags: ["ficus", "indoor plant"] }),
   item("monstera", "plants", "plant", "#3E6B3A", [1.0, 1.0, 1.2], plants.monstera, { tags: ["indoor plant", "swiss cheese"] }),
   item("snakePlant", "plants", "plant", "#3E6B3A", [0.45, 0.45, 0.95], plants.snakePlant, { tags: ["sansevieria", "indoor plant"] }),
   item("arecaPalm", "plants", "palm", "#6F9150", [1.4, 1.4, 1.75], plants.arecaPalm, { tags: ["indoor palm"] }),
+  model("monsteraReal", "plants", "plant", "#3E6B3A", MESHY("plant-monstera.glb", [0.92, 0.24, 1.0], { rough: 0.62 }), ["monstera", "#3E6B3A"], { tags: ["indoor plant", "swiss cheese", "terracotta pot", "monstera"] }),
+  model("snakePlantReal", "plants", "plant", "#4F6B3A", MESHY("plant-snake.glb", [0.49, 0.45, 0.9], {}), ["snakePlant", "#3E6B3A"], { tags: ["sansevieria", "indoor plant", "stone pot", "snake plant"] }),
   item("tulsiKota", "plants", "pooja", "#E6E0D6", [0.62, 0.62, 1.35], plants.tulsiKota, { ...OUT, tags: ["tulsi", "holy basil", "brindavan"] }),
   item("neem", "plants", "tree", "#4F7A3A", [4.6, 4.6, 6.8], trees.neemTree, { ...OUT, tags: ["tree", "shade tree"] }),
   item("palm", "plants", "palm", "#6F9150", [4.5, 4.5, 7.6], trees.coconutPalm, { ...OUT, tags: ["coconut", "tree"] }),

@@ -27,12 +27,15 @@ const KINDS: [string, string[]][] = [
   ["personSeated", ["sitting", "seated", "बैठा", "बैठे", "కూర్చున్న"]],
   ["personWalking", ["walking", "pedestrian", "चलता", "चलते", "నడుస్తున్న"]],
   ["personStanding", ["people", "person", "persons", "human figure", "scale figure", "लोग", "व्यक्ति", "इंसान", "ప్రజలు", "మనుషులు", "వ్యక్తి", "మనిషి"]],
-  // photo-real models (lib/scene/models/glb.ts): their specific names before the generic sofa / bed / lamp / plant words
-  ["diyaStand", ["diya", "deepam", "vilakku", "oil lamp", "brass lamp", "pooja lamp", "puja lamp", "lamp stand", "kuthuvilakku", "samai", "diya stand", "दीया", "दिया", "दीपक", "दीप स्तंभ", "दीपस्तंभ", "దీపపు స్తంభం", "దీప స్తంభం", "కుందె", "ఇత్తడి దీపం", "దీపారాధన", "సెమ్మె"]],
+  // photo-real models (lib/scene/models/glb.ts): their specific names before the generic sofa / bed / lamp / plant words.
+  // Hindi: never the bare "दिया": it is also the verb "gave / did" ("सोफ़ा हटा दिया जाए", "कुर्सी जोड़ दिया जाए",
+  // "बेड को बालकनी के पास खिसका दिया जाए", "एक पौधा लगा दिया जाए" must stay about the sofa, chair, bed and plant)
+  ["diyaStand", ["diya", "deepam", "vilakku", "oil lamp", "brass lamp", "pooja lamp", "puja lamp", "lamp stand", "kuthuvilakku", "samai", "diya stand", "दीया", "दीपक", "पीतल का दिया", "पीतल के दिये", "दिया स्टैंड", "दिये का स्टैंड", "दीप स्तंभ", "दीपस्तंभ", "దీపపు స్తంభం", "దీప స్తంభం", "కుందె", "ఇత్తడి దీపం", "దీపారాధన", "సెమ్మె"]],
   ["sofaMustard", ["mustard sofa", "mustard couch", "yellow sofa", "yellow couch", "ochre sofa", "सरसों के रंग का सोफ़ा", "पीला सोफ़ा", "पीला सोफा", "पीले रंग का सोफ़ा", "పసుపు సోఫా", "పసుపు రంగు సోఫా"]],
   ["sofaCharcoal", ["charcoal sofa", "leather sofa", "grey leather sofa", "चारकोल सोफ़ा", "चारकोल सोफा", "लेदर सोफ़ा", "लेदर सोफा", "చార్‌కోల్ సోఫా", "లెదర్ సోఫా", "తోలు సోఫా"]],
   ["sofaAnthracite", ["anthracite", "dark grey sofa", "dark gray sofa", "dark sofa", "minimal sofa", "गहरा ग्रे सोफ़ा", "गहरे रंग का सोफ़ा", "ముదురు బూడిద సోఫా", "ముదురు రంగు సోఫా"]],
-  ["armchairLeather", ["swivel armchair", "swivel chair", "leather armchair", "lounge chair", "brown armchair", "लेदर आरामकुर्सी", "घूमने वाली आरामकुर्सी", "లెదర్ ఆర్మ్‌చైర్", "తోలు కుర్చీ"]],
+  // "swivel chair" alone stays the office chair (below)
+  ["armchairLeather", ["swivel armchair", "leather swivel chair", "swivel lounge chair", "leather armchair", "lounge chair", "brown armchair", "लेदर आरामकुर्सी", "घूमने वाली आरामकुर्सी", "లెదర్ ఆర్మ్‌చైర్", "తోలు కుర్చీ"]],
   ["bedUpholstered", ["upholstered bed", "grey bed", "gray bed", "cushioned bed", "गद्देदार बेड", "ग्रे बेड", "కుషన్ బెడ్", "బూడిద రంగు బెడ్"]],
   ["bedPlatform", ["platform bed", "wooden bed", "wood bed", "लकड़ी का बेड", "लकड़ी का पलंग", "చెక్క మంచం", "చెక్క బెడ్"]],
   ["monsteraReal", ["monstera in a terracotta pot", "terracotta monstera", "real monstera", "मिट्टी के गमले में मॉन्स्टेरा", "మట్టి కుండీలో మాన్‌స్టెరా"]],
@@ -133,7 +136,7 @@ const NUMS: [number, string[]][] = [
 
 const REMOVE = ["remove", "delete", "take out", "get rid", "हटाओ", "हटा", "हटाएं", "निकालो", "తీసేయ్", "తొలగించు", "తీసివేయి"];
 const ADD = ["add", "place", "put a", "put an", "put some", "insert", "जोड़ो", "जोड़ें", "जोड़", "लगाओ", "लगाएं", "रखो", "జోడించు", "జోడించండి", "పెట్టు", "పెట్టండి", "ఉంచు", "ఉంచండి"];
-const MOVE = ["move", "shift", "put the", "खिसकाओ", "ले जाओ", "జరుపు", "తరలించు"];
+const MOVE = ["move", "shift", "put the", "खिसका", "ले जाओ", "शिफ्ट", "జరుపు", "తరలించు"];
 const ALL = ["all", "सब", "सारे", "అన్ని"];
 
 function count(t: string): number {

@@ -5,39 +5,10 @@
  * Positions are per floor-plan type (FIXTURES); kitchens and baths are generated (kitchen.ts, bath.ts).
  */
 import * as THREE from "three";
-import type { FloorPlan } from "@/lib/floorplans";
 import type { Finish } from "@/lib/scene/interior/batch";
-import { CEIL, type Side } from "@/lib/scene/interior/plan";
+import { CEIL } from "@/lib/scene/interior/plan";
 import { edge, roomById, wallFrame, wpos, type Ctx, type WallFrame } from "@/lib/scene/interior/kit";
-
-type FixtureType = "tv" | "wardrobe" | "headboard" | "study" | "pooja" | "console";
-interface Fixture { type: FixtureType; room: string; side: Side; u0: number; u1: number }
-
-/** built-in positions per plan (plan metres along the wall) */
-export const FIXTURES: Partial<Record<FloorPlan["type"], Fixture[]>> = {
-  "3BHK": [
-    { type: "tv", room: "liv", side: "bottom", u0: 2.92, u1: 4.66 },
-    { type: "wardrobe", room: "bd1", side: "right", u0: 7.2, u1: 9.6 },
-    { type: "headboard", room: "bd1", side: "left", u0: 7.0, u1: 9.7 },
-    { type: "wardrobe", room: "bd2", side: "left", u0: 6.2, u1: 8.0 },
-    { type: "headboard", room: "bd2", side: "right", u0: 7.15, u1: 9.65 },
-    { type: "study", room: "bd2", side: "bottom", u0: 6.25, u1: 7.5 },
-    { type: "wardrobe", room: "bd3", side: "right", u0: 6.3, u1: 8.1 },
-    { type: "headboard", room: "bd3", side: "left", u0: 8.1, u1: 9.4 },
-    { type: "study", room: "bd3", side: "bottom", u0: 11.05, u1: 12.3 },
-    { type: "pooja", room: "pja", side: "bottom", u0: 11.2, u1: 12.2 },
-    { type: "console", room: "fyr", side: "top", u0: 6.5, u1: 8.3 },
-  ],
-  "2BHK": [
-    { type: "tv", room: "liv", side: "bottom", u0: 2.92, u1: 4.66 },
-    { type: "wardrobe", room: "bd1", side: "right", u0: 6.9, u1: 9.3 },
-    { type: "headboard", room: "bd1", side: "left", u0: 6.7, u1: 9.3 },
-    { type: "wardrobe", room: "bd2", side: "left", u0: 6.2, u1: 8.35 },
-    { type: "headboard", room: "bd2", side: "right", u0: 6.75, u1: 9.15 },
-    { type: "study", room: "bd2", side: "bottom", u0: 6.3, u1: 7.5 },
-    { type: "pooja", room: "din", side: "bottom", u0: 8.65, u1: 9.55 },
-  ],
-};
+import { FIXTURES } from "@/lib/scene/interior/fixtures";
 
 const KICK: Finish = { id: "paint.charcoal" };
 const LED: Finish = { id: "led.warm" };
@@ -58,7 +29,7 @@ export function buildFixtures(c: Ctx) {
     if (fx.type === "pooja") pooja(c, f, fx.u0, fx.u1);
     if (fx.type === "tv") tvWall(c, f, fx.u0, fx.u1);
     else if (fx.type === "wardrobe") wardrobe(c, f, fx.u0, fx.u1);
-    else if (fx.type === "headboard") headboard(c, f, fx.u0, fx.u1);
+    else if (fx.type === "headboard") headboard(c, f, fx.u0, fx.u1, fx.room === "bd1" && c.s.masterHeadboard === "ledge");
     else if (fx.type === "study") study(c, f, fx.u0, fx.u1);
     else if (fx.type === "console") consoleUnit(c, f, fx.u0, fx.u1);
   }
@@ -126,13 +97,16 @@ function wardrobe(c: Ctx, f: WallFrame, u0: number, u1: number) {
 }
 
 /* ---------------- headboard wall ---------------- */
-function headboard(c: Ctx, f: WallFrame, u0: number, u1: number) {
+function headboard(c: Ctx, f: WallFrame, u0: number, u1: number, ledgeOnly = false) {
   const s = c.s;
   const L = u1 - u0, n = Math.max(3, Math.round(L / 0.32)), w = L / n;
-  f.rect(u0, u1, 0, 0.012, 0.1, 1.32, s.joinery);
-  for (let i = 0; i < n; i++) {
-    const a = u0 + i * w + 0.006, b = u0 + (i + 1) * w - 0.006;
-    f.rect(a, b, 0.012, 0.06, 0.16, 1.26, s.headboard, { round: 0.025 });
+  // ledgeOnly: the bed has its own headboard, so no second (upholstered) one behind it
+  if (!ledgeOnly) {
+    f.rect(u0, u1, 0, 0.012, 0.1, 1.32, s.joinery);
+    for (let i = 0; i < n; i++) {
+      const a = u0 + i * w + 0.006, b = u0 + (i + 1) * w - 0.006;
+      f.rect(a, b, 0.012, 0.06, 0.16, 1.26, s.headboard, { round: 0.025 });
+    }
   }
   f.rect(u0, u1, 0, 0.07, 1.32, 1.35, s.joinery, { round: 0.004 });
   // wall sconces either side (Walk)

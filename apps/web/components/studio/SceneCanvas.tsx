@@ -99,7 +99,11 @@ function CameraRig({ cam, framing, walkAt, userMoved }: { cam: Props["cam"]; fra
   const anim = useRef<{ to: THREE.Vector3; look: THREE.Vector3; fov: number; t: number } | null>(null);
   const aspect = size.width / Math.max(1, size.height);
   useEffect(() => {
-    if (cam.preset === "walk" && walkAt) {
+    if (cam.preset === "walk" && walkAt?.eye && walkAt.heading) {
+      // designed view (bedrooms): stand at the eye point and face the heading, from wherever the walk came
+      const [ex, ez] = walkAt.eye, [hx, hz] = walkAt.heading;
+      anim.current = { to: new THREE.Vector3(ex, EYE, ez), look: new THREE.Vector3(ex + hx * 0.3, EYE - 0.05, ez + hz * 0.3), fov: WALK_FOV, t: 0 };
+    } else if (cam.preset === "walk" && walkAt) {
       const look = new THREE.Vector3(walkAt.x, EYE - 0.05, walkAt.z);
       // keep the heading of the move; coming down from the overview, face the stop's own heading
       // (the walk start looks into the living / dining area) or else the balcony side (+Z)

@@ -6,7 +6,6 @@ import type { CanvasApi, Framing } from "@/components/studio/SceneCanvas";
 import ViewerStage from "./ViewerStage";
 import { TourLayer, type TourBus } from "./TourLayer";
 import v from "./viewer.module.css";
-import { whenGlbReady } from "@/lib/scene/models/glb";
 
 const NO_WALK = { stops: [], at: null, labelOf: () => "", onGo: () => {} };
 
@@ -23,12 +22,13 @@ export default function LivePreview({ unit, doc, hour, month, onShown, onStill, 
     if (n < 3 || done.current) return;
     done.current = true;
     onShown();
-    // grab a still once the shadows have baked (used while scrolled away and on the next visit)
-    // the still waits for photo-real library models (bounded) so it never keeps a stand-in
-    setTimeout(() => void whenGlbReady(8000).then(() => setTimeout(() => {
+    // grab a still once the shadows have baked (used while scrolled away and on the next visit). The preview is
+    // Lite: it shows the procedural stand-ins and loads no models, so nothing else is waited for (in particular
+    // not the library thumbnails' models)
+    setTimeout(() => {
       const c = apiRef.current?.capture();
       try { if (c) onStill(c.toDataURL("image/jpeg", 0.84)); } catch { /* tainted / lost context */ }
-    }, 400)), stopAfterStill ? 600 : 1500);
+    }, (stopAfterStill ? 600 : 1500) + 400);
   };
   const isReal = (f: Framing) => (unit.kind === "flat" ? f.subject.h < 2 : Array.isArray(f.lamps));
   const overlay = <TourLayer framing={framing} preset="iso" camN={0} intro={false} introSec={0} pins={[]} showPins={false} glideReq={null} bus={bus} onPin={() => {}} />;

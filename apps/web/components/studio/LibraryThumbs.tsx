@@ -4,15 +4,20 @@
  * (neutral tone mapping, soft key light, image-based fill, contact shadow) on a transparent background,
  * cached as a small data URL (memory + localStorage, versioned) and shown in the Library grid. SVG glyphs
  * stay as the fallback while thumbnails are generated (one per idle slice, requested tiles first).
+ * Items with a detailed GLB model wait for it (fetched once, shared with the canvas), and only when their tile is
+ * on screen (showGlbTile, from the Library panel): opening the Studio never downloads models the scene does not
+ * use just for thumbnails, and once rendered the tile is cached like the others. On the Lite tier those
+ * tiles show the procedural stand-in that Lite places (own cache key, nothing is fetched). If a model fails
+ * to load, its tile shows the stand-in for this session only (not persisted), so it is retried next visit.
  */
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { LIBRARY, libById } from "@/lib/scene/library";
 import { setWind, windOn } from "@/lib/scene/vegetation/wind";
 import { glbLoaded, preloadGlb } from "@/lib/scene/models/glb";
 
-const VERSION = "lt3";
+const VERSION = "lt5";
 const STORE_KEY = `maply.libthumbs.${VERSION}`;
 const PX = 168;
 
@@ -20,8 +25,20 @@ const cache = new Map<string, string>();
 const listeners = new Set<() => void>();
 let version = 0;
 let loaded = false;
+/** cache keys: the item id, or `<id>~p` for a GLB item's procedural stand-in (Lite) */
 const queue: string[] = [];
+/** tiles rendered from a stand-in because the model failed: memory only, never persisted */
+const volatile = new Set<string>();
 let busy = false;
+const PROC = "~p";
+const keyOf = (id: string, lite: boolean) => (lite && libById(id)?.glb ? id + PROC : id);
+/** GLB items whose tile has been on screen: their model may be fetched for the thumbnail */
+const wantGlb = new Set<string>();
+/** a thumbnail that would need a model download nobody asked for yet */
+const waitsForTile = (k: string) => {
+  const spec = k.endsWith(PROC) ? undefined : libById(k)?.glb;
+  return !!spec && !glbLoaded(spec.file) && !wantGlb.has(k);
+};
 
 interface Rig { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; key: THREE.DirectionalLight; ground: THREE.Mesh; holder: THREE.Group }
 let rig: Rig | null = null;
@@ -43,7 +60,7 @@ function load() {
   } catch { /* private mode / quota: memory cache only */ }
 }
 function persist() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries(cache))); } catch { /* quota: keep in memory */ }
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(Object.fromEntries([...cache].filter(([k]) => !volatile.has(k))))); } catch { /* quota: keep in memory */ }
 }
 
 function makeRig(): Rig | null {
@@ -84,13 +101,14 @@ function makeRig(): Rig | null {
   }
 }
 
-function renderThumb(id: string): string | null {
-  const it = libById(id);
+function renderThumb(tile: string): string | null {
+  const proc = tile.endsWith(PROC);
+  const it = libById(proc ? tile.slice(0, -PROC.length) : tile);
   if (!it) return null;
   if (!rig) rig = makeRig();
   if (!rig) return null;
   const { renderer, scene, cam, key, ground, holder } = rig;
-  const obj = it.build(it.color);
+  const obj = it.build(it.color, { glb: !proc });
   holder.clear();
   holder.add(obj);
   holder.updateMatrixWorld(true);
@@ -135,12 +153,16 @@ function pump() {
   if (cache.has(next)) { pump(); return; }
   busy = true;
   // photo-real models: thumbnail the model itself, not its stand-in (load first, then render)
-  const spec = libById(next)?.glb;
+  const spec = next.endsWith(PROC) ? undefined : libById(next)?.glb;
   if (spec && !glbLoaded(spec.file)) {
     void preloadGlb(spec).then((t) => {
       busy = false;
       if (t) queue.unshift(next);
-      else { const u = renderThumb(next); if (u) { cache.set(next, u); emit(); } }
+      else {
+        // failed: show the stand-in now, but keep it out of storage so the model is tried again next visit
+        const u = renderThumb(next + PROC);
+        if (u) { cache.set(next, u); volatile.add(next); emit(); }
+      }
       pump();
     });
     return;
@@ -160,10 +182,10 @@ function pump() {
 }
 
 /** ask for thumbnails (ids first in the queue) */
-export function requestThumbs(ids: string[]) {
+export function requestThumbs(ids: string[], lite = false) {
   if (typeof window === "undefined") return;
   load();
-  const missing = ids.filter((id) => !cache.has(id));
+  const missing = ids.map((id) => keyOf(id, lite)).filter((k) => !cache.has(k) && !waitsForTile(k));
   if (!missing.length) return;
   for (const id of missing.reverse()) {
     const i = queue.indexOf(id);
@@ -171,20 +193,32 @@ export function requestThumbs(ids: string[]) {
     queue.unshift(id);
   }
   // then everything else, so switching categories is instant later
-  for (const it of LIBRARY) if (!cache.has(it.id) && !queue.includes(it.id)) queue.push(it.id);
+  for (const it of LIBRARY) { const k = keyOf(it.id, lite); if (!cache.has(k) && !queue.includes(k) && !waitsForTile(k)) queue.push(k); }
   if (!busy) { if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; } pump(); }
+}
+
+/** a GLB item's tile is on screen: fetch its model (once, shared with the canvas) and render its thumbnail */
+export function showGlbTile(id: string, lite = false) {
+  if (lite || wantGlb.has(id) || !libById(id)?.glb) return;
+  wantGlb.add(id);
+  requestThumbs([id], lite);
 }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const getSnap = () => version;
 const getServer = () => 0;
 
-/** current thumbnail map (re-renders as thumbnails arrive) */
-export function useLibThumbs(ids: string[]): Map<string, string> {
-  useSyncExternalStore(subscribe, getSnap, getServer);
+/** current thumbnails by item id (re-renders as they arrive); `lite`: GLB items show their stand-in */
+export function useLibThumbs(ids: string[], lite = false): Map<string, string> {
+  const v = useSyncExternalStore(subscribe, getSnap, getServer);
   const key = ids.join(",");
-  useEffect(() => { requestThumbs(key ? key.split(",") : []); }, [key]);
-  return cache;
+  useEffect(() => { requestThumbs(key ? key.split(",") : [], lite); }, [key, lite]);
+  return useMemo(() => {
+    if (v < 0 || !lite) return cache;
+    const out = new Map<string, string>();
+    for (const it of LIBRARY) { const u = cache.get(keyOf(it.id, true)); if (u) out.set(it.id, u); }
+    return out;
+  }, [v, lite]);
 }
 
 /** dev / tests: a thumbnail for one id, synchronously (renders if missing) */

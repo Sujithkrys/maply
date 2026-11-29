@@ -8,7 +8,7 @@
       0.879
     ],
     "tris": 20000,
-    "bytes": 348540,
+    "bytes": 289132,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "sofa",
@@ -17,7 +17,18 @@
     "url": "https://www.meshy.ai/posts/0197d8d7-77f1-7974-a788-ed426b882488",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Grey leather 2-seater on a wood plinth. Base colour carries baked highlights/AO in the tufting. Single material, so the wood base shares the leather roughness (0.55)."
+    "notes": "Grey leather 2-seater on a wood plinth. Base colour carries baked highlights/AO in the tufting. Single material, so the wood base shares the leather roughness (0.55).",
+    "v": "91dbdd301d",
+    "mean": [
+      0.138,
+      0.1144,
+      0.1005
+    ],
+    "hd": {
+      "file": "hd/sofa-charcoal.webp",
+      "bytes": 99706,
+      "v": "a3761743dc"
+    }
   },
   {
     "id": "sofa-anthracite",
@@ -28,7 +39,7 @@
       0.888
     ],
     "tris": 20000,
-    "bytes": 221328,
+    "bytes": 195220,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "sofa",
@@ -37,7 +48,18 @@
     "url": "https://www.meshy.ai/posts/01953c25-44a3-7a68-8b2a-6d6770ddc32e",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Dark minimal sofa. Base colour has strong baked shading (reads almost like leather); roughness set to fabric 0.85."
+    "notes": "Dark minimal sofa. Base colour has strong baked shading (reads almost like leather); roughness set to fabric 0.85.",
+    "v": "44f20f0201",
+    "mean": [
+      0.0367,
+      0.0363,
+      0.0363
+    ],
+    "hd": {
+      "file": "hd/sofa-anthracite.webp",
+      "bytes": 42040,
+      "v": "f67b64ed82"
+    }
   },
   {
     "id": "sofa-mustard",
@@ -48,7 +70,7 @@
       0.805
     ],
     "tris": 21996,
-    "bytes": 429428,
+    "bytes": 327156,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "sofa",
@@ -57,18 +79,29 @@
     "url": "https://www.meshy.ai/posts/019c9ba2-4e38-7e9f-b34a-0558567f2044",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Mustard fabric sofa, black metal legs. Source normal map was perfectly flat (stripped). Roughness remapped to fabric ~0.9; metallic texture kept so the legs stay metal."
+    "notes": "Mustard fabric sofa, black metal legs. Source normal map was perfectly flat (stripped). Roughness remapped to fabric ~0.9; metallic texture kept so the legs stay metal.",
+    "v": "b396c2236a",
+    "mean": [
+      0.1961,
+      0.1326,
+      0.0626
+    ],
+    "hd": {
+      "file": "hd/sofa-mustard.webp",
+      "bytes": 137264,
+      "v": "549972a511"
+    }
   },
   {
     "id": "armchair-leather-swivel",
     "file": "armchair-leather-swivel.glb",
     "size": [
       0.88,
-      0.884,
+      0.883,
       0.771
     ],
-    "tris": 17999,
-    "bytes": 734084,
+    "tris": 11999,
+    "bytes": 372688,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "armchair",
@@ -77,7 +110,18 @@
     "url": "https://www.meshy.ai/posts/019846bd-4bf3-7c27-9f21-d262ce6b12b4",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Brown leather swivel lounge chair, 4-star metal base. Base colour has baked leather sheen. Source roughness was ~0.33 (too glossy); remapped to leather ~0.52; metallic boosted so the star base reads as metal."
+    "notes": "Brown leather swivel lounge chair, 4-star metal base. Base colour has baked leather sheen. Source roughness was ~0.33 (too glossy); remapped to leather ~0.52; metallic boosted so the star base reads as metal.",
+    "v": "162c57784d",
+    "mean": [
+      0.0928,
+      0.0543,
+      0.0435
+    ],
+    "hd": {
+      "file": "hd/armchair-leather-swivel.webp",
+      "bytes": 135812,
+      "v": "5603ee14de"
+    }
   },
   {
     "id": "plant-monstera",
@@ -88,7 +132,7 @@
       1
     ],
     "tris": 10290,
-    "bytes": 608272,
+    "bytes": 297536,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "plant",
@@ -97,7 +141,18 @@
     "url": "https://www.meshy.ai/posts/monstera-plant-01a04eaf-316b-71fd-b163-4235300fcd6b",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Monstera in terracotta pot. The plant is a flat fan (about 0.24 m deep); place it against a wall facing the room. Metallic forced to 0; roughness ~0.65 (leaves 0.6, pot slightly shinier than ideal, single material)."
+    "notes": "Monstera in terracotta pot. The plant is a flat fan (about 0.24 m deep); place it against a wall facing the room. Metallic forced to 0; roughness ~0.65 (leaves 0.6, pot slightly shinier than ideal, single material).",
+    "v": "d62d8ee1c3",
+    "mean": [
+      0.1039,
+      0.148,
+      0.0176
+    ],
+    "hd": {
+      "file": "hd/plant-monstera.webp",
+      "bytes": 173576,
+      "v": "9682d4b0ab"
+    }
   },
   {
     "id": "plant-snake",
@@ -108,7 +163,7 @@
       0.9
     ],
     "tris": 23975,
-    "bytes": 1065028,
+    "bytes": 551336,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "plant",
@@ -117,7 +172,18 @@
     "url": "https://www.meshy.ai/posts/0199ded2-f71c-78b3-93b3-3e2ec19aa44a",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Snake plant in dark stone pot. Metallic forced to 0; roughness kept near source (~0.7)."
+    "notes": "Snake plant in dark stone pot. Metallic forced to 0; roughness kept near source (~0.7).",
+    "v": "3b1cfd3627",
+    "mean": [
+      0.0947,
+      0.0967,
+      0.0325
+    ],
+    "hd": {
+      "file": "hd/plant-snake.webp",
+      "bytes": 260262,
+      "v": "42b7d3e8f8"
+    }
   },
   {
     "id": "bed-upholstered-grey",
@@ -128,7 +194,7 @@
       0.888
     ],
     "tris": 9989,
-    "bytes": 330492,
+    "bytes": 237444,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "bed",
@@ -137,7 +203,18 @@
     "url": "https://www.meshy.ai/posts/01966d1a-4b12-74e1-a494-e35bdd36c8d7",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "King-size bed, grey upholstered headboard, grey throw, striped pillows. Base colour has baked fold shading. Fabric roughness 0.9."
+    "notes": "King-size bed, grey upholstered headboard, grey throw, striped pillows. Base colour has baked fold shading. Fabric roughness 0.9.",
+    "v": "92483afc6c",
+    "mean": [
+      0.2989,
+      0.2988,
+      0.2967
+    ],
+    "hd": {
+      "file": "hd/bed-upholstered-grey.webp",
+      "bytes": 155484,
+      "v": "2b7be208c8"
+    }
   },
   {
     "id": "bed-wooden-platform",
@@ -148,7 +225,7 @@
       0.927
     ],
     "tris": 20000,
-    "bytes": 396800,
+    "bytes": 276208,
     "rotY": 0,
     "bakedRotY": 0,
     "category": "bed",
@@ -157,7 +234,18 @@
     "url": "https://www.meshy.ai/posts/019fae93-9e1f-75f4-a608-e747f339376e",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Queen wooden bed with white linen. Source had an emissive map at factor 1 that made the linen glow (stripped); metallic forced to 0; roughness ~0.75 (linen and oiled wood share one material)."
+    "notes": "Queen wooden bed with white linen. Source had an emissive map at factor 1 that made the linen glow (stripped); metallic forced to 0; roughness ~0.75 (linen and oiled wood share one material).",
+    "v": "c442089924",
+    "mean": [
+      0.6712,
+      0.4618,
+      0.3789
+    ],
+    "hd": {
+      "file": "hd/bed-wooden-platform.webp",
+      "bytes": 121254,
+      "v": "556de8dab0"
+    }
   },
   {
     "id": "lamp-brass-diya-stand",
@@ -167,8 +255,8 @@
       0.611,
       1.05
     ],
-    "tris": 25000,
-    "bytes": 390188,
+    "tris": 15000,
+    "bytes": 215576,
     "rotY": 0,
     "bakedRotY": 1.5708,
     "category": "lamp",
@@ -177,6 +265,578 @@
     "url": "https://www.meshy.ai/posts/aarti-diya-01a0ad83-2543-771a-8085-cbc4d2ad668d",
     "licence": "CC0 1.0",
     "keep": true,
-    "notes": "Tiered brass lamp (source title \"Aarti diya\"): it has a curved handle loop at the base, so it is really a hand-held aarti lamp scaled up to a 1.05 m standing vilakku. Rotated 90 degrees about Y (baked) so the handle points to the back (-Z, wall side). Metallic 1 from source; roughness remapped from ~0.24 to brass ~0.35."
+    "notes": "Tiered brass lamp (source title \"Aarti diya\"): it has a curved handle loop at the base, so it is really a hand-held aarti lamp scaled up to a 1.05 m standing vilakku. Rotated 90 degrees about Y (baked) so the handle points to the back (-Z, wall side). Metallic 1 from source; roughness remapped from ~0.24 to brass ~0.35.",
+    "v": "3c6a291c45",
+    "mean": [
+      0.6395,
+      0.3524,
+      0.0729
+    ],
+    "hd": {
+      "file": "hd/lamp-brass-diya-stand.webp",
+      "bytes": 59352,
+      "v": "54af9530ac"
+    }
+  },
+  {
+    "id": "garden-fountain",
+    "file": "garden-fountain.glb",
+    "size": [
+      1.337,
+      1.332,
+      1.5
+    ],
+    "tris": 10000,
+    "bytes": 151620,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "fountain",
+    "creator": "Christophe",
+    "title": "Stone Fountain",
+    "url": "https://www.meshy.ai/posts/0195414f-8905-7887-94b7-56debf351a8c",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Three-tier cream stone fountain, round basin 1.34 m across, 1.5 m high. Base colour carries weathering (dark streaks at the basin foot). Stone: metallic 0, roughness 0.9.",
+    "v": "3b3e70c0df",
+    "mean": [
+      0.4132,
+      0.3623,
+      0.2973
+    ],
+    "hd": {
+      "file": "hd/garden-fountain.webp",
+      "bytes": 124020,
+      "v": "21058f6913"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "terrace-lounge-set",
+    "file": "terrace-lounge-set.glb",
+    "size": [
+      2.522,
+      2.386,
+      0.8
+    ],
+    "tris": 15999,
+    "bytes": 369436,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "seating",
+    "creator": "neverworldgrid",
+    "title": "Arabic Outdoor Lounge Set",
+    "url": "https://www.meshy.ai/posts/0195fdd4-e353-79e4-808a-2343818428bc",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Low L-shaped floor-seating set (majlis / baithak): black base cushions, mustard and patterned back cushions, black low table, floor cushions on a rug at the open (+Z) side. 2.5 x 2.4 m, 0.8 m to the top of the back cushions. Cushion prints are soft close up and the set reads dark: use on terraces, seen from a distance. Fabric roughness 0.9.",
+    "v": "399c4f6bbf",
+    "mean": [
+      0.0426,
+      0.0315,
+      0.02
+    ],
+    "hd": {
+      "file": "hd/terrace-lounge-set.webp",
+      "bytes": 173160,
+      "v": "5e381b1643"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "birdbath",
+    "file": "birdbath.glb",
+    "size": [
+      1.116,
+      1.111,
+      0.842
+    ],
+    "tris": 5999,
+    "bytes": 184684,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "decor",
+    "creator": "Tansy",
+    "title": "BirdBath",
+    "url": "https://www.meshy.ai/posts/0196d941-e179-744e-a5fa-fc8a721a7de3",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Stone birdbath: scalloped white bowl with painted water and a small bird finial on a grey carved pedestal. The bowl is wide for its height (1.12 m across at 0.85 m), so it reads as a small garden basin. Stone roughness 0.9.",
+    "v": "ea4d093b97",
+    "mean": [
+      0.1732,
+      0.1836,
+      0.1789
+    ],
+    "hd": {
+      "file": "hd/birdbath.webp",
+      "bytes": 171614,
+      "v": "8ad097e529"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "planter-flowers",
+    "file": "planter-flowers.glb",
+    "size": [
+      1.089,
+      0.602,
+      0.63
+    ],
+    "tris": 13712,
+    "bytes": 417424,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "planter",
+    "creator": "Axinovium",
+    "title": "a planter box of flowers",
+    "url": "https://www.meshy.ai/posts/0197a13b-650f-75b6-a15d-09d3431c35ec",
+    "licence": "CC0 1.0",
+    "keep": false,
+    "notes": "REJECTED. Pine planter box of mixed flowers. The 82k-triangle source is thousands of tiny UV islands (flowers and leaves): seam-preserving simplification stalls at 30k triangles (730 KB), and the permissive simplifier at the 8k-14k decor budget smears flower texture across the box sides and turns petals into spikes. Use the procedural planter.",
+    "v": "c261b8fa8c",
+    "mean": [
+      0.1991,
+      0.1552,
+      0.0776
+    ],
+    "hd": {
+      "file": "hd/planter-flowers.webp",
+      "bytes": 403894,
+      "v": "cb5fde6479"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "patio-umbrella",
+    "file": "patio-umbrella.glb",
+    "size": [
+      1.956,
+      1.958,
+      2.5
+    ],
+    "tris": 7972,
+    "bytes": 186188,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "shade",
+    "creator": "bplwu",
+    "title": "Blue Patio Umbrella (red canopy)",
+    "url": "https://www.meshy.ai/posts/019c90dc-f970-7a74-a6a6-522d8fefa218",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Square red market parasol (source title says blue; the canopy is red), 1.96 m canopy, 2.5 m high, black pole on a round weighted base. Flat source normal map stripped; metallic ~0 in the source (map dropped for factors); canvas roughness raised from ~0.36 to 0.85.",
+    "v": "2996bc711c",
+    "mean": [
+      0.6548,
+      0.001,
+      0.0052
+    ],
+    "hd": {
+      "file": "hd/patio-umbrella.webp",
+      "bytes": 107298,
+      "v": "5d4ebc1a98"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "garden-bench",
+    "file": "garden-bench.glb",
+    "size": [
+      2.118,
+      0.784,
+      0.799
+    ],
+    "tris": 9987,
+    "bytes": 244452,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "seating",
+    "creator": "GrauerWolf19",
+    "title": "Wooden park bench",
+    "url": "https://www.meshy.ai/posts/019c9a7d-f745-7c27-b538-9bb2fc2af93f",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Park bench: orange-oiled wooden slats on cast-iron ends, seat facing +Z. Scaled for a 0.8 m backrest, which makes it 2.12 m long (the source has three-seater proportions; uniform scale keeps them). Flat normal map stripped; metallic map kept so the iron ends stay metal; roughness remapped to ~0.72.",
+    "v": "9f5ef2ff26",
+    "mean": [
+      0.2227,
+      0.1026,
+      0.0548
+    ],
+    "hd": {
+      "file": "hd/garden-bench.webp",
+      "bytes": 208594,
+      "v": "e60934e612"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "bicycle",
+    "file": "bicycle.glb",
+    "size": [
+      1.746,
+      0.524,
+      1.024
+    ],
+    "tris": 14827,
+    "bytes": 357464,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "vehicle",
+    "creator": "richardcucumber",
+    "title": "Edwardian ladies' bicycle",
+    "url": "https://www.meshy.ai/posts/019ce113-7751-7468-ba60-89246099db0f",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Black Edwardian ladies bicycle with a wicker front basket, 1.75 m long along x, 1.02 m high; its side faces +Z. Spokes survive as geometry at 15k. Flat normal map stripped; metallic map kept (frame and rims metal, basket and saddle not); roughness ~0.38 raised to ~0.5.",
+    "v": "bf2c498800",
+    "mean": [
+      0.0553,
+      0.0389,
+      0.0227
+    ],
+    "hd": {
+      "file": "hd/bicycle.webp",
+      "bytes": 290324,
+      "v": "453dc78c9a"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "stone-lantern",
+    "file": "stone-lantern.glb",
+    "size": [
+      0.563,
+      0.563,
+      1.15
+    ],
+    "tris": 2942,
+    "bytes": 106028,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "decor",
+    "creator": "axx.s",
+    "title": "Garden Stone Lantern",
+    "url": "https://www.meshy.ai/posts/019e27e5-d9c2-7604-88c8-304e0be95cc8",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Japanese toro stone lantern in mossy grey-green stone, 1.15 m high, 0.56 m base; the light-box opening faces +Z. Source is 2.9k triangles (not simplified). Stone roughness 0.9.",
+    "v": "ec07cb93fe",
+    "mean": [
+      0.0467,
+      0.0497,
+      0.0343
+    ],
+    "hd": {
+      "file": "hd/stone-lantern.webp",
+      "bytes": 151724,
+      "v": "5f157a0ad6"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "kids-swing-set",
+    "file": "kids-swing-set.glb",
+    "size": [
+      2.218,
+      1.421,
+      2.149
+    ],
+    "tris": 7975,
+    "bytes": 211528,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "play",
+    "creator": "wejepem374",
+    "title": "Red Playground Swing Set",
+    "url": "https://www.meshy.ai/posts/019e6e16-211c-78e3-9aaf-2aee9fe37328",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Red painted steel A-frame swing with two seats on chains, 2.22 m wide, 2.15 m high; seats face +Z. Emissive map stripped; painted metal treated as dielectric (metallic 0) with roughness ~0.5.",
+    "v": "5113af9561",
+    "mean": [
+      0.6858,
+      0.0395,
+      0.0395
+    ],
+    "hd": {
+      "file": "hd/kids-swing-set.webp",
+      "bytes": 131544,
+      "v": "c21328b843"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "banana-plant",
+    "file": "banana-plant.glb",
+    "size": [
+      1.885,
+      2.09,
+      2.997
+    ],
+    "tris": 9986,
+    "bytes": 269664,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "plant",
+    "creator": "JaqueLee",
+    "title": "Banana Plant",
+    "url": "https://www.meshy.ai/posts/019e96c2-2bbb-7c3c-a70b-90eda35e425f",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Clump of large paddle leaves on upright stalks, 3 m high, 1.9 x 2.1 m spread. It has no banana pseudostem trunk, so it reads more like a giant bird of paradise (Strelitzia nicolai) or heliconia clump than a banana tree. Bright yellow-green base colour: tone it down at runtime. Emissive stripped; metallic 0; leaf roughness ~0.65.",
+    "v": "f8930fc8a2",
+    "mean": [
+      0.1099,
+      0.2261,
+      0.007
+    ],
+    "hd": {
+      "file": "hd/banana-plant.webp",
+      "bytes": 233646,
+      "v": "8a83fa57cd"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "coconut-palm",
+    "file": "coconut-palm.glb",
+    "size": [
+      4.255,
+      4.156,
+      8
+    ],
+    "tris": 12000,
+    "bytes": 289676,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "tree",
+    "creator": "vivasm",
+    "title": "Coconut Palm Tree VR",
+    "url": "https://www.meshy.ai/posts/019f2803-40c0-7475-8b87-2ca9f6eddd7c",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Coconut palm, 8 m high with a gently curved ringed trunk and a 4.2 m crown with coconuts. Stylised (chunky serrated fronds, saturated green), but the silhouette reads as a coconut palm at plot distance. Source 21k triangles, fronds kept readable at 12k. Emissive stripped; metallic 0; roughness ~0.68.",
+    "v": "4621edc8bf",
+    "mean": [
+      0.1299,
+      0.1854,
+      0.0048
+    ],
+    "hd": {
+      "file": "hd/coconut-palm.webp",
+      "bytes": 300802,
+      "v": "83ef94f15c"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "tropical-planting",
+    "file": "tropical-planting.glb",
+    "size": [
+      1.564,
+      1.296,
+      1.814
+    ],
+    "tris": 19826,
+    "bytes": 458864,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "plant",
+    "creator": "vovuj520",
+    "title": "Tropical Jungle in a Planter",
+    "url": "https://www.meshy.ai/posts/019f8cf7-8891-77e9-9008-a16d8d7df437",
+    "licence": "CC0 1.0",
+    "keep": false,
+    "notes": "REJECTED. Dense planting bed (areca palms, monstera, ficus, ferns) on a dark soil slab, 1.6 x 1.3 m, 1.8 m high. The source is 838k triangles with 4096 px maps; at the 20k budget (2.4%) the palm fronds shred into a few strips and the monstera and ficus leaves crumple into faceted, texture-smeared shapes. Build beds from individual plants instead.",
+    "v": "b5272064f2",
+    "mean": [
+      0.1089,
+      0.2507,
+      0.0085
+    ],
+    "hd": {
+      "file": "hd/tropical-planting.webp",
+      "bytes": 373640,
+      "v": "8d60fe46ce"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "gazebo",
+    "file": "gazebo.glb",
+    "size": [
+      3.01,
+      2.996,
+      3.292
+    ],
+    "tris": 16000,
+    "bytes": 385124,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "structure",
+    "creator": "franticke",
+    "title": "Wooden Gazebo Model",
+    "url": "https://www.meshy.ai/posts/01986d5d-455a-7211-a201-6b702d37c55f",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Open rustic gazebo of whitewashed round logs on a plank deck, hipped plank roof, 3.0 x 3.0 m, 3.3 m high; the same from all four sides. Weathered grey-white rather than painted white. Wood roughness 0.75.",
+    "v": "7a0f91c033",
+    "mean": [
+      0.2369,
+      0.2373,
+      0.2344
+    ],
+    "hd": {
+      "file": "hd/gazebo.webp",
+      "bytes": 137160,
+      "v": "49305731e5"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "pergola-dining",
+    "file": "pergola-dining.glb",
+    "size": [
+      2.999,
+      1.848,
+      2.614
+    ],
+    "tris": 18000,
+    "bytes": 319092,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "structure",
+    "creator": "kasinerd24",
+    "title": "Pergola Seating Set",
+    "url": "https://www.meshy.ai/posts/01960e65-974b-7489-8bbb-87c2acd86ed9",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Dark-stained timber pergola with lattice ends and rafters, a square table and two chairs (not benches) under it, 3.0 x 1.85 m, 2.6 m high. The open long side faces +Z. Wood roughness 0.78.",
+    "v": "3c92d8ff1e",
+    "mean": [
+      0.1017,
+      0.0679,
+      0.0443
+    ],
+    "hd": {
+      "file": "hd/pergola-dining.webp",
+      "bytes": 157194,
+      "v": "5de3567e08"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "terracotta-pot",
+    "file": "terracotta-pot.glb",
+    "size": [
+      0.688,
+      0.687,
+      0.7
+    ],
+    "tris": 5000,
+    "bytes": 92088,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "planter",
+    "creator": "jesseschilbe18",
+    "title": "a clay pot",
+    "url": "https://www.meshy.ai/posts/019f6b0b-1222-7d3f-b4d9-31e0147f7b48",
+    "licence": "CC0 1.0",
+    "keep": true,
+    "notes": "Large round terracotta pot with a rolled rim and a moulded diamond band, 0.69 m across, 0.7 m high, open and empty. Emissive stripped; metallic 0; roughness raised from ~0.46 to terracotta 0.9.",
+    "v": "6440b53f4e",
+    "mean": [
+      0.7052,
+      0.2646,
+      0.1266
+    ],
+    "hd": {
+      "file": "hd/terracotta-pot.webp",
+      "bytes": 66176,
+      "v": "f7fb9eb430"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "rope-hammock",
+    "file": "rope-hammock.glb",
+    "size": [
+      3.422,
+      1.73,
+      1.489
+    ],
+    "tris": 12000,
+    "bytes": 288292,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "seating",
+    "creator": "epix.asmr",
+    "title": "Suspended Rope Hammock",
+    "url": "https://www.meshy.ai/posts/019ee64b-88fd-7a93-86b9-0c127322b454",
+    "licence": "CC0 1.0",
+    "keep": false,
+    "notes": "REJECTED for the library. Rope-net hammock with spreader bars and end ropes, 3.4 m long, and nothing to hang from: no stand or posts. On the floor-origin contract its sag touches the ground and the ropes end in mid-air 1.5 m up. Geometry and texture survive simplification well, so it could come back with a stand or tree anchors.",
+    "v": "044b2fab00",
+    "mean": [
+      0.0547,
+      0.0241,
+      0.0061
+    ],
+    "hd": {
+      "file": "hd/rope-hammock.webp",
+      "bytes": 192176,
+      "v": "32feeac235"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
+  },
+  {
+    "id": "jhula",
+    "file": "jhula.glb",
+    "size": [
+      2.459,
+      1.518,
+      2.3
+    ],
+    "tris": 9991,
+    "bytes": 271916,
+    "rotY": 0,
+    "bakedRotY": 0,
+    "category": "seating",
+    "creator": "Timeless_Indian_Architecture",
+    "title": "Traditional Indian ceremonial wooden swing (jhula)",
+    "url": "https://www.meshy.ai/posts/019782ae-c2f0-767f-8d95-3518ca308ec8",
+    "licence": "CC0 1.0",
+    "keep": false,
+    "notes": "REJECTED. Carved canopy with a red-cushioned seat, 2.46 x 1.52 m, 2.3 m high (it has its own frame). The seat is a fixed bench on the plinth (no chains or hanging rods), so it is not really a swing, and the carving is melted into soft blobs in a saturated orange-red that reads as painted plastic rather than teak. Not simplified (10k source triangles).",
+    "v": "c2514cccc9",
+    "mean": [
+      0.2677,
+      0.0474,
+      0.0219
+    ],
+    "hd": {
+      "file": "hd/jhula.webp",
+      "bytes": 235196,
+      "v": "e19fcdc36c"
+    },
+    "set": "outdoor",
+    "downloaded": "2026-11-28"
   }
 ]

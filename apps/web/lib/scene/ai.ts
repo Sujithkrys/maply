@@ -9,7 +9,7 @@ import { MATERIAL_PRESETS, newId, type AnchorId, type SceneInfo } from "@/lib/sc
 
 export type MaterialSlot = keyof SceneDoc["materials"];
 export type SceneOp =
-  | { op: "add"; kind: string; count: number; near?: AnchorId }
+  | { op: "add"; kind: string; count: number; near?: AnchorId; color?: string }
   | { op: "remove"; kind: string; count: number | "all" }
   | { op: "setMaterial"; target: MaterialSlot; color: string; name: string }
   | { op: "move"; kind: string; near: AnchorId }
@@ -27,12 +27,15 @@ const KINDS: [string, string[]][] = [
   ["personSeated", ["sitting", "seated", "बैठा", "बैठे", "కూర్చున్న"]],
   ["personWalking", ["walking", "pedestrian", "चलता", "चलते", "నడుస్తున్న"]],
   ["personStanding", ["people", "person", "persons", "human figure", "scale figure", "लोग", "व्यक्ति", "इंसान", "ప్రజలు", "మనుషులు", "వ్యక్తి", "మనిషి"]],
-  // photo-real models (lib/scene/models/glb.ts): their specific names before the generic sofa / bed / lamp / plant words
-  ["diyaStand", ["diya", "deepam", "vilakku", "oil lamp", "brass lamp", "pooja lamp", "puja lamp", "lamp stand", "दीया", "दिया", "दीपक", "दीप स्तंभ", "दीपस्तंभ", "దీపపు స్తంభం", "దీప స్తంభం", "కుందె", "ఇత్తడి దీపం", "దీపారాధన"]],
-  ["sofaMustard", ["mustard sofa", "mustard couch", "yellow sofa", "yellow couch", "सरसों के रंग का सोफ़ा", "पीला सोफ़ा", "पीला सोफा", "पीले रंग का सोफ़ा", "పసుపు సోఫా", "పసుపు రంగు సోఫా"]],
+  // photo-real models (lib/scene/models/glb.ts): their specific names before the generic sofa / bed / lamp / plant words.
+  // Hindi: never the bare "दिया": it is also the verb "gave / did" ("सोफ़ा हटा दिया जाए", "कुर्सी जोड़ दिया जाए",
+  // "बेड को बालकनी के पास खिसका दिया जाए", "एक पौधा लगा दिया जाए" must stay about the sofa, chair, bed and plant)
+  ["diyaStand", ["diya", "deepam", "vilakku", "oil lamp", "brass lamp", "pooja lamp", "puja lamp", "lamp stand", "kuthuvilakku", "samai", "diya stand", "दीया", "दीपक", "पीतल का दिया", "पीतल के दिये", "दिया स्टैंड", "दिये का स्टैंड", "दीप स्तंभ", "दीपस्तंभ", "దీపపు స్తంభం", "దీప స్తంభం", "కుందె", "ఇత్తడి దీపం", "దీపారాధన", "సెమ్మె"]],
+  ["sofaMustard", ["mustard sofa", "mustard couch", "yellow sofa", "yellow couch", "ochre sofa", "सरसों के रंग का सोफ़ा", "पीला सोफ़ा", "पीला सोफा", "पीले रंग का सोफ़ा", "పసుపు సోఫా", "పసుపు రంగు సోఫా"]],
   ["sofaCharcoal", ["charcoal sofa", "leather sofa", "grey leather sofa", "चारकोल सोफ़ा", "चारकोल सोफा", "लेदर सोफ़ा", "लेदर सोफा", "చార్‌కోల్ సోఫా", "లెదర్ సోఫా", "తోలు సోఫా"]],
   ["sofaAnthracite", ["anthracite", "dark grey sofa", "dark gray sofa", "dark sofa", "minimal sofa", "गहरा ग्रे सोफ़ा", "गहरे रंग का सोफ़ा", "ముదురు బూడిద సోఫా", "ముదురు రంగు సోఫా"]],
-  ["armchairLeather", ["swivel armchair", "leather armchair", "lounge chair", "brown armchair", "लेदर आरामकुर्सी", "घूमने वाली आरामकुर्सी", "లెదర్ ఆర్మ్‌చైర్", "తోలు కుర్చీ"]],
+  // "swivel chair" alone stays the office chair (below)
+  ["armchairLeather", ["swivel armchair", "leather swivel chair", "swivel lounge chair", "leather armchair", "lounge chair", "brown armchair", "लेदर आरामकुर्सी", "घूमने वाली आरामकुर्सी", "లెదర్ ఆర్మ్‌చైర్", "తోలు కుర్చీ"]],
   ["bedUpholstered", ["upholstered bed", "grey bed", "gray bed", "cushioned bed", "गद्देदार बेड", "ग्रे बेड", "కుషన్ బెడ్", "బూడిద రంగు బెడ్"]],
   ["bedPlatform", ["platform bed", "wooden bed", "wood bed", "लकड़ी का बेड", "लकड़ी का पलंग", "చెక్క మంచం", "చెక్క బెడ్"]],
   ["monsteraReal", ["monstera in a terracotta pot", "terracotta monstera", "real monstera", "मिट्टी के गमले में मॉन्स्टेरा", "మట్టి కుండీలో మాన్‌స్టెరా"]],
@@ -132,7 +135,8 @@ const NUMS: [number, string[]][] = [
 ];
 
 const REMOVE = ["remove", "delete", "take out", "get rid", "हटाओ", "हटा", "हटाएं", "निकालो", "తీసేయ్", "తొలగించు", "తీసివేయి"];
-const MOVE = ["move", "shift", "put the", "खिसकाओ", "ले जाओ", "జరుపు", "తరలించు"];
+const ADD = ["add", "place", "put a", "put an", "put some", "insert", "जोड़ो", "जोड़ें", "जोड़", "लगाओ", "लगाएं", "रखो", "జోడించు", "జోడించండి", "పెట్టు", "పెట్టండి", "ఉంచు", "ఉంచండి"];
+const MOVE = ["move", "shift", "put the", "खिसका", "ले जाओ", "शिफ्ट", "జరుపు", "తరలించు"];
 const ALL = ["all", "सब", "सारे", "అన్ని"];
 
 function count(t: string): number {
@@ -165,17 +169,37 @@ export function parseCommand(text: string): SceneOp[] {
     // "add a yellow sofa" / "a charcoal sofa" name an item (the colour is part of its name), not a recolour
     const named = hit[1].find((w) => c.includes(w)) ?? "";
     const colourIsName = !!color && color[2].some((w) => named.includes(w));
-    if (color && !colourIsName) {
-      ops.push({ op: "setColor", kind, color: color[1], name: color[0] });
-    } else if (has(c, REMOVE)) {
+    // "add a black sofa" adds one in that colour; "make the sofa black" recolours what is there
+    const recolour = color && !colourIsName ? color : undefined;
+    if (has(c, REMOVE)) {
       ops.push({ op: "remove", kind, count: has(c, ALL) ? "all" : count(rest) });
     } else if (has(c, MOVE) && anchor) {
       ops.push({ op: "move", kind, near: anchor });
+    } else if (recolour && !has(c, ADD)) {
+      ops.push({ op: "setColor", kind, color: recolour[1], name: recolour[0] });
     } else {
-      ops.push({ op: "add", kind, count: count(rest), ...(anchor ? { near: anchor } : {}) });
+      ops.push({ op: "add", kind, count: count(rest), ...(anchor ? { near: anchor } : {}), ...(recolour ? { color: recolour[1] } : {}) });
     }
   }
   return ops;
+}
+
+/**
+ * Generic kinds also stand for their variants: "the sofa" is whichever sofa the room has (a template may
+ * furnish it with a detailed model such as sofaCharcoal). Used by remove / move / setColor, not by add.
+ */
+const FAMILY: Record<string, string[]> = {
+  sofa3: ["sofa3", "lsofa", "sofaCharcoal", "sofaAnthracite", "sofaMustard"],
+  bedKing: ["bedKing", "bedQueen", "bedUpholstered", "bedPlatform"],
+  armchair: ["armchair", "armchairLeather"],
+  monstera: ["monstera", "monsteraReal"],
+  snakePlant: ["snakePlant", "snakePlantReal"],
+  plantPot: ["plantPot", "monstera", "monsteraReal", "snakePlant", "snakePlantReal", "arecaPalm"],
+};
+/** does an object of kind `have` answer an op about `want`? (aliases resolved: saved scenes keep old ids) */
+export function kindMatches(have: string, want: string): boolean {
+  const id = libById(have)?.id ?? have;
+  return id === want || (FAMILY[want]?.includes(id) ?? false);
 }
 
 /** Apply ops to a document (pure). Returns the new document. */
@@ -184,15 +208,15 @@ export function applyOps(doc: SceneDoc, ops: SceneOp[], info: SceneInfo, fallbac
   const materials = { ...doc.materials };
   for (const o of ops) {
     if (o.op === "setMaterial") materials[o.target] = o.color;
-    else if (o.op === "setColor") objects = objects.map((x) => (x.kind === o.kind && !x.locked ? { ...x, color: o.color } : x));
+    else if (o.op === "setColor") objects = objects.map((x) => (kindMatches(x.kind, o.kind) && !x.locked ? { ...x, color: o.color } : x));
     else if (o.op === "remove") {
-      const idx = objects.map((x, i) => (x.kind === o.kind && !x.locked ? i : -1)).filter((i) => i >= 0);
+      const idx = objects.map((x, i) => (kindMatches(x.kind, o.kind) && !x.locked ? i : -1)).filter((i) => i >= 0);
       const drop = new Set(o.count === "all" ? idx : idx.slice(-o.count));
       objects = objects.filter((_, i) => !drop.has(i));
     } else if (o.op === "move") {
       const target = info.anchors[o.near] ?? fallback;
       objects = objects.map((x) => {
-        if (x.kind !== o.kind || x.locked) return x;
+        if (!kindMatches(x.kind, o.kind) || x.locked) return x;
         const [px, pz] = findFreeSpot(objects.filter((y) => y.id !== x.id), x.kind, target, info);
         return { ...x, position: [px, 0, pz] };
       });
@@ -201,7 +225,7 @@ export function applyOps(doc: SceneDoc, ops: SceneOp[], info: SceneInfo, fallbac
       const near = (o.near && info.anchors[o.near]) || (libById(o.kind)?.outdoor ? info.anchors.garden ?? fallback : info.anchors.living ?? fallback);
       for (let i = 0; i < o.count; i++) {
         const [px, pz] = findFreeSpot(objects, o.kind, near, info);
-        const added: SceneObject = { id: newId(), kind: o.kind, position: [px, 0, pz], rotationY: 0, scale: 1 };
+        const added: SceneObject = { id: newId(), kind: o.kind, position: [px, 0, pz], rotationY: 0, scale: 1, ...(o.color ? { color: o.color } : {}) };
         objects = [...objects, added];
       }
     }

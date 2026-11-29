@@ -2,12 +2,13 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Grid, OrbitControls, TransformControls } from "@react-three/drei";
+import { Grid, OrbitControls, TransformControls } from "@react-three/drei";
 import type { Unit } from "@/lib/mock";
 import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
 import { buildTemplate } from "@/lib/scene/build";
-import { libById } from "@/lib/scene/library";
-import { glbVersion, onGlbChange, whenGlbReady } from "@/lib/scene/models/glb";
+import { glbSpecOf, libById } from "@/lib/scene/library";
+import { glbHd, glbLoadedOf, glbTextureMB, onGlbChange, preloadGlb, registerGlbWarmer, whenGlbReady } from "@/lib/scene/models/glb";
+import { BakedContactShadows } from "./BakedContactShadows";
 import { flatGeom, northAngle, plotGeom, sceneInfo } from "@/lib/scene/templates";
 import type { Envelope } from "@/lib/scene/bylaws";
 import type { WalkStop } from "@/lib/scene/fit";
@@ -86,6 +87,16 @@ type OrbitLike = THREE.EventDispatcher & {
 
 const EYE = 1.6;
 const WALK_FOV = 55;
+/**
+ * Eye-level lens for the viewport shape: 55 deg vertical on landscape screens; in portrait (phones) widened so the
+ * horizontal view stays near what a square screen shows (a bed with both nightstands, a sofa with its rug), up to
+ * 80 deg vertical. At 55 deg a 390 x 844 phone only saw 27 deg across: pillows and the runner, nothing else.
+ */
+function walkFov(aspect: number) {
+  if (aspect >= 1) return WALK_FOV;
+  const half = Math.atan(Math.tan((WALK_FOV * Math.PI) / 360) / Math.max(aspect, 0.3));
+  return Math.min(80, (half * 360) / Math.PI);
+}
 
 export interface Framing { subject: Subject; interior: boolean; lamps?: Vec3[] }
 function shotOf(preset: CamPreset, f: Framing, aspect: number): Shot {
@@ -99,8 +110,16 @@ function CameraRig({ cam, framing, walkAt, userMoved }: { cam: Props["cam"]; fra
   const anim = useRef<{ to: THREE.Vector3; look: THREE.Vector3; fov: number; t: number } | null>(null);
   const aspect = size.width / Math.max(1, size.height);
   useEffect(() => {
-    if (cam.preset === "walk" && walkAt) {
-      const look = new THREE.Vector3(walkAt.x, EYE - 0.05, walkAt.z);
+    if (cam.preset === "walk" && walkAt?.eye && walkAt.heading) {
+      // designed view (bedrooms): stand at the eye point and face the heading, from wherever the walk came
+      // portrait screens take the stop's tall view when it has one (further back, a little more downward)
+      const v = aspect < 0.8 && walkAt.tall ? walkAt.tall : { eye: walkAt.eye, heading: walkAt.heading, pitch: walkAt.pitch };
+      const [ex, ez] = v.eye, [hx, hz] = v.heading;
+      const drop = v.pitch !== undefined ? -Math.tan((v.pitch * Math.PI) / 180) * 0.3 : 0.05;
+      anim.current = { to: new THREE.Vector3(ex, EYE, ez), look: new THREE.Vector3(ex + hx * 0.3, EYE - drop, ez + hz * 0.3), fov: walkFov(aspect), t: 0 };
+    } else if (cam.preset === "walk" && walkAt) {
+      // portrait: look a little further down (the tall frame otherwise shows mostly ceiling)
+      const look = new THREE.Vector3(walkAt.x, EYE - (aspect < 0.8 ? 0.08 : 0.05), walkAt.z);
       // keep the heading of the move; coming down from the overview, face the stop's own heading
       // (the walk start looks into the living / dining area) or else the balcony side (+Z)
       const from = new THREE.Vector3(camera.position.x, 0, camera.position.z);
@@ -110,7 +129,7 @@ function CameraRig({ cam, framing, walkAt, userMoved }: { cam: Props["cam"]; fra
         else dir.set(0, 0, 1);
       }
       dir.normalize();
-      anim.current = { to: new THREE.Vector3(walkAt.x - dir.x * 0.3, EYE, walkAt.z - dir.z * 0.3), look, fov: WALK_FOV, t: 0 };
+      anim.current = { to: new THREE.Vector3(walkAt.x - dir.x * 0.3, EYE, walkAt.z - dir.z * 0.3), look, fov: walkFov(aspect), t: 0 };
     } else if (cam.preset !== "walk") {
       const s = shotOf(cam.preset, framing, aspect);
       anim.current = { to: new THREE.Vector3(...s.pos), look: new THREE.Vector3(...s.look), fov: s.fov, t: 0 };
@@ -263,7 +282,9 @@ function Director({ runRef, R, ty }: { runRef: MutableRefObject<Run | null>; R: 
   return null;
 }
 
-function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, framing, preset, userMoved, night }: {
+function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, framing, preset, userMoved, night, glbFiles }: {
+  /** detailed models this scene shows (comma-separated files) */
+  glbFiles: string;
   apiRef: Props["apiRef"]; unit: Unit; R: number; ty: number; runRef: MutableRefObject<Run | null>;
   pipe: MutableRefObject<PipelineHandle | null>; sunRef: MutableRefObject<THREE.DirectionalLight | null>; lite: boolean;
   setHd: (v: boolean) => void; framing: Framing; preset: CamPreset; userMoved: MutableRefObject<boolean>; night: number;
@@ -291,8 +312,11 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
       renderHD: async (req) => {
         const cam = camera as THREE.PerspectiveCamera;
         const c = controls as unknown as OrbitLike | null;
-        // stills never show a stand-in: wait for photo-real models still loading (bounded)
-        await whenGlbReady(15000);
+        // stills never show a stand-in: wait for this scene's photo-real models still loading (bounded),
+        // then show their 1024 px colour maps for the still (the live tiers use 512 px)
+        const files = glbFiles ? glbFiles.split(",") : [];
+        await whenGlbReady(15000, files);
+        const sdMaps = await glbHd(files);
         setHd(true);
         setWind(false);
         // wait for the HD composer to mount (Lite has none) and settle
@@ -356,6 +380,7 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
           setFrameloop(loop);
           setWind(true);
           setHd(false);
+          sdMaps();
           invalidate();
         }
       },
@@ -377,7 +402,7 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
         if (c) { c.enabled = true; c.update(); }
       },
     };
-  }, [apiRef, gl, camera, controls, unit, R, ty, runRef, size, viewport.dpr, pipe, sunRef, lite, setHd, framing, preset, userMoved, invalidate, get, setFrameloop, night]);
+  }, [apiRef, gl, camera, controls, unit, R, ty, runRef, size, viewport.dpr, pipe, sunRef, lite, setHd, framing, preset, userMoved, invalidate, get, setFrameloop, night, glbFiles]);
   return null;
 }
 
@@ -481,16 +506,22 @@ function SelectionBox({ size, scale, warn }: { size: [number, number, number]; s
   );
 }
 
-const ObjectNode = memo(function ObjectNode({ o, selected, warn, onPick, register, readOnly }: {
+const ObjectNode = memo(function ObjectNode({ o, selected, warn, onPick, register, readOnly, glb }: {
   o: SceneObject; selected: boolean; warn: boolean; onPick: (id: string) => void; register: (id: string, g: THREE.Group | null) => void; readOnly?: boolean;
+  /** detailed GLB models allowed (Standard / HD tiers); Lite builds the procedural stand-in and fetches nothing */
+  glb: boolean;
 }) {
   const item = libById(o.kind);
+  const invalidate = useThree((s) => s.invalidate);
+  // GLB items: the stand-in shows until the file has loaded, then glb.ts swaps the model in place
   const built = useMemo(() => {
-    const b = item?.build(o.color ?? item.color);
+    const b = item?.build(o.color ?? item.color, { glb });
     if (b) { applyMetricUV(b); mergeStatic(b); }
     return b;
-  }, [item, o.color]);
+  }, [item, o.color, glb]);
+  // GLB clones share the cached template's geometry: only pipeline-made geometry (ownGeo) is freed here
   useEffect(() => () => { if (built) disposeMerged(built); }, [built]);
+  useEffect(() => { invalidate(); }, [built, invalidate]);
   const ref = useCallback((g: THREE.Group | null) => register(o.id, g), [o.id, register]);
   if (!item || !built) return null;
   return (
@@ -595,20 +626,39 @@ function ShadowBake({ lite, deps }: { lite: boolean; deps: string }) {
  * Photo-real library models arrive after the first frame (lib/scene/models/glb.ts swaps the stand-in in
  * place): draw a new frame and re-bake shadows (Lite bakes them once) so they appear without interaction.
  */
-function GlbRefresh() {
-  const { gl, invalidate } = useThree();
-  useEffect(() => onGlbChange(() => {
+function GlbRefresh({ files }: { files: string }) {
+  const { gl, invalidate, camera, scene } = useThree();
+  const used = useRef(files);
+  used.current = files;
+  useEffect(() => onGlbChange((file) => {
+    // library thumbnails load other models: only this scene's swaps need a new frame and shadow bake
+    if (file && !used.current.split(",").includes(file)) return;
     gl.shadowMap.needsUpdate = true;
     invalidate();
     setTimeout(() => { gl.shadowMap.needsUpdate = true; invalidate(); }, 300);
   }), [gl, invalidate]);
+  // before a model is swapped in: compile its programs against this scene's lights (parallel compile where
+  // supported) and upload its textures, so the swap does not stall a frame mid-flight
+  // (only for models this scene uses: library thumbnails load the others into their own context)
+  useEffect(() => registerGlbWarmer(async (root, file) => {
+    if (!used.current.split(",").includes(file)) return;
+    await gl.compileAsync(root, camera, scene);
+    const seen = new Set<THREE.Texture>();
+    root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m || !(o as THREE.Mesh).isMesh) return;
+      for (const t of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap]) if (t && !seen.has(t)) { seen.add(t); gl.initTexture(t); }
+    });
+  }), [gl, camera, scene]);
   return null;
 }
 
 const DEV = process.env.NODE_ENV !== "production";
 /** main camera also sees the sky layer; renderer gets tone mapping + texture anisotropy; dev stats on window (dev builds only) */
-function Setup() {
+function Setup({ glbFiles }: { glbFiles: string }) {
   const { camera, gl, scene } = useThree();
+  const files = useRef<string[]>([]);
+  files.current = glbFiles ? glbFiles.split(",") : [];
   const n = useRef(0);
   const { controls, invalidate } = useThree();
   useEffect(() => {
@@ -631,7 +681,7 @@ function Setup() {
   useFrame(() => {
     if (!DEV || ++n.current % 30 !== 1) return;
     const i = gl.info.render;
-    (window as unknown as { __maplyStats?: object }).__maplyStats = { calls: i.calls, triangles: i.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, textureMB: textureMemoryMB(), texReport: textureReport() };
+    (window as unknown as { __maplyStats?: object }).__maplyStats = { calls: i.calls, triangles: i.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, textureMB: Math.round((textureMemoryMB() + glbTextureMB(files.current)) * 10) / 10, glbTextureMB: Math.round(glbTextureMB(files.current) * 10) / 10, texReport: textureReport() };
   }, 4);
   useLayoutEffect(() => {
     camera.layers.enable(SKY_LAYER);
@@ -694,12 +744,21 @@ export default function SceneCanvas(p: Props) {
     onTransform(selected.id, [snap(target.position.x), 0, snap(target.position.z)], target.rotation.y);
   };
 
+  // detailed GLB furniture (Standard / HD only): start loading the files this doc uses (build() also starts
+  // them; this just does it before the first render). Lite builds the procedural stand-ins and fetches nothing.
+  const glbFiles = useMemo(() => (lite ? "" : [...new Set(doc.objects.map((o) => glbSpecOf(o.kind)?.file).filter(Boolean))].sort().join(",")), [lite, doc.objects]);
+  useEffect(() => {
+    if (lite) return;
+    for (const o of doc.objects) { const sp = glbSpecOf(o.kind); if (sp) void preloadGlb(sp); }
+  }, [lite, doc.objects]);
+
   const continuous = p.recording || p.cam.preset === "orbit";
   const clean = p.recording || hd;
   const contactSize = unit.kind === "plot" ? Math.max(plotGeom(unit).W, plotGeom(unit).D) + 2 : Math.max(info.bounds.w, info.bounds.d);
-  // contact shadows are baked once per layout: re-bake when a photo-real model replaces its stand-in
-  const glbV = useSyncExternalStore(onGlbChange, glbVersion, () => 0);
-  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}|${glbV}`, [doc.template, doc.objects, p.dollhouse, doc.finish, glbV]);
+  // contact shadows are baked once per layout, and again when one of this scene's photo-real models replaces
+  // its stand-in (not on load starts, nor on models only the library thumbnails use)
+  const glbIn = useSyncExternalStore(onGlbChange, () => glbLoadedOf(glbFiles), () => "");
+  const contactKey = useMemo(() => `${doc.template}|${doc.objects.map((o) => `${o.id}${o.position.join(",")}${o.rotationY}${o.scale}`).join(";")}|${p.dollhouse}|${doc.finish}|${glbIn}`, [doc.template, doc.objects, p.dollhouse, doc.finish, glbIn]);
   const initial = useMemo(() => shotOf("iso", framing, 1.4), [framing]);
 
   return (
@@ -713,17 +772,15 @@ export default function SceneCanvas(p: Props) {
       onPointerMissed={() => { if (!p.readOnly && performance.now() - dragAt.current > 250) onSelect(null); }}
       style={{ touchAction: "none" }}
     >
-      <Setup />
-      <GlbRefresh />
+      <Setup glbFiles={glbFiles} />
+      <GlbRefresh files={glbFiles} />
       <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} lamps={framing.lamps} subject={framing.interior ? undefined : framing.subject} />
       <Template unit={unit} doc={doc} dollhouse={p.dollhouse} tier={tier} onFraming={onFraming} />
       {doc.objects.map((o) => (
-        <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean && !p.readOnly} warn={p.clashIds.has(o.id) && !clean && !p.readOnly} onPick={onPick} register={register} readOnly={p.readOnly} />
+        <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean && !p.readOnly} warn={p.clashIds.has(o.id) && !clean && !p.readOnly} onPick={onPick} register={register} readOnly={p.readOnly} glb={!lite} />
       ))}
       <ShadowBake lite={lite || !!p.readOnly} deps={contactKey + p.sun.dir.join(",") + (p.readOnly ? `|${look.night}` : "")} />
-      {(
-        <ContactShadows key={contactKey} position={[0, 0.012, 0]} scale={contactSize} resolution={1024} far={unit.kind === "plot" ? 3 : 1.6} blur={2.4} opacity={unit.kind === "plot" ? 0.35 : 0.5} frames={1} color="#1d1a17" />
-      )}
+      <BakedContactShadows bake={contactKey} position={[0, 0.012, 0]} scale={contactSize} resolution={1024} far={unit.kind === "plot" ? 3 : 1.6} blur={2.4} opacity={unit.kind === "plot" ? 0.35 : 0.5} color="#1d1a17" />
       {p.envelope && !clean && <EnvelopeVolume env={p.envelope} />}
       {walking && !clean && <WalkSpots walk={p.walk} />}
       {target && selected && !selected.locked && !clean && !p.readOnly && (
@@ -772,7 +829,7 @@ export default function SceneCanvas(p: Props) {
       <Pipeline tier={tier} hd={hd} aoRadius={unit.kind === "plot" ? 2.2 : 0.9} handle={pipe} />
       <Director runRef={runRef} R={R} ty={targetY} />
       {p.readOnly && p.overlay}
-      <ApiBridge apiRef={p.apiRef} unit={unit} R={R} ty={targetY} runRef={runRef} pipe={pipe} sunRef={sunRef} lite={lite} setHd={setHd} framing={framing} preset={p.cam.preset} userMoved={userMoved} night={look.night} />
+      <ApiBridge apiRef={p.apiRef} unit={unit} R={R} ty={targetY} runRef={runRef} pipe={pipe} sunRef={sunRef} lite={lite} setHd={setHd} framing={framing} preset={p.cam.preset} userMoved={userMoved} night={look.night} glbFiles={glbFiles} />
     </Canvas>
   );
 }

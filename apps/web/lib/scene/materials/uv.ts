@@ -28,9 +28,11 @@ const UP = new THREE.Vector3(0, 1, 0);
  * computed from positions transformed by `m` (pass the mesh's matrix relative to the texture space).
  * With `bake`, positions/normals are also transformed (used when merging).
  */
-export function metricUV(geo: THREE.BufferGeometry, m: THREE.Matrix4 = new THREE.Matrix4(), bake = false, makeUV = true): THREE.BufferGeometry {
+export function metricUV(geo: THREE.BufferGeometry, m: THREE.Matrix4 = new THREE.Matrix4(), bake = false, makeUV = true, keepColor = false): THREE.BufferGeometry {
   let g = geo.index ? geo.toNonIndexed() : geo.clone();
-  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "uv") g.deleteAttribute(k);
+  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "uv" && !(keepColor && k === "color")) g.deleteAttribute(k);
+  // vertex-coloured materials need the attribute on every merged piece (white = untinted)
+  if (keepColor && !g.attributes.color) g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
   g.morphAttributes = {};
   if (!g.attributes.normal) g.computeVertexNormals();
   if (!g.attributes.uv) g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -120,7 +122,7 @@ export interface MergeStats { before: number; after: number }
 export function mergeStatic(group: THREE.Object3D): MergeStats {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
-  const buckets = new Map<string, { mat: THREE.Material; cast: boolean; recv: boolean; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
+  const buckets = new Map<string, { mat: THREE.Material; cast: boolean; recv: boolean; depth?: THREE.Material; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
   let before = 0;
   group.traverse((o) => {
     const me = o as THREE.Mesh;
@@ -130,12 +132,14 @@ export function mergeStatic(group: THREE.Object3D): MergeStats {
     if (skipped(me, group) || !me.geometry.attributes.position) return;
     if (me.geometry.morphAttributes && Object.keys(me.geometry.morphAttributes).length) return;
     const mat = isLib(me.material) ? twin(me.material) : me.material;
-    const key = `${mat.uuid}|${me.castShadow ? 1 : 0}${me.receiveShadow ? 1 : 0}|${me.renderOrder}`;
+    // a custom shadow-pass material (dappled foliage shade) is part of the bucket and survives the merge
+    const depth = me.customDepthMaterial;
+    const key = `${mat.uuid}|${me.castShadow ? 1 : 0}${me.receiveShadow ? 1 : 0}|${me.renderOrder}|${depth?.uuid ?? ""}`;
     let b = buckets.get(key);
-    if (!b) { b = { mat, cast: me.castShadow, recv: me.receiveShadow, geos: [], meshes: [] }; buckets.set(key, b); }
+    if (!b) { b = { mat, cast: me.castShadow, recv: me.receiveShadow, depth, geos: [], meshes: [] }; buckets.set(key, b); }
     const rel = new THREE.Matrix4().multiplyMatrices(inv, me.matrixWorld);
     // meshes flagged metricUV already carry real-scale UVs (builder kits): bake, keep their UVs
-    b.geos.push(metricUV(me.geometry, rel, true, isLib(mat) && !me.userData.metricUV));
+    b.geos.push(metricUV(me.geometry, rel, true, isLib(mat) && !me.userData.metricUV, !!(mat as THREE.MeshStandardMaterial).vertexColors));
     b.meshes.push(me);
   });
   let after = before;
@@ -147,6 +151,9 @@ export function mergeStatic(group: THREE.Object3D): MergeStats {
     for (const me of b.meshes) me.parent?.remove(me);
     const mesh = new THREE.Mesh(merged, b.mat);
     mesh.castShadow = b.cast; mesh.receiveShadow = b.recv;
+    if (b.depth) mesh.customDepthMaterial = b.depth;
+    // wind-animated foliage keeps its per-frame hook
+    if (b.meshes[0].onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) mesh.onBeforeRender = b.meshes[0].onBeforeRender;
     mesh.renderOrder = b.meshes[0].renderOrder;
     mesh.userData.merged = b.meshes.length;
     mesh.userData.metricUV = true;

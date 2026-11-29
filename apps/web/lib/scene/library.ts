@@ -143,6 +143,17 @@ export const LIBRARY: LibItem[] = [
   item("bougainvillea", "plants", "plant", "#C2287A", [1.9, 1.9, 1.8], trees.bougainvillea, { ...OUT, tags: ["flowering shrub", "flowers"] }),
   item("shrub", "plants", "plant", "#5E7F45", [1.0, 1.0, 0.92], trees.roundShrub, { ...OUT, tags: ["bush"] }),
   item("hedge", "plants", "hedge", "#3F6130", [2.0, 0.6, 1.1], () => trees.hedge(), { ...OUT, tags: ["boundary plants"] }),
+  // procedural South Indian species (lib/scene/vegetation/species.ts), added with the plot-environment pass
+  item("pongamia", "plants", "tree", "#4A6A36", [5.6, 5.6, 6.3], trees.pongamiaTree, { ...OUT, tags: ["kanuga", "karanj", "shade tree", "tree"] }),
+  item("mango", "plants", "tree", "#3B5A2C", [5.4, 5.4, 6.1], trees.mangoTree, { ...OUT, tags: ["mango tree", "fruit tree", "tree"] }),
+  item("rainTree", "plants", "tree", "#56703A", [10.5, 10.5, 7.7], trees.rainTree, { ...OUT, tags: ["samanea", "umbrella tree", "shade tree", "tree"] }),
+  item("gulmohar", "plants", "tree", "#E0502A", [8.3, 8.3, 6.7], trees.gulmoharTree, { ...OUT, tags: ["flame tree", "delonix", "flowering tree", "tree"] }),
+  item("croton", "plants", "plant", "#C9A23A", [0.85, 0.85, 1.05], trees.crotonShrub, { ...OUT, tags: ["variegated shrub", "bush"] }),
+  item("hibiscus", "plants", "plant", "#C8283A", [1.45, 1.45, 1.6], trees.hibiscusShrub, { ...OUT, tags: ["mandaram", "flowering shrub", "flowers"] }),
+  item("ixora", "plants", "plant", "#D8452E", [1.0, 1.0, 0.85], trees.ixoraShrub, { ...OUT, tags: ["jungle geranium", "flowering shrub", "flowers"] }),
+  item("duranta", "plants", "hedge", "#A6B44A", [1.0, 1.0, 0.9], trees.durantaShrub, { ...OUT, tags: ["golden duranta", "bush"] }),
+  item("topiary", "plants", "plant", "#3E5E30", [0.85, 0.85, 0.95], trees.topiaryBall, { ...OUT, tags: ["clipped ball", "bush"] }),
+  item("arecaClump", "plants", "palm", "#7A8A3E", [1.4, 1.4, 1.9], trees.arecaClump, { ...OUT, tags: ["areca palm", "outdoor palm"] }),
   /* ---------- Vehicles ---------- */
   item("car", "vehicles", "car", "#E6E1D7", [1.85, 4.5, 1.46], vehicles.sedan, { ...OUT, tags: ["sedan"] }),
   item("suv", "vehicles", "car", "#C8C3B9", [1.95, 4.6, 1.78], vehicles.suv, { ...OUT, tags: ["jeep"] }),

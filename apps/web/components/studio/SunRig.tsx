@@ -5,9 +5,11 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer } from "@react-three/drei";
 import type { Unit } from "@/lib/mock";
 import type { Vec3 } from "@/lib/scene/types";
-import { sceneInfo } from "@/lib/scene/templates";
+import { plotGeom, sceneInfo } from "@/lib/scene/templates";
 import type { Look } from "./render/look";
 import { hdriFor, loadHdri, type Hdri } from "./render/hdri";
+import { SKY_LAYER } from "./render/layers";
+import { NightLights } from "./render/NightLights";
 
 /**
  * Sky, haze, sun and image-based light, driven by the sun position (lib/scene/sun.ts) through the
@@ -18,7 +20,7 @@ import { hdriFor, loadHdri, type Hdri } from "./render/hdri";
  * clouds, a distant tree-line / hills silhouette so the horizon is never an empty line; at night a
  * deep gradient with a moon glow, stars and a faint warm city glow on the horizon.
  */
-export const SKY_LAYER = 1;
+export { SKY_LAYER };
 
 export interface RigProps {
   unit: Unit;
@@ -32,6 +34,31 @@ export interface RigProps {
   sunRef?: React.RefObject<THREE.DirectionalLight | null>;
   /** night light points from the builder (group.userData.lamps, world xyz) */
   lamps?: Vec3[];
+  /** the hero house box (night uplights graze its front) */
+  subject?: { x: number; z: number; w: number; d: number };
+}
+
+const RAD = Math.PI / 180;
+/**
+ * Night directions, set by the hero framing (render/camera.ts: the 3/4 view from 33 degrees on the hero side)
+ * rather than by the ephemeris: readability wins. The moon hangs low in the sky beside the house (in frame on
+ * phones and desktops alike, never over the roof); the moonlight comes from high on the camera side so the
+ * front and the near side read, with soft shadows falling away from the viewer.
+ */
+export function nightDirs(side: number) {
+  const az = 33 * RAD * side;
+  const cx = Math.sin(az), cz = Math.cos(az); // the camera, seen from the house
+  const fx = -cx, fz = -cz; // the view
+  const rx = -fz, rz = fx; // screen right
+  const th = 10 * RAD * side, el = 11.5 * RAD;
+  let hx = fx * Math.cos(th) + rx * Math.sin(th), hz = fz * Math.cos(th) + rz * Math.sin(th);
+  let l = Math.hypot(hx, hz); hx /= l; hz /= l;
+  const moon: Vec3 = [hx * Math.cos(el), Math.sin(el), hz * Math.cos(el)];
+  let kx = cx + rx * 0.4 * side, kz = cz + rz * 0.4 * side;
+  l = Math.hypot(kx, kz); kx /= l; kz /= l;
+  const ke = 40 * RAD;
+  const key: Vec3 = [kx * Math.cos(ke), Math.sin(ke), kz * Math.cos(ke)];
+  return { moon, key };
 }
 
 const SKY_VERT = /* glsl */ `
@@ -43,8 +70,8 @@ void main() {
 }`;
 const SKY_FRAG = /* glsl */ `
 uniform vec3 zenith; uniform vec3 horizon; uniform vec3 ground; uniform vec3 haze; uniform vec3 far; uniform vec3 cloudCol;
-uniform vec3 sunDir; uniform vec3 moonDir; uniform vec3 sunCol; uniform float glow; uniform float disc; uniform float gain;
-uniform float night; uniform float clouds; uniform float detail;
+uniform vec3 sunDir; uniform vec3 sunCol; uniform float glow; uniform float disc; uniform float gain;
+uniform float night; uniform float clouds; uniform float detail; uniform vec3 moonPos;
 uniform sampler2D hdri; uniform float hdriMix; uniform float hdriRot; uniform float hdriGain; uniform float hdriClip;
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -70,19 +97,42 @@ void main() {
   col += glowCol;
 #ifdef VISIBLE
   vec2 cxz = normalize(d.xz + 1e-5);
-  // night: stars and a moon (hidden by clouds below)
+  // night: a blue-hour / moonlit sky (never black): indigo zenith, blue mid-sky, a teal-violet city glow low
+  // down, stars thickening towards the zenith, a moon with a soft halo
   float starMask = 0.0;
-  if (night > 0.05 && h > 0.0) {
-    vec3 sd = d * 190.0;
+  vec3 mdir = normalize(moonPos);
+  float mdist = length(d - mdir); // ~ angle from the moon (radians)
+  vec4 moonDisc = vec4(0.0);
+  // (golden hour carries a trace of "night" for the window glow: the night sky only starts after sunset)
+  float nsky = smoothstep(0.15, 0.6, night);
+  if (nsky > 0.0 && h > -0.02) {
+    float n = nsky;
+    // the city glow: teal right at the tree-line, a violet band above it
+    col = mix(col, vec3(0.05, 0.085, 0.11), exp(-hp * 16.0) * 0.55 * n);
+    col = mix(col, vec3(0.085, 0.07, 0.15), exp(-abs(hp - 0.09) * 14.0) * 0.32 * n);
+    // a faint warm sodium haze hugging the tree-line
+    col += vec3(0.30, 0.17, 0.08) * exp(-abs(h) * 30.0) * 0.12 * n;
+    vec3 sd = d * 210.0;
     vec3 cell = floor(sd);
     float r = hash(cell.xy + cell.z * 7.31);
-    float pt = smoothstep(0.32, 0.0, length(fract(sd) - 0.5));
-    starMask = step(0.996, r) * pt * (0.35 + 0.9 * hash(cell.zx + 3.1)) * smoothstep(0.04, 0.35, h);
-    float m = max(dot(d, normalize(moonDir)), 0.0);
-    col += vec3(0.55, 0.62, 0.8) * (pow(m, 90.0) * 0.18 + pow(m, 9.0) * 0.05) * night;
-    col += vec3(1.0, 0.97, 0.9) * smoothstep(0.99975, 0.99985, m) * 1.6 * night;
-    // warm sodium / city glow just above the horizon
-    col += vec3(0.30, 0.17, 0.08) * exp(-abs(h) * 16.0) * 0.32 * night;
+    vec3 jit = vec3(hash(cell.yz + 1.3), hash(cell.zx + 2.7), hash(cell.xy + 5.1)) - 0.5;
+    float pt = smoothstep(0.26, 0.0, length(fract(sd) - 0.5 - jit * 0.4));
+    float dens = mix(0.993, 0.984, smoothstep(0.06, 0.5, h));
+    float mag = hash(cell.zx + 3.1);
+    starMask = step(dens, r) * pt * (0.4 + 2.4 * mag * mag * mag) * smoothstep(0.025, 0.13, h) * smoothstep(0.05, 0.25, mdist) * n;
+    // moon halo (also lifts the sky around it) and the disc with soft maria and limb darkening
+    col += vec3(0.42, 0.5, 0.72) * (exp(-mdist / 0.045) * 0.16 + exp(-mdist / 0.2) * 0.05) * n;
+    float R = 0.0165;
+    if (mdist < R * 1.4) {
+      vec3 T = normalize(cross(mdir, vec3(0.0, 1.0, 0.0)));
+      vec3 B = cross(T, mdir);
+      vec2 q = vec2(dot(d - mdir, T), dot(d - mdir, B)) / R;
+      float rr = length(q);
+      float maria = vnoise(q * 2.1 + vec2(3.7, 1.2)) * 0.62 + vnoise(q * 5.3 + vec2(1.3, 7.9)) * 0.38;
+      float shade = 1.0 - 0.3 * smoothstep(0.42, 0.72, maria);
+      float limb = 0.8 + 0.2 * sqrt(max(0.0, 1.0 - rr * rr));
+      moonDisc = vec4(vec3(1.0, 0.97, 0.9) * 2.6 * shade * limb, smoothstep(1.0, 0.9, rr) * n);
+    }
   }
   // a few soft clouds: lit on the sun side, cooler underneath, thinning towards the horizon
   float ca = 0.0;
@@ -93,9 +143,13 @@ void main() {
     ca = smoothstep(lo, lo + 0.24, n) * smoothstep(0.015, 0.16, h) * 0.9;
     float lit = 0.72 + 0.28 * smoothstep(lo, lo + 0.45, n) + 0.35 * pow(s, 6.0);
     vec3 cc = mix(mix(zenith, horizon, 0.5) * 1.15, cloudCol, 0.7) * lit;
+    // moonlit: thin clouds stay clear of the disc, their edges silvered near it
+    ca *= 1.0 - nsky * (1.0 - smoothstep(0.03, 0.11, mdist));
+    cc += vec3(0.16, 0.19, 0.26) * exp(-mdist / 0.3) * nsky * lit;
     col = mix(col, cc, ca);
   }
-  col += vec3(0.85, 0.9, 1.0) * starMask * night * (1.0 - ca);
+  col = mix(col, moonDisc.rgb, moonDisc.a);
+  col += vec3(0.85, 0.9, 1.0) * starMask * (1.0 - ca);
   // distant hills and a tree-line on the horizon, faded into the haze (aerial perspective)
   if (detail > 0.5) {
     float hill = 0.008 + 0.016 * vnoise(cxz * 2.3 + 11.0) + 0.004 * vnoise(cxz * 9.0);
@@ -129,7 +183,7 @@ function useSkyMaterial(visible: boolean, lite: boolean) {
     uniforms: {
       zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, ground: { value: new THREE.Color() }, haze: { value: new THREE.Color() },
       far: { value: new THREE.Color() }, cloudCol: { value: new THREE.Color() },
-      sunDir: { value: new THREE.Vector3(0, 1, 0) }, moonDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() },
+      sunDir: { value: new THREE.Vector3(0, 1, 0) }, moonPos: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color() },
       glow: { value: 0 }, disc: { value: 0 }, gain: { value: 1 }, night: { value: 0 }, clouds: { value: 0 }, detail: { value: 1 },
       hdri: { value: null }, hdriMix: { value: 0 }, hdriRot: { value: 0 }, hdriGain: { value: 1 }, hdriClip: { value: 8 },
     },
@@ -137,7 +191,7 @@ function useSkyMaterial(visible: boolean, lite: boolean) {
     vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
   }), [visible, lite]);
 }
-function setSky(m: THREE.ShaderMaterial, look: Look, dir: Vec3, o: { env: boolean; studio?: boolean }) {
+function setSky(m: THREE.ShaderMaterial, look: Look, dir: Vec3, o: { env: boolean; studio?: boolean; moon?: Vec3 }) {
   const u = m.uniforms;
   (u.zenith.value as THREE.Color).set(look.zenith);
   (u.horizon.value as THREE.Color).set(look.horizon);
@@ -147,8 +201,8 @@ function setSky(m: THREE.ShaderMaterial, look: Look, dir: Vec3, o: { env: boolea
   (u.far.value as THREE.Color).set(look.far);
   (u.cloudCol.value as THREE.Color).set(look.cloud);
   (u.sunDir.value as THREE.Vector3).set(dir[0], dir[1], dir[2]);
-  // the night key comes from the moon: same azimuth, higher in the sky
-  (u.moonDir.value as THREE.Vector3).set(dir[0], 0.62, dir[2]).normalize();
+  // the moon (night key direction: SunRig / nightDirs)
+  if (o.moon) (u.moonPos.value as THREE.Vector3).set(o.moon[0], o.moon[1], o.moon[2]);
   (u.sunCol.value as THREE.Color).set(look.sun);
   u.glow.value = o.env ? 0 : look.glow * (1 - look.night);
   u.disc.value = o.env ? 0 : look.night > 0.5 ? 0 : 3;
@@ -159,11 +213,11 @@ function setSky(m: THREE.ShaderMaterial, look: Look, dir: Vec3, o: { env: boolea
 }
 
 /** Visible sky: big gradient dome (direction from the camera), drawn first, on layer 1 only. */
-function SkyDome({ look, dir, studio, lite }: { look: Look; dir: Vec3; studio: boolean; lite: boolean }) {
+function SkyDome({ look, dir, moon, studio, lite }: { look: Look; dir: Vec3; moon: Vec3; studio: boolean; lite: boolean }) {
   const mat = useSkyMaterial(true, lite);
   const ref = useRef<THREE.Mesh>(null);
   useEffect(() => () => mat.dispose(), [mat]);
-  useLayoutEffect(() => setSky(mat, look, dir, { env: false, studio }), [mat, look, dir, studio]);
+  useLayoutEffect(() => setSky(mat, look, dir, { env: false, studio, moon }), [mat, look, dir, moon, studio]);
   // layer 1: seen by the main camera, ignored by contact-shadow / env / shadow cameras
   useLayoutEffect(() => { ref.current?.layers.set(SKY_LAYER); }, []);
   return (
@@ -217,27 +271,38 @@ function EnvDome({ look, dir, hdri, onFade }: { look: Look; dir: Vec3; hdri: Hdr
 }
 
 /** keep the subject crisp and fade the far context: fog starts just behind the orbit target */
-function FogFollow({ R }: { R: number }) {
+function FogFollow({ R, night }: { R: number; night: number }) {
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, scene, controls }) => {
     const f = scene.fog as THREE.Fog | null;
     if (!f) return;
     const t = (controls as unknown as { target?: THREE.Vector3 } | null)?.target;
     const d = t ? camera.position.distanceTo(t) : v.setFromMatrixPosition(camera.matrixWorld).length();
-    f.near = d + R * 0.35;
-    f.far = d + R * 2.4;
+    // night: the haze closes in a little, so the street fades into the dark beyond the lit plot
+    f.near = d + R * (0.35 - 0.12 * night);
+    f.far = d + R * (2.4 - 0.9 * night);
   });
   return null;
 }
 
-export function SunRig({ unit, R, focus, dir: sunDir, look, tier, sunRef, lamps }: RigProps) {
+export function SunRig({ unit, R, focus, dir: sunDir, look, tier, sunRef, lamps, subject }: RigProps) {
+  const plotG = useMemo(() => (unit.kind === "plot" ? plotGeom(unit) : null), [unit]);
+  const nd = useMemo(() => nightDirs(plotG?.sideRoad || 1), [plotG]);
+  // night: the key turns from the (set) sun to the moonlight direction as the sky darkens
+  const nightKey = unit.kind === "plot" ? THREE.MathUtils.smoothstep(look.night, 0.3, 0.9) : 0;
+  const nk = Math.round(nightKey * 40) / 40;
   // dollhouse flats: a low golden sun is blocked by the cut walls and leaves every room in shade, so
   // the key never drops below ~30 degrees there (still low enough for sun patches through windows)
   const dir = useMemo<Vec3>(() => {
-    if (unit.kind === "plot" || sunDir[1] >= 0.5) return sunDir;
+    if (unit.kind === "plot") {
+      if (nk <= 0) return sunDir;
+      const v = new THREE.Vector3(...sunDir).lerp(new THREE.Vector3(...nd.key), nk).normalize();
+      return [v.x, v.y, v.z];
+    }
+    if (sunDir[1] >= 0.5) return sunDir;
     const h = Math.hypot(sunDir[0], sunDir[2]) || 1, c = Math.sqrt(1 - 0.25);
     return [(sunDir[0] / h) * c, 0.5, (sunDir[2] / h) * c];
-  }, [unit.kind, sunDir]);
+  }, [unit.kind, sunDir, nk, nd]);
   const L = Math.max(30, focus.half * 3);
   const pos: Vec3 = [focus.x + dir[0] * L, dir[1] * L, focus.z + dir[2] * L];
   const light = useRef<THREE.DirectionalLight>(null);
@@ -279,6 +344,9 @@ export function SunRig({ unit, R, focus, dir: sunDir, look, tier, sunRef, lamps 
     return () => { alive = false; };
   }, [hdriName]);
   const fillI = look.fillI * ex * Math.max(backlit, night > 0.5 ? 1 : 0);
+  // night haze is darker than the horizon glow, so far trees and roofs read as silhouettes against it
+  const fogN = THREE.MathUtils.smoothstep(night, 0.3, 0.9);
+  const fogCol = useMemo(() => (fogN > 0 ? "#" + new THREE.Color(look.haze).lerp(new THREE.Color("#10152A"), fogN * 0.7).getHexString() : look.haze), [look.haze, fogN]);
   const fillOn = fillI > 0.01;
   useLayoutEffect(() => {
     const l = fill.current, t = fillTarget.current;
@@ -286,9 +354,9 @@ export function SunRig({ unit, R, focus, dir: sunDir, look, tier, sunRef, lamps 
   }, [focus.x, focus.z, fillOn]);
   return (
     <>
-      <SkyDome look={look} dir={dir} studio={!plot} lite={tier === "lite"} />
-      <fog attach="fog" args={[look.haze, R * 2.6, R * 8]} />
-      <FogFollow R={R} />
+      <SkyDome look={look} dir={sunDir} moon={nd.moon} studio={!plot} lite={tier === "lite"} />
+      <fog attach="fog" args={[fogCol, R * 2.6, R * 8]} />
+      <FogFollow R={R} night={fogN} />
       <hemisphereLight args={[look.hemiSky, look.hemiGround, look.hemiI * ex]} />
       <directionalLight
         ref={light}
@@ -312,7 +380,13 @@ export function SunRig({ unit, R, focus, dir: sunDir, look, tier, sunRef, lamps 
         <Lightformer form="rect" intensity={look.bounceI} color={look.bounce} position={[0, -4, 0]} rotation-x={-Math.PI / 2} scale={[40, 40, 1]} />
         {night > 0.3 && <Lightformer form="ring" intensity={night * 0.8} color="#FFB867" position={[0, 2, 18]} scale={4} target={[0, 0, 0]} />}
       </Environment>
-      {night > 0.2 && <Lamps unit={unit} k={night} points={lamps} focus={focus} lite={tier === "lite"} />}
+      {night > 0.2 && !plot && <FlatLamps unit={unit} k={night} lite={tier === "lite"} />}
+      {night > 0.15 && plot && plotG && (
+        <NightLights night={night} lite={tier === "lite"} hero={{ x: 0, z: 0, w: plotG.W, d: plotG.D }} house={subject} rebuild={lamps} />
+      )}
+      {/* Standard plots: NightLights keeps 3 real point lights; hold the same count (dark, parked) by day so the
+          scene's light count never changes and nothing recompiles when a client switches to night */}
+      {!(night > 0.15) && plot && plotG && tier !== "lite" && [0, 1, 2].map((i) => <pointLight key={`nl${i}`} position={[0, -50, 0]} intensity={0} distance={1} decay={2} />)}
       {!plot && <InteriorLights night={night} lite={tier === "lite"} rebuild={lamps} />}
     </>
   );
@@ -345,113 +419,16 @@ function InteriorLights({ night, lite, rebuild }: { night: number; lite: boolean
   return null;
 }
 
-/* ---------------------------------------------------------------------------------------------
- * Night practicals. Builder fixtures (wall lights, bollards, downlights) come in as points; lamp
- * posts (scene objects with an emissive bulb) and lit ground-floor windows are found in the scene
- * graph, so warm light spills onto the lawn, the drive and the street without builder changes.
- * --------------------------------------------------------------------------------------------- */
-interface Practicals { posts: Vec3[]; windows: Vec3[] }
-
-const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3();
-function findPracticals(scene: THREE.Scene, focus: RigProps["focus"]): Practicals {
-  const posts: Vec3[] = [];
-  const win = new Map<string, { area: number; p: THREE.Vector3; n: THREE.Vector3 }>();
-  scene.updateMatrixWorld();
-  scene.traverse((o) => {
-    const me = o as THREE.Mesh;
-    if (!me.isMesh || !me.visible || Array.isArray(me.material)) return;
-    const m = me.material as THREE.MeshStandardMaterial;
-    const id = m.userData?.lib ?? m.userData?.derivedFrom;
-    if (id === "led.warm" && m.userData?.derivedFrom && me.geometry.attributes.position) {
-      // an emissive bulb up high = a lamp post head
-      me.getWorldPosition(_v);
-      if (_v.y > 2.4 && !posts.some((p) => Math.hypot(p[0] - _v.x, p[2] - _v.z) < 1.5)) posts.push([_v.x, _v.y - 0.15, _v.z]);
-      return;
-    }
-    if (id !== "glass.window") return;
-    // lit windows: cluster the vertical, outward-facing glass triangles of the (merged) window glass
-    const pos = me.geometry.attributes.position as THREE.BufferAttribute;
-    const idx = me.geometry.index;
-    const tri = idx ? idx.count / 3 : pos.count / 3;
-    if (tri > 6000) return;
-    for (let t = 0; t < tri; t++) {
-      const i0 = idx ? idx.getX(t * 3) : t * 3, i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-      _a.fromBufferAttribute(pos, i0).applyMatrix4(me.matrixWorld);
-      _b.fromBufferAttribute(pos, i1).applyMatrix4(me.matrixWorld);
-      _c.fromBufferAttribute(pos, i2).applyMatrix4(me.matrixWorld);
-      _n.subVectors(_b, _a).cross(_v.subVectors(_c, _a));
-      const area = _n.length() / 2;
-      if (area < 0.05) continue;
-      _n.normalize();
-      if (Math.abs(_n.y) > 0.3) continue;
-      const cx = (_a.x + _b.x + _c.x) / 3, cy = (_a.y + _b.y + _c.y) / 3, cz = (_a.z + _b.z + _c.z) / 3;
-      if (cy > 3.4 || cy < 0.3) continue; // ground floor only (light reaching the ground)
-      // keep the outward face: normal pointing away from the house centre
-      if (_n.x * (cx - focus.x) + _n.z * (cz - focus.z) < 0) continue;
-      const key = `${Math.round(cx / 1.6)},${Math.round(cz / 1.6)}`;
-      const w = win.get(key);
-      if (w) { w.area += area; w.p.addScaledVector(new THREE.Vector3(cx, cy, cz), area); }
-      else win.set(key, { area, p: new THREE.Vector3(cx, cy, cz).multiplyScalar(area), n: _n.clone() });
-    }
-  });
-  const windows = [...win.values()].filter((w) => w.area > 0.6)
-    // prefer big windows on the road-facing front (+Z)
-    .sort((a, b) => b.area * (1 + Math.max(0, b.n.z)) - a.area * (1 + Math.max(0, a.n.z)))
-    .map((w) => { const p = w.p.multiplyScalar(1 / w.area).addScaledVector(w.n, 1.1); return [p.x, Math.max(1.2, p.y - 0.2), p.z] as Vec3; });
-  posts.sort((a, b) => Math.hypot(a[0] - focus.x, a[2] - focus.z) - Math.hypot(b[0] - focus.x, b[2] - focus.z));
-  return { posts, windows };
-}
-
-/** Warm practical lights once the sun is down ("dusk with lights on"). */
-function Lamps({ unit, k, points, focus, lite }: { unit: Unit; k: number; points?: Vec3[]; focus: RigProps["focus"]; lite: boolean }) {
-  const scene = useThree((s) => s.scene);
-  const invalidate = useThree((s) => s.invalidate);
-  const [found, setFound] = useState<Practicals>({ posts: [], windows: [] });
-  const plot = unit.kind === "plot";
-  // scan after the template has been (re)built; again a little later for lazily added objects
-  useEffect(() => {
-    if (!plot) return;
-    const run = () => { setFound(findPracticals(scene, focus)); invalidate(); };
-    const t1 = setTimeout(run, 300), t2 = setTimeout(run, 2500);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [scene, focus, points, plot, invalidate]);
-  // builder fixtures first (wall lights, bollards, gate lamps); a few real lights, nearest the subject
-  const fixtures = useMemo(() => (points ?? [])
-    .map((p) => ({ p, d: Math.hypot(p[0] - focus.x, p[2] - focus.z) }))
-    .sort((a, b) => a.d - b.d).slice(0, lite ? 2 : 4).map((x) => x.p), [points, focus.x, focus.z, lite]);
-  const spots = useMemo(() => {
-    const info = sceneInfo(unit);
-    return plot
-      ? ([info.anchors.entry, info.anchors.gate].filter(Boolean) as [number, number][])
-      : (info.roomRects ?? []).filter((r) => r.kind === "living" || r.kind === "bedroom" || r.kind === "dining" || r.kind === "kitchen").map((r) => [r.x, r.z] as [number, number]);
-  }, [unit, plot]);
-  const warm = "#FFB46A";
-  if (!plot) {
-    // flats: warm 3000K pools in the main rooms
-    return (
-      <>
-        {spots.slice(0, lite ? 2 : 3).map(([x, z], i) => (
-          <pointLight key={i} position={[x, 2.3, z]} color={warm} intensity={9 * k} distance={7} decay={2} />
-        ))}
-      </>
-    );
-  }
-  const windows = found.windows.slice(0, lite ? 1 : 3);
-  const posts = found.posts.slice(0, lite ? 1 : 2);
+/** Flats after dusk: warm 3000K pools in the main rooms (plots use render/NightLights.tsx). */
+function FlatLamps({ unit, k, lite }: { unit: Unit; k: number; lite: boolean }) {
+  const spots = useMemo(() => (sceneInfo(unit).roomRects ?? [])
+    .filter((r) => r.kind === "living" || r.kind === "bedroom" || r.kind === "dining" || r.kind === "kitchen")
+    .map((r) => [r.x, r.z] as [number, number]), [unit]);
   return (
     <>
-      {fixtures.map(([x, y, z], i) => (
-        <pointLight key={`f${i}`} position={[x, y - 0.15, z]} color={warm} intensity={14 * k} distance={7} decay={2} />
+      {spots.slice(0, lite ? 2 : 3).map(([x, z], i) => (
+        <pointLight key={i} position={[x, 2.3, z]} color="#FFB46A" intensity={9 * k} distance={7} decay={2} />
       ))}
-      {/* window light spilling onto the lawn / drive */}
-      {windows.map(([x, y, z], i) => (
-        <pointLight key={`w${i}`} position={[x, y, z]} color="#FFB872" intensity={20 * k} distance={8} decay={2} />
-      ))}
-      {/* lamp posts: a pool of light on the footpath and the road */}
-      {posts.map(([x, y, z], i) => (
-        <pointLight key={`p${i}`} position={[x, y, z]} color="#FFC07A" intensity={70 * k} distance={16} decay={2} />
-      ))}
-      {!fixtures.length && spots.slice(0, 1).map(([x, z], i) => <pointLight key={`e${i}`} position={[x, 2.8, z]} color={warm} intensity={22 * k} distance={10} decay={2} />)}
     </>
   );
 }

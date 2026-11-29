@@ -6,11 +6,14 @@
 import * as THREE from "three";
 import type { Unit } from "@/lib/mock";
 import type { SceneDoc } from "@/lib/scene/types";
-import { Kit, type Prop, type PropKind } from "@/lib/scene/arch/kit";
-import { ashokaTree, bougainvillea, coconutPalm, neemTree, roundShrub } from "@/lib/scene/vegetation/trees";
-import { scooter } from "@/lib/scene/models/vehicles";
+import { Kit, type Prop } from "@/lib/scene/arch/kit";
+import { vegetationProps } from "@/lib/scene/vegetation/props";
+import { STREET_PROPS } from "@/lib/scene/arch/street";
+import { NEIGHBOURHOOD_PROPS } from "@/lib/scene/arch/neighbourhood";
 import { archMats } from "@/lib/scene/arch/finish";
-import { compound, context } from "@/lib/scene/arch/site";
+import { compound } from "@/lib/scene/arch/compound";
+import { context } from "@/lib/scene/arch/site";
+import { noteTexture } from "@/lib/scene/materials";
 import { PLOT_BUILDERS, canonical } from "@/lib/scene/arch/plots";
 import { plotGeom, templateById, type TemplateId } from "@/lib/scene/templates";
 
@@ -37,6 +40,7 @@ function boardMaterial(lines: string[]) {
   g.font = "500 40px system-ui, sans-serif";
   lines.slice(1).forEach((l, i) => g.fillText(l, 256, 215 + i * 50));
   const tex = new THREE.CanvasTexture(cv);
+  noteTexture(`canvas.plotBoard:${key}`, 512 * 320 * 4 * 1.34);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 });
@@ -44,20 +48,22 @@ function boardMaterial(lines: string[]) {
   return m;
 }
 
-/* library items the kit asked for (street trees, flowering shrubs, parked two-wheelers): one prototype per
-   kind per build, cloned (shared geometry + materials); SceneCanvas merges them per material afterwards */
-const PROP_BUILD: Record<PropKind, (color?: string) => THREE.Group> = {
-  neem: neemTree, ashoka: ashokaTree, palm: coconutPalm, bougainvillea, shrub: roundShrub, scooter: (c) => scooter(c),
-};
-function addProps(root: THREE.Group, props: Prop[]) {
-  if (!props.length) return;
+/* library items the kits asked for: vegetation instantiates its own (lib/scene/vegetation/props.ts); street and
+   neighbourhood props are cloned here from one prototype per kind (shared geometry + materials). SceneCanvas
+   merges plain meshes per material afterwards (InstancedMesh is left as is). */
+const OTHER_PROPS: Record<string, (color?: string) => THREE.Group> = { ...STREET_PROPS, ...NEIGHBOURHOOD_PROPS };
+function addProps(root: THREE.Group, props: Prop[], cam?: [number, number]) {
+  const veg = vegetationProps(props, { cam });
+  if (veg) root.add(veg);
+  const rest = props.filter((p) => OTHER_PROPS[p.kind]);
+  if (!rest.length) return;
   const g = new THREE.Group();
   g.name = "props";
   const proto = new Map<string, THREE.Group>();
-  for (const p of props) {
+  for (const p of rest) {
     const key = `${p.kind}|${p.color ?? ""}`;
     let src = proto.get(key);
-    if (!src) { src = PROP_BUILD[p.kind](p.color); proto.set(key, src); }
+    if (!src) { src = OTHER_PROPS[p.kind](p.color); proto.set(key, src); }
     const o = src.clone();
     o.position.set(...p.pos);
     o.rotation.y = p.rotY;
@@ -77,7 +83,7 @@ export function buildPlot(unit: Unit, template: TemplateId, materials: SceneDoc[
 
   // context: ground, roads, footpaths, neighbours
   const kc = new Kit();
-  context(kc, { W: P.W, D: P.D, roadM: P.roadM, sideRoad: P.sideRoad, seed, neighbours: true });
+  context(kc, { W: P.W, D: P.D, roadM: P.roadM, sideRoad: P.sideRoad, seed, neighbours: true, heroEmpty: tpl === "empty-plot" });
   root.add(kc.build("context"));
 
   // compound wall + gates (world frame; the empty plot keeps the land open)
@@ -89,7 +95,9 @@ export function buildPlot(unit: Unit, template: TemplateId, materials: SceneDoc[
   const out = PLOT_BUILDERS[tpl]({ k: ks, M, P: Pc, seed }) as { board?: { x: number; y: number; z: number; w: number; h: number } } | undefined;
   if (mirrored) ks.pop();
   root.add(ks.build("house"));
-  addProps(root, [...kc.props, ...ks.props]);
+  // the hero camera stands ~33 deg off the front on the hero side, ~28 m out: trees near it get full detail
+  const hs = P.sideRoad || 1;
+  addProps(root, [...kc.props, ...ks.props], [hs * 15, P.D / 2 + 20]);
 
   if (out?.board) {
     const b = out.board;

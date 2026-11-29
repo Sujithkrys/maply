@@ -338,7 +338,8 @@ function ApiBridge({ apiRef, unit, R, ty, runRef, pipe, sunRef, lite, setHd, fra
           );
         } finally {
           setRenderState({ tier: lite ? "lite" : "standard", night });
-          gl.shadowMap.autoUpdate = !lite;
+          // back to the canvas's own mode (ShadowBake: baked on Lite and in the read-only tour)
+          gl.shadowMap.autoUpdate = gl.domElement.dataset.bakedShadows !== "1";
           gl.shadowMap.needsUpdate = true;
           if (sun && savedSun) {
             sun.castShadow = savedSun.cast;
@@ -442,12 +443,15 @@ function subjectOf(unit: Unit, group: THREE.Group, template: string, dollhouse: 
   return { subject: { x: H.x, z: H.z, w: H.w, d: H.d, h: Math.min(16, top + 0.3), side, plot }, interior: false, lamps };
 }
 
-function Template({ unit, doc, dollhouse, onFraming }: { unit: Unit; doc: SceneDoc; dollhouse: boolean; onFraming: (f: Framing) => void }) {
+function Template({ unit, doc, dollhouse, tier, onFraming }: { unit: Unit; doc: SceneDoc; dollhouse: boolean; tier: "lite" | "standard"; onFraming: (f: Framing) => void }) {
   const { template, materials, finish, slots } = doc;
   // rebuild only when the build inputs change by VALUE (doc / materials / unit objects are often
-  // re-created with the same content on load, which rebuilt flats 5-12 times)
-  const buildKey = `${unit.id}|${template}|${finish ?? ""}|${JSON.stringify(materials ?? null)}|${JSON.stringify(slots ?? null)}|${dollhouse}`;
+  // re-created with the same content on load, which rebuilt flats 5-12 times). The tier is a build input:
+  // the environment picks its LOD bands, Lite drops and texture sizes from it.
+  const buildKey = `${unit.id}|${template}|${finish ?? ""}|${JSON.stringify(materials ?? null)}|${JSON.stringify(slots ?? null)}|${dollhouse}|${tier}`;
   const group = useMemo(() => {
+    // builders read the tier from the render state: make sure it is this build's tier (HD stills switch it)
+    setRenderState({ tier });
     const g = buildTemplate(unit, { template, materials, finish, slots, objects: [], updatedAt: 0 }, { dollhouse });
     mergeStatic(g);
     return g;
@@ -574,7 +578,10 @@ function WalkSpots({ walk }: { walk: Props["walk"] }) {
 function ShadowBake({ lite, deps }: { lite: boolean; deps: string }) {
   const { gl, invalidate } = useThree();
   useEffect(() => {
+    // baked (rendered once per change) on Lite and in the read-only tour: nothing in the shadow pass animates
+    // there (foliage shadows are static), so re-rendering the shadow map every frame only costs time
     gl.shadowMap.autoUpdate = !lite;
+    gl.domElement.dataset.bakedShadows = lite ? "1" : "0";
     gl.shadowMap.needsUpdate = true;
     invalidate();
     // a second bake once lazily built pieces (textures, env) have settled
@@ -656,7 +663,8 @@ export default function SceneCanvas(p: Props) {
   // flats: the dollhouse and walk keep golden hour's low light but not its amber cast
   const look = useMemo(() => (unit.kind === "flat" ? interiorLook(lookAt(p.sun.alt)) : lookAt(p.sun.alt)), [p.sun.alt, unit.kind]);
   const tier = lite ? "lite" : "standard";
-  useEffect(() => { setRenderState({ tier, night: look.night }); }, [tier, look.night]);
+  // set synchronously, before the canvas builds its children: the environment builders read the tier at build
+  useMemo(() => setRenderState({ tier, night: look.night }), [tier, look.night]);
 
   const [framing, setFraming] = useState<Framing>(() => ({ subject: { x: 0, z: 0, w: info.bounds.w * 0.6, d: info.bounds.d * 0.6, h: 6 }, interior: unit.kind === "flat" }));
   const onFraming = useCallback((f: Framing) => setFraming((cur) => (JSON.stringify(cur) === JSON.stringify(f) ? cur : f)), []);
@@ -707,12 +715,12 @@ export default function SceneCanvas(p: Props) {
     >
       <Setup />
       <GlbRefresh />
-      <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} lamps={framing.lamps} />
-      <Template unit={unit} doc={doc} dollhouse={p.dollhouse} onFraming={onFraming} />
+      <SunRig unit={unit} R={R} focus={focus} dir={p.sun.dir} look={look} tier={tier} sunRef={sunRef} lamps={framing.lamps} subject={framing.interior ? undefined : framing.subject} />
+      <Template unit={unit} doc={doc} dollhouse={p.dollhouse} tier={tier} onFraming={onFraming} />
       {doc.objects.map((o) => (
         <ObjectNode key={o.id} o={o} selected={o.id === selectedId && !clean && !p.readOnly} warn={p.clashIds.has(o.id) && !clean && !p.readOnly} onPick={onPick} register={register} readOnly={p.readOnly} />
       ))}
-      <ShadowBake lite={lite} deps={contactKey + p.sun.dir.join(",")} />
+      <ShadowBake lite={lite || !!p.readOnly} deps={contactKey + p.sun.dir.join(",") + (p.readOnly ? `|${look.night}` : "")} />
       {(
         <ContactShadows key={contactKey} position={[0, 0.012, 0]} scale={contactSize} resolution={1024} far={unit.kind === "plot" ? 3 : 1.6} blur={2.4} opacity={unit.kind === "plot" ? 0.35 : 0.5} frames={1} color="#1d1a17" />
       )}

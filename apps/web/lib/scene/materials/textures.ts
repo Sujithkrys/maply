@@ -3,164 +3,17 @@
  * Every recipe is seamless (tileable), works at any resolution and is described in real-world metres:
  * `tile` = the size in metres one copy of the texture covers, so repeat = surface size / tile.
  * Output: sRGB colour, linear roughness (G channel, as three.js reads it) and a tangent-space normal
- * map derived from a height field in metres. Kept import-free so it can be unit-rendered in Node.
+ * map derived from a height field in metres. No DOM / three.js imports, so it can be unit-rendered in Node.
+ * Shared noise / cell / encoder helpers live in ./texkit.ts; ground surfaces (pavers, lawn, soil, asphalt, kerb)
+ * in ./ground.ts, context-building and vegetation recipes in ./neighbourhood.ts and
+ * lib/scene/vegetation/materials.ts. They are merged into RECIPES below.
  */
+import { cellRand, cells, clamp01, colorMap, ctx, fbm, gridRows, hex, lerp3, normalMap, rng, roughMap, set3, smooth, type Row, type TexSet, type Recipe } from "./texkit";
+import { GROUND_RECIPES } from "./ground";
+import { NEIGHBOURHOOD_RECIPES } from "./neighbourhood";
+import { VEGETATION_RECIPES } from "../vegetation/materials";
 
-export interface MapData { w: number; h: number; data: Uint8ClampedArray; tile: [number, number] }
-export interface TexSet { color?: MapData; normal?: MapData; rough?: MapData }
-type RGB = [number, number, number];
-
-/* ---------------- random + noise ---------------- */
-export function rng(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** adds tileable value noise (lattice px × py cells over the whole texture) into `out` */
-function vnoise(W: number, H: number, px: number, py: number, seed: number, out: Float32Array, amp: number) {
-  px = Math.max(1, Math.min(W, Math.round(px)));
-  py = Math.max(1, Math.min(H, Math.round(py)));
-  const r = rng(seed);
-  const L = new Float32Array(px * py);
-  for (let i = 0; i < L.length; i++) L[i] = r();
-  const x0 = new Int32Array(W), x1 = new Int32Array(W), xt = new Float32Array(W);
-  for (let x = 0; x < W; x++) {
-    const f = (x / W) * px, i = Math.floor(f), t = f - i;
-    x0[x] = i % px; x1[x] = (i + 1) % px; xt[x] = t * t * t * (t * (t * 6 - 15) + 10);
-  }
-  for (let y = 0; y < H; y++) {
-    const f = (y / H) * py, j = Math.floor(f), s = f - j;
-    const ty = s * s * s * (s * (s * 6 - 15) + 10);
-    const r0 = (j % py) * px, r1 = ((j + 1) % py) * px;
-    const o = y * W;
-    for (let x = 0; x < W; x++) {
-      const a = L[r0 + x0[x]], b = L[r0 + x1[x]], c = L[r1 + x0[x]], d = L[r1 + x1[x]];
-      const t = xt[x];
-      const top = a + (b - a) * t, bot = c + (d - c) * t;
-      out[o + x] += amp * (top + (bot - top) * ty);
-    }
-  }
-}
-
-/** min-max normalised fractal noise in [0, 1] */
-function fbm(W: number, H: number, px: number, py: number, oct: number, seed: number, gain = 0.5) {
-  const out = new Float32Array(W * H);
-  let amp = 1;
-  for (let o = 0; o < oct; o++) { vnoise(W, H, px * 2 ** o, py * 2 ** o, seed + o * 977, out, amp); amp *= gain; }
-  return norm(out);
-}
-function norm(f: Float32Array) {
-  let lo = Infinity, hi = -Infinity;
-  for (let i = 0; i < f.length; i++) { const v = f[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
-  const k = hi > lo ? 1 / (hi - lo) : 0;
-  for (let i = 0; i < f.length; i++) f[i] = (f[i] - lo) * k;
-  return f;
-}
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const smooth = (a: number, b: number, v: number) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-const hex = (h: string): RGB => { const n = parseInt(h.slice(1), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
-const lerp3 = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-
-/* ---------------- cell layouts (tiles, bricks, planks, stones, slats) ---------------- */
-interface Row { y0: number; y1: number; cuts: number[] }
-interface Cells { id: Int32Array; edge: Float32Array; lu: Float32Array; lv: Float32Array; n: number }
-
-/**
- * Rows of cells. A = length along the rows (px), B = across (px). Rows partition [0, B); cuts are the
- * cell starts within a row (px, wrapping). `vertical` runs the rows along texture Y (slats, columns).
- */
-function cells(W: number, H: number, rows: Row[], vertical = false): Cells {
-  const A = vertical ? H : W;
-  const N = W * H;
-  const id = new Int32Array(N), edge = new Float32Array(N), lu = new Float32Array(N), lv = new Float32Array(N);
-  let base = 0;
-  for (const r of rows) {
-    const cuts = [...r.cuts].sort((a, b) => a - b);
-    const n = cuts.length;
-    const k = new Int32Array(A), st = new Float32Array(A), en = new Float32Array(A);
-    for (let a = 0; a < A; a++) {
-      const aa = a + 0.5;
-      let j = n - 1;
-      for (let q = 0; q < n; q++) if (cuts[q] <= aa) j = q;
-      let s = cuts[j], e = j + 1 < n ? cuts[j + 1] : cuts[0] + A;
-      if (aa < cuts[0]) { s = cuts[n - 1] - A; e = cuts[0]; }
-      k[a] = j; st[a] = s; en[a] = e;
-    }
-    for (let b = r.y0; b < r.y1; b++) {
-      const bb = b + 0.5, dB = Math.min(bb - r.y0, r.y1 - bb), vB = (bb - r.y0) / (r.y1 - r.y0);
-      for (let a = 0; a < A; a++) {
-        const aa = a + 0.5;
-        const dA = Math.min(aa - st[a], en[a] - aa);
-        const i = vertical ? a * W + b : b * W + a;
-        id[i] = base + k[a];
-        edge[i] = Math.min(dA, dB);
-        const u = (aa - st[a]) / (en[a] - st[a]);
-        if (vertical) { lu[i] = vB; lv[i] = u; } else { lu[i] = u; lv[i] = vB; }
-      }
-    }
-    base += n;
-  }
-  return { id, edge, lu, lv, n: base };
-}
-
-/** regular grid rows: `rows` rows across B, `cols` cells per row, row r shifted by r * stagger (fraction of a cell) */
-function gridRows(A: number, B: number, cols: number, rows: number, stagger = 0): Row[] {
-  const out: Row[] = [];
-  for (let r = 0; r < rows; r++) {
-    const y0 = Math.round((r * B) / rows), y1 = Math.round(((r + 1) * B) / rows);
-    const off = ((r * stagger) % 1) * (A / cols);
-    out.push({ y0, y1, cuts: Array.from({ length: cols }, (_, c) => (off + (c * A) / cols) % A) });
-  }
-  return out;
-}
-
-/* ---------------- output encoders ---------------- */
-function colorMap(W: number, H: number, rgb: Float32Array, tile: [number, number]): MapData {
-  const d = new Uint8ClampedArray(W * H * 4);
-  for (let i = 0, j = 0; i < W * H; i++, j += 3) {
-    d[i * 4] = rgb[j] * 255; d[i * 4 + 1] = rgb[j + 1] * 255; d[i * 4 + 2] = rgb[j + 2] * 255; d[i * 4 + 3] = 255;
-  }
-  return { w: W, h: H, data: d, tile };
-}
-function roughMap(W: number, H: number, r: Float32Array, tile: [number, number]): MapData {
-  const d = new Uint8ClampedArray(W * H * 4);
-  for (let i = 0; i < W * H; i++) { const v = clamp01(r[i]) * 255; d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
-  return { w: W, h: H, data: d, tile };
-}
-/** height in metres -> tangent-space normal map (OpenGL convention, +V up). `res` = px per metre. */
-function normalMap(W: number, H: number, h: Float32Array, res: number, tile: [number, number], gain = 1): MapData {
-  const d = new Uint8ClampedArray(W * H * 4);
-  const k = (res / 2) * gain;
-  for (let y = 0; y < H; y++) {
-    const yu = ((y - 1 + H) % H) * W, yd = ((y + 1) % H) * W, o = y * W;
-    for (let x = 0; x < W; x++) {
-      const xl = (x - 1 + W) % W, xr = (x + 1) % W;
-      const sx = (h[o + xr] - h[o + xl]) * k;
-      const sy = (h[yd + x] - h[yu + x]) * k;
-      const inv = 1 / Math.sqrt(sx * sx + sy * sy + 1);
-      const i = (o + x) * 4;
-      d[i] = (-sx * inv * 0.5 + 0.5) * 255;
-      d[i + 1] = (sy * inv * 0.5 + 0.5) * 255;
-      d[i + 2] = (inv * 0.5 + 0.5) * 255;
-      d[i + 3] = 255;
-    }
-  }
-  return { w: W, h: H, data: d, tile };
-}
-
-/* ---------------- recipe helpers ---------------- */
-interface Ctx { W: number; H: number; res: number; tile: [number, number]; seed: number }
-function ctx(tile: [number, number], res: number, q: number, seed: number): Ctx {
-  const r = res * q;
-  return { W: Math.max(8, Math.round(tile[0] * r)), H: Math.max(8, Math.round(tile[1] * r)), res: r, tile, seed };
-}
-function set3(a: Float32Array, i: number, c: RGB, k = 1) { a[i * 3] = clamp01(c[0] * k); a[i * 3 + 1] = clamp01(c[1] * k); a[i * 3 + 2] = clamp01(c[2] * k); }
-const cellRand = (seed: number, n: number) => { const r = rng(seed); return Float32Array.from({ length: n * 4 }, () => r()); };
+export { rng, type MapData, type TexSet } from "./texkit";
 
 /* wood grain value in [0,1] at metres (xm across, ym along the grain), with a warp field sample w */
 function grain(xm: number, w: number, fib: number, rings: number) {
@@ -171,8 +24,6 @@ function grain(xm: number, w: number, fib: number, rings: number) {
   return clamp01(0.15 + 0.7 * late + (fib - 0.5) * 0.45);
 }
 
-/* ---------------- recipes ---------------- */
-type Recipe = (q: number) => TexSet;
 
 /** paint / plaster colour variation (greyscale, multiplied by the material colour) */
 function wallVar(strength: number, tileM: number, seed: number): Recipe {
@@ -500,99 +351,6 @@ function membrane(seed: number): Recipe {
   };
 }
 
-function pavers(seed: number, pal: string[], joint: string): Recipe {
-  return (q) => {
-    const c = ctx([1.2, 0.6], 427, q, seed);
-    const { W, H, res } = c;
-    const L = cells(W, H, gridRows(W, H, 4, 4, 0.5));
-    const R = cellRand(seed, L.n);
-    const P = pal.map(hex), J = hex(joint);
-    const mott = fbm(W, H, 10, 5, 4, seed + 1), gr = fbm(W, H, 200, 100, 1, seed + 2);
-    const rgb = new Float32Array(W * H * 3), h = new Float32Array(W * H), r = new Float32Array(W * H);
-    const jh = 0.003 * res, bev = 0.006 * res;
-    for (let i = 0; i < W * H; i++) {
-      const id = L.id[i], e = L.edge[i];
-      if (e < jh) { set3(rgb, i, J, 0.9 + 0.2 * gr[i]); h[i] = -0.004; r[i] = 1; continue; }
-      const col = P[Math.floor(R[id * 4] * P.length)];
-      set3(rgb, i, col, 0.9 + 0.12 * mott[i] + 0.08 * (gr[i] - 0.5) + 0.08 * (R[id * 4 + 1] - 0.5));
-      h[i] = smooth(jh, jh + bev, e) * 0.004 + 0.0005 * gr[i];
-      r[i] = 0.82 + 0.1 * gr[i];
-    }
-    return { color: colorMap(W, H, rgb, c.tile), normal: normalMap(W, H, h, res, c.tile), rough: roughMap(W, H, r, c.tile) };
-  };
-}
-
-function grass(seed: number): Recipe {
-  return (q) => {
-    const c = ctx([2, 2], 256, q, seed);
-    const { W, H, res } = c;
-    const patch = fbm(W, H, 3, 3, 5, seed), dry = fbm(W, H, 6, 6, 4, seed + 1);
-    const b1 = fbm(W, H, 260, 60, 2, seed + 2), b2 = fbm(W, H, 60, 260, 2, seed + 3), clump = fbm(W, H, 40, 40, 2, seed + 4);
-    // muted, rich lawn greens (photographic, not neon): modest chroma, a little dry straw and dark clumps
-    const G1 = hex("#5B7A47"), G2 = hex("#7E9A5D"), Y = hex("#A09D6E"), Dk = hex("#42583A");
-    const rgb = new Float32Array(W * H * 3), h = new Float32Array(W * H);
-    for (let i = 0; i < W * H; i++) {
-      const blade = Math.max(b1[i], b2[i]);
-      let col = lerp3(G1, G2, clamp01(patch[i] * 0.9 + (blade - 0.5) * 0.6));
-      col = lerp3(col, Y, 0.45 * smooth(0.6, 0.95, dry[i]));
-      col = lerp3(col, Dk, 0.5 * smooth(0.55, 0.15, blade * 0.6 + clump[i] * 0.4));
-      set3(rgb, i, col, 0.95 + 0.1 * clump[i]);
-      h[i] = blade * 0.004 + clump[i] * 0.003;
-    }
-    return { color: colorMap(W, H, rgb, c.tile), normal: normalMap(W, H, h, res, c.tile, 0.6) };
-  };
-}
-
-function soil(seed: number): Recipe {
-  return (q) => {
-    const c = ctx([2, 2], 256, q, seed);
-    const { W, H, res } = c;
-    const m = fbm(W, H, 6, 6, 5, seed), cl = fbm(W, H, 50, 50, 3, seed + 1), pb = fbm(W, H, 220, 220, 1, seed + 2);
-    const A = hex("#7A5E43"), B = hex("#9B7B59"), P = hex("#BDB1A0");
-    const rgb = new Float32Array(W * H * 3), h = new Float32Array(W * H);
-    for (let i = 0; i < W * H; i++) {
-      let col = lerp3(A, B, clamp01(m[i] * 0.8 + cl[i] * 0.3));
-      if (pb[i] > 0.86) col = lerp3(col, P, 0.7);
-      set3(rgb, i, col, 0.85 + 0.25 * cl[i]);
-      h[i] = cl[i] * 0.006 + (pb[i] > 0.86 ? 0.003 : 0);
-    }
-    return { color: colorMap(W, H, rgb, c.tile), normal: normalMap(W, H, h, res, c.tile) };
-  };
-}
-
-function asphalt(seed: number): Recipe {
-  return (q) => {
-    const c = ctx([2, 2], 256, q, seed);
-    const { W, H, res } = c;
-    const m = fbm(W, H, 5, 5, 5, seed), a1 = fbm(W, H, 300, 300, 1, seed + 1), a2 = fbm(W, H, 180, 180, 1, seed + 2), tr = fbm(W, H, 2, 24, 3, seed + 3);
-    const base = hex("#45464A");
-    const rgb = new Float32Array(W * H * 3), h = new Float32Array(W * H), r = new Float32Array(W * H);
-    for (let i = 0; i < W * H; i++) {
-      let k = 0.85 + 0.25 * m[i] - 0.08 * smooth(0.5, 0.9, tr[i]);
-      if (a1[i] > 0.82) k *= 1.35; else if (a2[i] < 0.14) k *= 0.7;
-      set3(rgb, i, base, k);
-      h[i] = (a1[i] > 0.75 ? 0.002 : 0) + 0.0012 * a2[i];
-      r[i] = 0.88 - (a1[i] > 0.82 ? 0.15 : 0);
-    }
-    return { color: colorMap(W, H, rgb, c.tile), normal: normalMap(W, H, h, res, c.tile), rough: roughMap(W, H, r, c.tile) };
-  };
-}
-
-function kerb(seed: number): Recipe {
-  return (q) => {
-    const c = ctx([1, 1], 256, q, seed);
-    const { W, H, res } = c;
-    const m = fbm(W, H, 8, 8, 4, seed), gr = fbm(W, H, 160, 160, 1, seed + 1);
-    const rgb = new Float32Array(W * H * 3), h = new Float32Array(W * H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      const j = (x / res) % 0.5 < 0.006;
-      set3(rgb, i, [1, 1, 1], (0.9 + 0.1 * m[i] + 0.05 * (gr[i] - 0.5)) * (j ? 0.7 : 1));
-      h[i] = j ? -0.004 : 0.0006 * gr[i];
-    }
-    return { color: colorMap(W, H, rgb, c.tile), normal: normalMap(W, H, h, res, c.tile) };
-  };
-}
 
 function ripples(seed: number): Recipe {
   return (q) => {
@@ -718,6 +476,9 @@ function bark(seed: number): Recipe {
 
 /* ---------------- registry ---------------- */
 export const RECIPES: Record<string, Recipe> = {
+  ...GROUND_RECIPES,
+  ...NEIGHBOURHOOD_RECIPES,
+  ...VEGETATION_RECIPES,
   wallVar: wallVar(0.07, 4, 11),
   plasterVar: wallVar(0.16, 2.5, 12),
   stipple: relief(0.5, 512, 0.25, 70, 3, 13),
@@ -743,12 +504,6 @@ export const RECIPES: Record<string, Recipe> = {
   terrazzo: terrazzo(48),
   mangalore: mangalore(51),
   membrane: membrane(52),
-  paverGrey: pavers(53, ["#A19D95", "#8F8B83", "#B1ADA4", "#979289"], "#C2B8A3"),
-  paverTerracotta: pavers(54, ["#B7744F", "#A9663F", "#C4825A", "#9C5B39"], "#CDBFA6"),
-  grass: grass(61),
-  soil: soil(62),
-  asphalt: asphalt(63),
-  kerb: kerb(64),
   water: ripples(65),
   linen: weave(71, 0.9, 0.25, 1),
   velvet: organic({ seed: 72, tileM: 0.5, res: 512, px: 40, oct: 3, amp: 0.1, depthMm: 0.05 }),

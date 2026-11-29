@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { M, blackGlass, beam, cush, dye, glow, latheGeo, pick, put, rb, rc, rcylGeo, strut } from "./kit";
 import { pillow } from "./parts";
+import { tagNightLight } from "@/lib/scene/nightLights";
 
 const G = () => new THREE.Group();
 
@@ -41,7 +42,7 @@ export function lampPost(c?: string) {
   put(g, latheGeo("lp.glass", [[0.04, 0], [0.12, 0], [0.14, 0.25], [0.04, 0.25]], 20), M("glass.frosted"), [0, 3.6, 0]);
   put(g, latheGeo("lp.bulb", [[0, 0], [0.05, 0.02], [0.06, 0.1], [0.04, 0.18], [0, 0.2]], 12), glow("#FFE0A8", 2.2), [0, 3.62, 0], undefined, undefined, false);
   rc(g, 0.05, 0.03, [0, 3.58, 0], m, 0.006, 16);
-  return g;
+  return tagNightLight(g, { kind: "street" });
 }
 
 /** low garden post light (450-750 mm): square black body, frosted glow window */
@@ -54,7 +55,7 @@ export function lawnLamp(c?: string) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(g, [0.012, 0.12, 0.012], [sx * 0.05, 0.57, sz * 0.05], m, 0.003);
   rb(g, [0.13, 0.03, 0.13], [0, 0.69, 0], m, 0.006);
   rb(g, [0.1, 0.02, 0.1], [0, 0.72, 0], m, 0.006);
-  return g;
+  return tagNightLight(g, { kind: "bollard", radius: 1.9 });
 }
 
 /** cylindrical bollard light with a louvred glow band */
@@ -65,7 +66,7 @@ export function bollard(c?: string) {
   rc(g, 0.085, 0.1, [0, 0.62, 0], glow("#FFE3B2", 1.8), 0.002, 24);
   for (let i = 0; i < 3; i++) rc(g, 0.1, 0.012, [0, 0.635 + i * 0.03, 0], m, 0.003, 24);
   put(g, latheGeo("boll.cap", [[0, 0], [0.105, 0], [0.105, 0.02], [0.09, 0.05], [0, 0.06]], 24), m, [0, 0.72, 0]);
-  return g;
+  return tagNightLight(g, { kind: "bollard" });
 }
 
 /** 1000 L loft tank (Sintex-style): ribbed black body, domed top, lid, on a concrete plinth */

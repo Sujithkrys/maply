@@ -14,6 +14,9 @@
  */
 import * as THREE from "three";
 import { RECIPES, type MapData, type TexSet } from "./textures";
+import { GROUND_DEFS, GROUND_IDS } from "./ground";
+import { NEIGHBOURHOOD_DEFS, NEIGHBOURHOOD_IDS } from "./neighbourhood";
+import { VEGETATION_DEFS, VEGETATION_IDS } from "../vegetation/materials";
 import type { SceneDoc } from "@/lib/scene/types";
 import { templateById } from "@/lib/scene/templates";
 
@@ -23,12 +26,16 @@ export const MATERIAL_IDS = [
   "wood.teak", "wood.walnut", "wood.oak.light", "wood.cladding.slats",
   "metal.black", "metal.brushed", "metal.bronze", "glass.clear", "glass.tinted", "glass.frosted",
   "tile.vitrified.600", "tile.vitrified.800", "tile.marble.statuario", "tile.marble.beige", "tile.antiskid.300", "tile.wall.subway", "tile.wall.large",
-  "floor.wood.planks", "floor.terrazzo", "roof.mangalore", "roof.membrane", "paver.grey", "paver.terracotta",
-  "grass.lawn", "soil", "asphalt", "kerb", "water.pool",
+  "floor.wood.planks", "floor.terrazzo", "roof.mangalore", "roof.membrane",
+  // ground surfaces (./ground.ts, owned by the street builder): pavers, lawn, soil, asphalt, kerb
+  ...GROUND_IDS,
+  "water.pool",
   "fabric.linen.beige", "fabric.linen.grey", "fabric.velvet.green", "fabric.velvet.blue", "leather.tan", "rug.wool",
   "quartz.white", "quartz.black", "ceramic.white", "chrome", "brass", "led.warm", "leaf.green", "bark",
   // additions (render lead): window glass glows warm at night; neutral massing for context buildings
   "glass.window", "paint.massing",
+  // environment hooks: neighbourhood (./neighbourhood.ts) and vegetation (lib/scene/vegetation/materials.ts)
+  ...NEIGHBOURHOOD_IDS, ...VEGETATION_IDS,
 ] as const;
 export type MaterialId = (typeof MATERIAL_IDS)[number];
 
@@ -41,10 +48,13 @@ export interface MaterialOpts {
   tint?: string;
   /** kept for API compatibility; quality is switched globally with setRenderTier() */
   tier?: "lite" | "standard" | "hd";
+  /** multiply by the geometry's (linear) vertex colour: one material for many tints (lib/scene/arch/kit.ts) */
+  vertexColors?: boolean;
 }
 
 type Kind = "std" | "glass" | "water" | "led" | "physical";
-interface Def {
+/** a library material definition (exported for the ground / neighbourhood / vegetation hooks) */
+export interface MaterialDef {
   color: string; rough: number; metal?: number;
   /** colour / variation recipe (its normal + roughness maps are used too unless overridden) */
   map?: string; nmap?: string; rmap?: string;
@@ -52,6 +62,8 @@ interface Def {
   /** glass: index of refraction (higher = more reflective coated glass); only clear/frosted transmit in HD */
   ior?: number;
   clearcoat?: number; clearcoatRough?: number; sheen?: string; sheenRough?: number; aniso?: number; emissive?: string; emissiveI?: number;
+  /** optional post-build hook (shader patches such as world-space ground variation, decal blending); additive, street builder */
+  fx?: (m: THREE.MeshStandardMaterial) => void;
   /** label group for the Materials panel */
   group: "paint" | "masonry" | "wood" | "metal" | "glass" | "tile" | "floor" | "roof" | "site" | "fabric" | "misc";
 }
@@ -62,7 +74,11 @@ const W = "#FFFFFF";
  *   warm white paint ~0.76 (never pure white), plaster ~0.8, concrete ~0.4, asphalt ~0.06,
  *   lawn ~0.2 rich but muted green (low chroma: photographic, never neon), teak a warm mid-brown.
  */
+type Def = MaterialDef;
 const DEFS: Record<MaterialId, Def> = {
+  ...GROUND_DEFS,
+  ...NEIGHBOURHOOD_DEFS,
+  ...VEGETATION_DEFS,
   "paint.white": { color: "#F2EDE4", rough: 0.88, map: "wallVar", nmap: "stipple", nScale: 0.6, group: "paint" },
   "paint.warmWhite": { color: "#EFE2CE", rough: 0.88, map: "wallVar", nmap: "stipple", nScale: 0.6, group: "paint" },
   "paint.greige": { color: "#CBC2B4", rough: 0.88, map: "wallVar", nmap: "stipple", nScale: 0.6, group: "paint" },
@@ -98,12 +114,6 @@ const DEFS: Record<MaterialId, Def> = {
   "floor.terrazzo": { color: W, rough: 1, map: "terrazzo", nmap: "stipple", nScale: 0.3, group: "floor" },
   "roof.mangalore": { color: W, rough: 1, map: "mangalore", nScale: 1.2, group: "roof" },
   "roof.membrane": { color: "#BEB5A7", rough: 0.92, map: "membrane", group: "roof" },
-  "paver.grey": { color: W, rough: 1, map: "paverGrey", group: "site" },
-  "paver.terracotta": { color: W, rough: 1, map: "paverTerracotta", group: "site" },
-  "grass.lawn": { color: "#C4D3BC", rough: 0.95, map: "grass", group: "site" },
-  soil: { color: W, rough: 1, map: "soil", group: "site" },
-  asphalt: { color: W, rough: 1, map: "asphalt", group: "site" },
-  kerb: { color: "#C6C1B6", rough: 0.88, map: "kerb", group: "site" },
   "water.pool": { color: "#3E93A6", rough: 0.03, nmap: "water", nScale: 0.35, kind: "water", opacity: 0.82, env: 1.5, group: "site" },
   "fabric.linen.beige": { color: "#CDBFA8", rough: 0.95, map: "linen", kind: "physical", sheen: "#E8DFCF", sheenRough: 0.7, group: "fabric" },
   "fabric.linen.grey": { color: "#9C9A96", rough: 0.95, map: "linen", kind: "physical", sheen: "#C8C6C2", sheenRough: 0.7, group: "fabric" },
@@ -127,15 +137,20 @@ let maxAniso = 8;
 /** called by the canvas once the renderer exists */
 export function setMaxAnisotropy(n: number) { maxAniso = Math.max(1, Math.min(8, n)); }
 
-function mapsOf(recipe: string): TexSet {
-  return RECIPES[recipe](1);
+function mapsOf(recipe: string, q = 1): TexSet {
+  return RECIPES[recipe](q);
 }
 const setCache = new Map<string, TexSet>();
-function getSet(recipe: string) {
-  let s = setCache.get(recipe);
-  if (!s) { s = mapsOf(recipe); setCache.set(recipe, s); }
+/** lite: the environment's half-resolution build (1/4 of the bytes and of the CPU time) */
+function getSet(recipe: string, lite = false) {
+  const key = lite ? `${recipe}:L` : recipe;
+  let s = setCache.get(key);
+  if (!s) { s = mapsOf(recipe, lite ? 0.5 : 1); setCache.set(key, s); }
   return s;
 }
+/** environment surfaces (street, ground, neighbours): Lite builds them at half resolution without normal maps */
+const ENV_IDS: ReadonlySet<string> = new Set<string>([...GROUND_IDS, ...NEIGHBOURHOOD_IDS]);
+const liteEnv = (id: MaterialId) => tier === "lite" && ENV_IDS.has(id);
 function half(m: MapData): MapData {
   const w = Math.max(4, m.w >> 1), h = Math.max(4, m.h >> 1);
   const d = new Uint8ClampedArray(w * h * 4);
@@ -162,16 +177,19 @@ function toTexture(m: MapData, srgb: boolean) {
   return t;
 }
 /** base (metric) texture for recipe + channel; null when the recipe has no such map */
-function tex(recipe: string, ch: "color" | "normal" | "rough"): THREE.Texture | null {
-  const key = `${recipe}:${ch}`;
+function tex(recipe: string, ch: "color" | "normal" | "rough", lite = false): THREE.Texture | null {
+  const sfx = lite ? ":L" : "";
+  const key = `${recipe}:${ch}${sfx}`;
   if (texCache.has(key)) return texCache.get(key)!;
-  const s = getSet(recipe);
+  // Lite environment: no normal maps (flat ground and far facades read the same at phone size)
+  if (lite && ch === "normal") { texCache.set(key, null); return null; }
+  const s = getSet(recipe, lite);
   const m = s[ch];
   // roughness carries no fine detail worth the memory: half resolution (1/4 of the bytes)
   const t = m ? toTexture(ch === "rough" ? half(m) : m, ch === "color") : null;
   texCache.set(key, t);
   // all channels of this recipe created? drop the CPU copy
-  if (["color", "normal", "rough"].every((c) => texCache.has(`${recipe}:${c}`))) setCache.delete(recipe);
+  if (["color", "normal", "rough"].every((c) => texCache.has(`${recipe}:${c}${sfx}`))) setCache.delete(lite ? `${recipe}:L` : recipe);
   return t;
 }
 function variant(base: THREE.Texture, rep: [number, number]) {
@@ -182,14 +200,19 @@ function variant(base: THREE.Texture, rep: [number, number]) {
   return t;
 }
 
+/** textures made outside the recipe cache (vegetation atlas, canvas signage): bytes by key, for the budget report */
+const extraTex = new Map<string, number>();
+export function noteTexture(key: string, bytes: number) { extraTex.set(key, bytes); }
 /** per-texture memory report (MB), largest first: for perf reviews */
 export function textureReport() {
-  return [...texCache.entries()].filter(([, t]) => t).map(([k, t]) => ({ k, mb: Math.round(((t!.userData.bytes as number) / 1048576) * 100) / 100 })).sort((a, b) => b.mb - a.mb);
+  return [...[...texCache.entries()].filter(([, t]) => t).map(([k, t]) => [k, t!.userData.bytes as number] as const), ...extraTex.entries()]
+    .map(([k, b]) => ({ k, mb: Math.round((b / 1048576) * 100) / 100 })).sort((a, b) => b.mb - a.mb);
 }
 /** approximate GPU memory of all textures created so far (MB) */
 export function textureMemoryMB() {
   let b = 0;
   for (const t of texCache.values()) if (t) b += t.userData.bytes as number;
+  for (const v of extraTex.values()) b += v;
   return Math.round((b / 1048576) * 10) / 10;
 }
 
@@ -214,9 +237,66 @@ function applyGlass(m: THREE.MeshPhysicalMaterial, d: Def) {
   m.depthWrite = hd;
   m.emissive.set(glow ? "#FFC98A" : "#000000");
   m.emissiveIntensity = glow * winGlow * 1.6;
+  NIGHT_U.value = night;
   m.color.set(d.color);
   if (hd) m.color.lerp(new THREE.Color("#FFFFFF"), d.opacity !== undefined && d.opacity > 0.5 ? 0.2 : 0.7);
   m.needsUpdate = true;
+}
+
+/** night 0..1 shared by every glass shader (one uniform object, updated in place) */
+const NIGHT_U = { value: 0 };
+
+/**
+ * Lit windows (night): each pane carries an optional per-vertex mpWin = (brightness, warmth, curtain), written
+ * by the night scan (lib/scene/nightLights.ts). Panes vary in brightness (some dark, a few bright), colour
+ * temperature (~2700-3500K) and a few show drawn curtains (soft vertical folds). A lit pane turns nearly
+ * opaque so it reads as a glowing room, not a see-through hole; panes without the attribute keep the
+ * plain warm glow (flats, library glass).
+ */
+function windowGlass(m: THREE.Material) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.mpNight = NIGHT_U;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>
+      attribute vec3 mpWin;
+      varying vec3 vMpWin;
+      varying vec3 vMpW;`)
+      .replace("#include <project_vertex>", `#include <project_vertex>
+      vMpWin = mpWin;
+      vMpW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>
+      uniform float mpNight;
+      varying vec3 vMpWin;
+      varying vec3 vMpW;
+      float mpH(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      float mpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mpH(i), mpH(i + vec2(1.0, 0.0)), f.x), mix(mpH(i + vec2(0.0, 1.0)), mpH(i + vec2(1.0, 1.0)), f.x), f.y); }`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      // assigned panes carry z = 0.25 (open) or 0.75 (curtains); anything else = no data
+      float mpHas = step(0.1, vMpWin.z) * step(vMpWin.z, 0.9) * step(0.0001, vMpWin.x);
+      float mpLit = 1.0;
+      if (mpHas > 0.5) {
+        mpLit = vMpWin.x;
+        // colour temperature: amber 2700K .. soft 3500K (relative to the base warm glow)
+        totalEmissiveRadiance *= mix(vec3(1.06, 0.9, 0.72), vec3(0.97, 1.04, 1.16), vMpWin.y) * mpLit;
+        // the room behind: a lamp hot-spot and darker corners, from a slow world-space noise
+        float along = vMpW.x + vMpW.z;
+        totalEmissiveRadiance *= 0.78 + 0.42 * mpN(vec2(along * 0.9, vMpW.y * 1.3));
+        // drawn curtains: soft vertical folds, a little dimmer and warmer
+        if (vMpWin.z > 0.5) totalEmissiveRadiance *= vec3(1.0, 0.9, 0.78) * (0.62 + 0.3 * pow(0.5 + 0.5 * sin(along * 26.0 + mpH(floor(vMpW.yy)) * 6.0), 2.0));
+      }`)
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>
+      #ifndef USE_TRANSMISSION
+      float maplyF = pow( 1.0 - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 4.0 );
+      gl_FragColor.a = mix( gl_FragColor.a, 1.0, maplyF * 0.85 );
+      // lit panes read as glowing rooms (nearly opaque); dark panes stay reflective glass
+      gl_FragColor.a = mix( gl_FragColor.a, 0.94, mpHas * smoothstep(0.3, 0.85, mpNight) * smoothstep(0.08, 0.5, mpLit) * step(0.001, dot(totalEmissiveRadiance, vec3(1.0))) );
+      #endif`);
+  };
+  m.customProgramCacheKey = () => "maply-glass-win";
+  // geometry without the attribute reads (0, 0, 0) = "no data" (three sets this generic value per draw)
+  (m as THREE.Material & { defaultAttributeValues?: Record<string, number[]> }).defaultAttributeValues = { mpWin: [0, 0, 0] };
 }
 
 /** Fresnel: glass gets more opaque (= reflective) at grazing angles, so facades read as glass, not holes */
@@ -234,13 +314,13 @@ function fresnelAlpha(m: THREE.Material) {
   m.customProgramCacheKey = () => "maply-glass";
 }
 
-function build(id: MaterialId, rep: [number, number] | null, tint?: string): THREE.Material {
+function build(id: MaterialId, rep: [number, number] | null, tint?: string, lite = false): THREE.Material {
   const d = DEFS[id];
   const color = new THREE.Color(d.color);
   if (tint) color.multiply(new THREE.Color(tint));
   const pick = (recipe: string | undefined, ch: "color" | "normal" | "rough") => {
     if (!recipe) return null;
-    const b = tex(recipe, ch);
+    const b = tex(recipe, ch, lite);
     return b && rep ? variant(b, rep) : b;
   };
   const map = pick(d.map, "color");
@@ -258,7 +338,7 @@ function build(id: MaterialId, rep: [number, number] | null, tint?: string): THR
     if (d.clearcoat) { p.clearcoat = d.clearcoat; p.clearcoatRoughness = d.clearcoatRough ?? 0.1; }
     if (d.sheen) { p.sheen = 1; p.sheenColor.set(d.sheen); p.sheenRoughness = d.sheenRough ?? 0.5; }
     if (d.aniso) { p.anisotropy = d.aniso; }
-    if (d.kind === "glass") { p.userData.id = id; fresnelAlpha(p); applyGlass(p, d); }
+    if (d.kind === "glass") { p.userData.id = id; windowGlass(p); applyGlass(p, d); }
     if (d.kind === "water") { p.transparent = true; p.opacity = d.opacity ?? 0.8; p.depthWrite = false; fresnelAlpha(p); }
     m = p;
   } else {
@@ -266,6 +346,7 @@ function build(id: MaterialId, rep: [number, number] | null, tint?: string): THR
     if (d.kind === "led") { m.emissive.set(d.emissive ?? "#FFC27A"); m.emissiveIntensity = d.emissiveI ?? 2; }
   }
   if (normalMap && d.kind === "glass") m.normalMap = null;
+  d.fx?.(m); // environment hook (MaterialDef.fx), e.g. lib/scene/materials/ground.ts
   m.name = id;
   m.userData.lib = id;
   m.userData.metric = !rep;
@@ -279,11 +360,13 @@ export function material(id: MaterialId, opts: MaterialOpts = {}): THREE.Materia
     const w = opts.world ?? [1, 1], r = opts.repeat ?? [1, 1];
     rep = [Math.round(w[0] * r[0] * 20) / 20 || 1, Math.round(w[1] * r[1] * 20) / 20 || 1];
   }
-  const key = `${id}|${opts.tint ?? ""}|${rep ? rep.join("x") : "m"}`;
+  const lite = liteEnv(id);
+  const key = `${id}|${opts.tint ?? ""}|${rep ? rep.join("x") : "m"}${opts.vertexColors ? "|vc" : ""}${lite ? "|L" : ""}`;
   let m = all.get(key);
   if (!m) {
-    m = build(id, rep, opts.tint);
-    if (rep) m.userData.metricTwin = material(id, { tint: opts.tint });
+    m = build(id, rep, opts.tint, lite);
+    if (opts.vertexColors) { m.vertexColors = true; m.userData.vertexColors = true; }
+    if (rep) m.userData.metricTwin = material(id, { tint: opts.tint, vertexColors: opts.vertexColors });
     all.set(key, m);
     const list = byId.get(id) ?? [];
     list.push(m);

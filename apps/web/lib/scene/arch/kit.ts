@@ -12,6 +12,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { material, type MaterialId } from "@/lib/scene/materials";
+import type { VegPropKind } from "@/lib/scene/vegetation/props";
+import type { StreetPropKind } from "@/lib/scene/arch/street";
+import type { NeighbourhoodPropKind } from "@/lib/scene/arch/neighbourhood";
 
 export type V3 = [number, number, number];
 /** a material reference: a library id, optionally tinted (finish variations, user colour picks) */
@@ -26,7 +29,12 @@ export interface AddOpts {
 
 const NO_CAST: ReadonlySet<MaterialId> = new Set<MaterialId>(["glass.clear", "glass.tinted", "glass.frosted", "led.warm", "water.pool"]);
 const refId = (m: Mref) => (typeof m === "string" ? m : m.id);
-const refKey = (m: Mref) => (typeof m === "string" ? m : `${m.id}|${m.tint ?? ""}`);
+/**
+ * materials whose tints are baked into a vertex colour instead of a material per tint: every tint of these ids
+ * shares ONE material and ONE draw (neighbour paints, Sintex tanks), see Kit.geo / Kit.build
+ */
+const VERTEX_TINT: ReadonlySet<MaterialId> = new Set<MaterialId>(["paint.exterior", "plastic.tank"]);
+const refKey = (m: Mref) => (typeof m === "string" ? m : VERTEX_TINT.has(m.id) ? `${m.id}|vc` : `${m.id}|${m.tint ?? ""}`);
 
 /* ---------- shared source geometries (cloned + transformed on record) ---------- */
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
@@ -81,10 +89,20 @@ function boxUV(g: THREE.BufferGeometry) {
   uv.needsUpdate = true;
 }
 
-interface Bucket { ref: Mref; cast: boolean; geos: THREE.BufferGeometry[] }
+interface Bucket { ref: Mref; cast: boolean; vc: boolean; geos: THREE.BufferGeometry[] }
+const _tc = new THREE.Color();
 
-/** library items (trees, flowering shrubs, two-wheelers) a builder asks for; build-plot instantiates them */
-export type PropKind = "neem" | "ashoka" | "palm" | "bougainvillea" | "shrub" | "scooter";
+/** deterministic noise for builders (seeded; every copy of a scene matches) */
+export function rng(seed: number) {
+  let s = seed >>> 0 || 1;
+  return () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0; s ^= s >>> 13; return (s >>> 0) / 4294967296; };
+}
+
+/**
+ * library items (trees, flowering shrubs, two-wheelers...) a builder asks for; build-plot instantiates them.
+ * Each owner declares its own kinds: vegetation (lib/scene/vegetation/props.ts), street, neighbourhood.
+ */
+export type PropKind = VegPropKind | StreetPropKind | NeighbourhoodPropKind;
 export interface Prop { kind: PropKind; pos: V3; rotY: number; scale: number; color?: string }
 
 export class Kit {
@@ -96,6 +114,8 @@ export class Kit {
   readonly treeSpots: V3[] = [];
   readonly props: Prop[] = [];
   tris = 0;
+  /** while true nothing recorded casts shadows (far context: keeps distant geometry out of the shadow pass) */
+  castOff = false;
 
   /* ---- frames ---- */
   push(m: THREE.Matrix4) { this.stack.push(this.frame.clone()); this.frame.multiply(m); return this; }
@@ -129,10 +149,18 @@ export class Kit {
       }
     }
     if (o.uv !== "keep") boxUV(g);
-    const cast = o.cast ?? !NO_CAST.has(refId(m));
+    const cast = !this.castOff && (o.cast ?? !NO_CAST.has(refId(m)));
+    const vc = VERTEX_TINT.has(refId(m));
+    if (vc) {
+      // the tint travels as a (linear) vertex colour: one material + one draw for every tint of this id
+      _tc.set(typeof m === "string" || !m.tint ? "#FFFFFF" : m.tint);
+      const n = g.attributes.position.count, col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { col[i * 3] = _tc.r; col[i * 3 + 1] = _tc.g; col[i * 3 + 2] = _tc.b; }
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    }
     const key = `${refKey(m)}|${cast ? 1 : 0}`;
     let bk = this.buckets.get(key);
-    if (!bk) { bk = { ref: m, cast, geos: [] }; this.buckets.set(key, bk); }
+    if (!bk) { bk = { ref: m, cast, vc, geos: [] }; this.buckets.set(key, bk); }
     bk.geos.push(g);
     this.tris += g.attributes.position.count / 3;
     return this;
@@ -192,7 +220,7 @@ export class Kit {
       merged.computeBoundingBox();
       const id = refId(bk.ref);
       // UVs are already in metres -> the library's metric material (texture repeat = 1 / real tile size)
-      const me = new THREE.Mesh(merged, material(id, typeof bk.ref === "string" ? {} : { tint: bk.ref.tint }));
+      const me = new THREE.Mesh(merged, material(id, bk.vc ? { vertexColors: true } : typeof bk.ref === "string" ? {} : { tint: bk.ref.tint }));
       me.userData.metricUV = true;
       me.name = `${name}:${refKey(bk.ref)}`;
       me.castShadow = bk.cast;

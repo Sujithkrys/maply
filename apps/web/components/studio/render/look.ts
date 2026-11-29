@@ -30,8 +30,9 @@ export interface Look {
 
 type K = Look & { alt: number };
 const KEYS: K[] = [
-  // night: deep indigo zenith, a faint warm city glow on the horizon, cool moonlight, warm lamps
-  { alt: -10, zenith: "#040A1F", horizon: "#22305A", ground: "#0C0E14", haze: "#1B2542", sun: "#AFC2E6", sunI: 0.65, envI: 0.3, key: "#5D74A8", keyI: 0.12, bounce: "#2A2220", bounceI: 0.04, hemiSky: "#3A4D7A", hemiGround: "#141210", hemiI: 0.3, night: 1, glow: 0, exposure: 1.6, far: "#070A12", cloud: "#1B2238", clouds: 0.25, fill: "#8FA6D6", fillI: 0.25 },
+  // night (blue hour / moonlit, never black): indigo zenith lifting to a teal-violet horizon glow, cool moonlight,
+  // moonlit clouds, warm lamps (the moon and stars are drawn by the sky shader, SunRig.tsx)
+  { alt: -10, zenith: "#131A3A", horizon: "#3B4569", haze: "#4F5979", ground: "#0C0F17", sun: "#B6C8EC", sunI: 0.5, envI: 0.24, key: "#6A82B8", keyI: 0.12, bounce: "#2A2422", bounceI: 0.04, hemiSky: "#4A5F96", hemiGround: "#17140F", hemiI: 0.22, night: 1, glow: 0, exposure: 1.6, far: "#0A0E1B", cloud: "#3D4669", clouds: 0.22, fill: "#93AADA", fillI: 0.16 },
   // blue hour
   { alt: -4, zenith: "#0E1D45", horizon: "#C27A62", ground: "#221E20", haze: "#6E5468", sun: "#FF9468", sunI: 0.45, envI: 0.3, key: "#E7997A", keyI: 0.35, bounce: "#4A3226", bounceI: 0.1, hemiSky: "#4E5F94", hemiGround: "#2E2420", hemiI: 0.2, night: 0.85, glow: 0.45, exposure: 1.2, far: "#1D1C2C", cloud: "#C9837A", clouds: 0.35, fill: "#9FB0D8", fillI: 0.2 },
   // sun on the horizon: amber key, peach horizon

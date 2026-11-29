@@ -4,13 +4,16 @@
  * World: plot centred at the origin, +z = road, ground y = 0, plinth top = 0.45.
  */
 import * as THREE from "three";
-import type { Kit, Mref } from "@/lib/scene/arch/kit";
+import type { Kit } from "@/lib/scene/arch/kit";
 import {
   DIM, boxFrame, cladPanel, column, fins, floorBand, gableRoof, hipRoof, jaali, leanTo, mumty, parapet, pergola, plinth, railing,
   slatPanel, solarHeater, steps, wallLight, type Rect, type RailOpts,
 } from "@/lib/scene/arch/elements";
 import { WALL_H, door, level, mass, onFace, slab, vent, win } from "@/lib/scene/arch/house";
-import { bollard, hedge, lawn, paving, planter, rng, shrub, steppers, sumpLid } from "@/lib/scene/arch/site";
+import { rng } from "@/lib/scene/arch/kit";
+import { sumpLid } from "@/lib/scene/arch/compound";
+import { buildLawn as lawn, paving, steppers } from "@/lib/scene/arch/street";
+import { frontGarden, planter, plantShrub as shrub } from "@/lib/scene/vegetation/garden";
 import type { ArchMats } from "@/lib/scene/arch/finish";
 import type { PlotGeom } from "@/lib/scene/templates";
 
@@ -56,62 +59,7 @@ function driveway(c: Ctx, zBack: number, xMax: number) {
   return r;
 }
 
-/** front lawn between the far side wall and the driveway, with planter along the front wall, stepping stones and bollards */
-function frontGarden(c: Ctx, zHouse: number, driveX0: number, entry: { x: number; z: number } | null, opts: { hedgeSide?: boolean } = {}) {
-  const { P, M, k } = c;
-  const r = rng(c.seed + 7);
-  const x0 = -P.W / 2 + 0.2, z1 = P.D / 2 - 0.2;
-  const L = { x0: x0 + 0.05, x1: driveX0 - 0.35, z0: zHouse + 0.3, z1: z1 - 0.7 };
-  if (L.x1 - L.x0 > 0.8 && L.z1 - L.z0 > 0.6) lawn(k, L, M.cap === "roof.mangalore" ? "kerb" : M.cap);
-  // planter along the front compound wall (gap at the wicket)
-  const wk = P.wicket;
-  const segs: [number, number][] = wk !== undefined && wk < driveX0 ? [[x0, wk - 0.7], [wk + 0.7, driveX0 - 0.35]] : [[x0, driveX0 - 0.35]];
-  for (const [a, b] of segs) if (b - a > 0.7) planter(k, a + 0.05, z1 - 0.6, b, z1 - 0.02, M.compound, c.seed + Math.round(a * 10));
-  if (opts.hedgeSide !== false) hedge(k, [x0 + 0.02, 0, zHouse - 0.2 - Math.min(6, P.house.d * 0.6)], [x0 + 0.45, 0, zHouse - 0.2], 0.9);
-  // entry path
-  if (entry) {
-    const from: [number, number] = wk !== undefined ? [wk, z1 - 0.3] : [driveX0 - 0.6, z1 - 0.8];
-    steppers(k, from, [entry.x, entry.z], M.porch === "wood.oak.light" ? "concrete.exposed" : M.porch, 0.85);
-    const n = Math.max(1, Math.floor(Math.hypot(entry.x - from[0], entry.z - from[1]) / 1.6));
-    for (let i = 1; i <= n; i++) {
-      const f = i / (n + 1);
-      bollard(k, from[0] + (entry.x - from[0]) * f - 0.65, from[1] + (entry.z - from[1]) * f);
-    }
-  }
-  // flowering planter along the front wall: shrubs dotted with blooms (seen over the wall from the street)
-  for (const [a, b] of segs) if (b - a > 0.7) flowers(k, a + 0.2, b - 0.15, z1 - 0.5, z1 - 0.12, 0.5, r, 1.0);
-  // a bougainvillea at the lawn's street corner, spilling over the compound wall
-  if (L.x1 - L.x0 > 1.2) k.prop("bougainvillea", [x0 + 0.75, 0, z1 - 0.95], r() * 6, 0.85);
-  // a few loose shrubs at the lawn corners, by the house a flowering bed
-  if (L.x1 - L.x0 > 1.6) {
-    shrub(k, L.x0 + 0.45, 0.04, L.z0 + 0.4, 0.8, r);
-    shrub(k, L.x1 - 0.35, 0.04, L.z0 + 0.35, 0.6, r);
-    for (let x = L.x0 + 1.0; x < L.x1 - 0.7; x += 0.55) shrub(k, x, 0.04, L.z0 + 0.32, 0.5, r);
-    flowers(k, L.x0 + 0.85, L.x1 - 0.6, L.z0 + 0.15, L.z0 + 0.5, 0.1, r, 0.9);
-  }
-  // entrance: a pair of tall planters with clipped shrubs either side of the path
-  if (entry) {
-    for (const sx of [-1, 1]) {
-      const px = entry.x + sx * 0.85, pz = entry.z - 0.25;
-      k.cyl("paint.charcoal", [px, 0.03, pz], 0.24, 0.72, { seg: 16, ratio: 1.18 });
-      k.cyl("soil", [px, 0.72, pz], 0.25, 0.03, { seg: 16, cast: false });
-      k.prop("shrub", [px, 0.7, pz], r() * 6, 0.6);
-    }
-  }
-}
-
-/** flower clusters over a bed (x0..x1, z0..z1): small blooms in a seeded mix of pink, white and marigold */
-const BLOOM = new THREE.IcosahedronGeometry(1, 0);
-const BLOOMS: Mref[] = [{ id: "paint.white", tint: "#E2668C" }, { id: "paint.white", tint: "#F6F1E6" }, { id: "paint.white", tint: "#F0B53E" }, { id: "paint.white", tint: "#C8487A" }];
-function flowers(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number, r: () => number, density = 1) {
-  const n = Math.max(3, Math.round(((x1 - x0) * (z1 - z0) * 26 + (x1 - x0) * 4) * density));
-  const tone = BLOOMS[Math.floor(r() * BLOOMS.length)], alt = BLOOMS[Math.floor(r() * BLOOMS.length)];
-  for (let i = 0; i < n; i++) {
-    const s = 0.05 + r() * 0.04;
-    const T = new THREE.Matrix4().compose(new THREE.Vector3(x0 + r() * (x1 - x0), y + 0.18 + r() * 0.22, z0 + r() * (z1 - z0)), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, 0)), new THREE.Vector3(s, s * 0.8, s));
-    k.geo(r() < 0.75 ? tone : alt, BLOOM, T, { cast: false });
-  }
-}
+/* the front garden (lawn, planters, flowering beds, entry path) lives in lib/scene/vegetation/garden.ts: frontGarden() */
 
 /** a terrace planter row along a parapet edge */
 function terracePlanters(c: Ctx, x0: number, x1: number, z: number, y: number) {
@@ -530,7 +478,8 @@ export function urbanG2(c: Ctx) {
 export function emptyPlot(c: Ctx) {
   const { k, P } = c;
   const { W, D } = P;
-  k.span("soil", [-W / 2 + 0.02, -0.02, -D / 2 + 0.02], [W / 2 - 0.02, 0.025, D / 2 - 0.02], { cast: false });
+  // the same dusty laterite as the context's vacant lots (one red soil in frame, not two)
+  k.span("soil.laterite", [-W / 2 + 0.02, -0.02, -D / 2 + 0.02], [W / 2 - 0.02, 0.025, D / 2 - 0.02], { cast: false });
   // a gravel approach strip at the front (where the gate would be)
   k.span("paver.grey", [P.gate.x - P.gate.w / 2, -0.02, D / 2 - 1.2], [P.gate.x + P.gate.w / 2, 0.035, D / 2], { cast: false });
   for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]] as [number, number][]) {

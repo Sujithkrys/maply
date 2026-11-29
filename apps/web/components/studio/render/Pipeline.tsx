@@ -173,6 +173,8 @@ function LiteVignette() {
   useLayoutEffect(() => { (mat.uniforms.res.value as THREE.Vector2).set(size.width, size.height); }, [mat, size.width, size.height]);
   const ref = useRef<THREE.Mesh>(null);
   useLayoutEffect(() => { ref.current?.layers.set(SKY_LAYER); }, []);
+  // a little deeper at night, like Standard (frames the lit house)
+  useFrame(() => { mat.uniforms.strength.value = 0.13 + THREE.MathUtils.smoothstep(renderState().night, 0.3, 0.9) * 0.1; });
   return (
     <mesh ref={ref} material={mat} renderOrder={1e6} frustumCulled={false} raycast={() => null}>
       <planeGeometry args={[2, 2]} />

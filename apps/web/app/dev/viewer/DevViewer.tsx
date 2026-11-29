@@ -3,10 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { Locale } from "@/lib/i18n";
 import { unitFromSlug } from "@/lib/mock";
 import { isFinishPack } from "@/lib/scene/materials";
-import { defaultDoc } from "@/lib/scene/templates";
+import { TEMPLATES, defaultDoc, type TemplateId } from "@/lib/scene/templates";
 import { useApp } from "@/lib/store";
 import { TourViewer, type Mood, type TourCam } from "@/components/viewer/TourViewer";
 
+const templateIds = new Set<string>(TEMPLATES.map((t) => t.id));
 const CAMS: Record<string, TourCam> = { hero: "iso", iso: "iso", front: "front", top: "top", walk: "walk" };
 
 export default function DevViewer() {
@@ -18,7 +19,9 @@ export default function DevViewer() {
   const unit = useMemo(() => (q ? unitFromSlug(q.get("unit") ?? "sunrise-meadows~42") : undefined), [q]);
   const doc = useMemo(() => {
     if (!unit) return null;
-    const base = saved[unit.id] ?? defaultDoc(unit);
+    // tpl=<template id> previews a fresh default document for that template (e.g. tpl=empty-plot)
+    const tpl = q?.get("tpl");
+    const base = tpl && templateIds.has(tpl) ? defaultDoc(unit, tpl as TemplateId) : (saved[unit.id] ?? defaultDoc(unit));
     const pack = q?.get("pack");
     return isFinishPack(pack) ? { ...base, finish: pack } : base;
   }, [unit, saved, q]);

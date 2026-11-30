@@ -1,0 +1,329 @@
+/* Plan sheet: drawing sheet on tracing paper over a blueprint. Tokens only; no serif, no italics, no leading pips. */
+
+.root { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+/* ---------------- chrome (outside the sheet) ---------------- */
+.chrome { display: flex; justify-content: space-between; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+.chromeText { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.eyebrow { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; color: var(--text-2); }
+.hint { font: var(--caption); color: var(--text-4); text-wrap: pretty; }
+.seg { flex: none; }
+
+/* ---------------- stage + layers ---------------- */
+.stage {
+  position: relative; display: grid; border-radius: 12px; overflow: hidden; isolation: isolate;
+  border: 1px solid var(--border-ui);
+  box-shadow: 0 1px 0 rgb(0 0 0 / .03), 0 22px 44px -26px rgb(22 23 26 / .38);
+}
+.stage[data-dragging] { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.layer { grid-area: 1 / 1; min-width: 0; padding: 10px; display: flex; flex-direction: column; background-color: var(--ps-paper); color: var(--ps-ink); }
+.layer {
+  background-image:
+    linear-gradient(var(--ps-grid2) 1px, transparent 1px), linear-gradient(90deg, var(--ps-grid2) 1px, transparent 1px),
+    linear-gradient(var(--ps-grid) 1px, transparent 1px), linear-gradient(90deg, var(--ps-grid) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+}
+.drawing { z-index: 2; will-change: clip-path; }
+.blueprint { z-index: 1; }
+.stage[data-reduced] .drawing { transition: opacity 220ms var(--ease-std); }
+.stage[data-reduced][data-mode="blueprint"] .drawing { opacity: 0; }
+
+/* drawing: tracing paper (light) */
+.drawing {
+  --ps-paper: #FBFAF6; --ps-grid: rgb(22 23 26 / .028); --ps-grid2: rgb(22 23 26 / .055);
+  --ps-ink: #16171A; --ps-ink2: #3B3E44; --ps-faint: #7A7F88; --ps-rule: #E2DACA; --ps-line: rgb(22 23 26 / .5);
+  --ps-accent: #0F766E; --ps-accent-soft: rgb(15 118 110 / .09); --ps-wall: #16171A; --ps-road: rgb(22 23 26 / .05);
+}
+/* blueprint: deep ink-teal sheet with light linework */
+.blueprint {
+  --ps-paper: #0E2D2F; --ps-grid: rgb(170 228 218 / .05); --ps-grid2: rgb(170 228 218 / .1);
+  --ps-ink: #E4F2EF; --ps-ink2: rgb(228 242 239 / .84); --ps-faint: rgb(196 228 221 / .6); --ps-rule: rgb(186 228 219 / .2); --ps-line: rgb(214 238 233 / .62);
+  --ps-accent: #86DDD0; --ps-accent-soft: rgb(134 221 208 / .1); --ps-wall: #E4F2EF; --ps-road: rgb(214 238 233 / .05);
+}
+:global(:root[data-theme="dark"]) .drawing {
+  /* dark: still a warm vellum, lighter than the page, so the tracing paper reads as paper */
+  --ps-paper: #2D2A25; --ps-grid: rgb(255 248 236 / .03); --ps-grid2: rgb(255 248 236 / .06);
+  --ps-ink: #F1ECE3; --ps-ink2: rgb(241 236 227 / .82); --ps-faint: rgb(241 236 227 / .56); --ps-rule: #45403A; --ps-line: rgb(241 236 227 / .48);
+  --ps-accent: #5CC4B8; --ps-accent-soft: rgb(92 196 184 / .11); --ps-wall: #F1ECE3; --ps-road: rgb(255 255 255 / .045);
+}
+/* dark: a deep, saturated ink-teal blueprint with brighter linework, well apart from the vellum */
+:global(:root[data-theme="dark"]) .blueprint {
+  --ps-paper: #0B3234; --ps-grid: rgb(170 238 226 / .06); --ps-grid2: rgb(170 238 226 / .12);
+  --ps-ink: #EAF8F5; --ps-ink2: rgb(234 248 245 / .88); --ps-faint: rgb(200 236 228 / .66); --ps-rule: rgb(186 236 226 / .24); --ps-line: rgb(220 244 239 / .7);
+  --ps-accent: #8FE6D9;
+}
+
+/* peel effects */
+.fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
+.flapS0 { stop-color: #CFCAC0; }
+.flapS1 { stop-color: #FDFCF9; }
+.flapS2 { stop-color: #F2EFE8; }
+.flapS3 { stop-color: #E3DED3; }
+:global(:root[data-theme="dark"]) .flapS0 { stop-color: #3A362F; }
+:global(:root[data-theme="dark"]) .flapS1 { stop-color: #7A7366; }
+:global(:root[data-theme="dark"]) .flapS2 { stop-color: #645E53; }
+:global(:root[data-theme="dark"]) .flapS3 { stop-color: #4E4940; }
+:global(:root[data-theme="dark"]) .flap { stroke: rgb(255 248 236 / .32); stroke-width: .8; }
+:global(:root[data-theme="dark"]) .crease { stroke: rgb(0 0 0 / .35); }
+.castS0 { stop-color: #000; stop-opacity: .38; }
+.castS1 { stop-color: #000; stop-opacity: 0; }
+.flap { stroke: rgb(22 23 26 / .1); stroke-width: .6; }
+.crease { stroke: rgb(22 23 26 / .16); stroke-width: 1; }
+
+.corner {
+  position: absolute; z-index: 4; right: 0; top: 0; width: 72px; height: 72px; padding: 0;
+  background: transparent; border: 0; border-radius: 0 12px 0 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.corner:focus-visible { outline: 2px solid var(--accent); outline-offset: -6px; border-radius: 10px; }
+/* on the blueprint the teal accent is too dark (2.7:1): use the blueprint's light teal (9:1) */
+.stage[data-mode="blueprint"] .corner:focus-visible { outline-color: #86DDD0; }
+.stage[data-reduced] .corner { cursor: pointer; touch-action: manipulation; }
+/* reduced motion: a flat folded-corner glyph (a button, not something to drag) */
+.stage[data-reduced] .corner::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 30px; height: 30px; border-bottom-left-radius: 4px;
+  background: linear-gradient(to bottom left, var(--surface) 0 50%, #E6E0D4 50% 100%);
+  box-shadow: -1px 1px 3px rgb(22 23 26 / .22);
+}
+:global(:root[data-theme="dark"]) .stage[data-reduced] .corner::after { background: linear-gradient(to bottom left, var(--surface) 0 50%, #6A6459 50% 100%); }
+.stage[data-dragging] .corner { cursor: grabbing; }
+
+/* ---------------- board: a hairline-ruled drawing sheet ---------------- */
+.board {
+  display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; flex: 1;
+  border: 1px solid var(--ps-rule); outline: 1px solid var(--ps-rule); outline-offset: 3px; margin: 3px;
+}
+.panel { min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-bottom: 1px solid var(--ps-rule); border-right: 1px solid var(--ps-rule); margin-right: -1px; }
+.ph { display: flex; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.pcode { font: 500 10.5px/1.4 var(--font-mono); color: var(--ps-accent); flex: none; }
+.ptitle { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; color: var(--ps-ink); font-size: 10.5px; }
+.pmeta { margin-left: auto; font: 400 10.5px/1.4 var(--font-mono); color: var(--ps-faint); text-align: right; min-width: 0; }
+.note { font: 400 11.5px/1.5 var(--font-ui); color: var(--ps-faint); text-wrap: pretty; margin-top: auto; }
+.caption { font: 400 11.5px/1.5 var(--font-ui); color: var(--ps-faint); text-wrap: pretty; }
+.k { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; color: var(--ps-faint); font-size: 10.5px; }
+
+.panel[data-area="plan"] .ph { padding-right: 40px; }
+@container (max-width: 419px) {
+  .layer { padding: 6px; }
+  .panel { padding: 12px 10px 14px; }
+  .ph { flex-wrap: wrap; }
+  .pmeta { flex-basis: 100%; margin-left: 0; text-align: left; }
+}
+@container (min-width: 600px) {
+  .board { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .panel[data-area="plan"], .tb { grid-column: 1 / -1; }
+}
+@container (min-width: 980px) {
+  .board { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, .95fr); }
+  .panel[data-area="plan"] { grid-column: 1; grid-row: 1 / span 2; }
+  .panel[data-area="plan"] .ph { padding-right: 0; }
+  .panel[data-area="areas"] .ph { padding-right: 40px; }
+  .panel[data-area="sun"] { grid-column: 2; grid-row: 1; }
+  .panel[data-area="areas"] { grid-column: 3; grid-row: 1 / span 2; }
+  .panel[data-area="materials"] { grid-column: 2; grid-row: 2; }
+  .panel[data-area="cost"] { grid-column: 1 / -1; grid-row: 3; }
+  .tb { grid-column: 1 / -1; grid-row: 4; }
+}
+
+/* ---------------- 01 plan figure ---------------- */
+.figure { display: flex; flex-direction: column; gap: 6px; min-height: 120px; flex: 1; }
+.figure .caption { margin-top: auto; padding-top: 4px; }
+.figure svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.room { fill: none; }
+.roomWet { stroke: none; }
+.hatchLine { stroke: var(--ps-faint); stroke-width: .6; opacity: .55; }
+.wallIn { fill: none; stroke: var(--ps-wall); stroke-width: 2.6; }
+.wallOut { fill: none; stroke: var(--ps-wall); stroke-width: 6; }
+.rail { fill: none; stroke: var(--ps-wall); stroke-width: 1.4; }
+.railIn { fill: none; stroke: var(--ps-faint); stroke-width: .7; }
+.cut { stroke: var(--ps-paper); stroke-width: 8; }
+.win { fill: none; stroke: var(--ps-ink); stroke-width: .8; }
+.jamb { fill: none; stroke: var(--ps-ink); stroke-width: 1.4; }
+.leaf { stroke: var(--ps-ink); stroke-width: 1.3; }
+.swing { fill: none; stroke: var(--ps-faint); stroke-width: .8; stroke-dasharray: 2 2; }
+.entry .leaf { stroke: var(--ps-accent); stroke-width: 1.8; }
+.entry .swing { stroke: var(--ps-accent); }
+.entryMark path { fill: var(--ps-accent); }
+.roomName { font: 500 11px var(--font-ui); fill: var(--ps-ink); }
+.roomNameSm { font: 500 9.5px var(--font-ui); fill: var(--ps-ink); }
+/* a paper halo, so door swings, hatches and walls never strike through a label */
+.roomName, .roomNameSm, .roomArea, .envLabel text { paint-order: stroke; stroke: var(--ps-paper); stroke-width: 4px; stroke-linejoin: round; }
+.roomLabel[style] .roomNameSm { font-size: 8.5px; }
+.roomLabel[style] .roomArea { font-size: 8px; }
+.roomArea { font: 400 9px var(--font-mono); fill: var(--ps-faint); }
+.dim line, .dim path { stroke: var(--ps-line); stroke-width: .7; fill: none; }
+.dimTxt { font: 400 9.5px var(--font-mono); fill: var(--ps-ink2); }
+.dimSub { font: 400 8.5px var(--font-mono); fill: var(--ps-faint); }
+.grid line { stroke: var(--ps-accent); stroke-width: .6; stroke-dasharray: 7 3 2 3; opacity: .55; }
+.bubble { fill: var(--ps-paper); stroke: var(--ps-accent); stroke-width: .9; }
+.bubbleTxt { font: 500 9px var(--font-mono); fill: var(--ps-accent); }
+.northRing { fill: var(--ps-paper); stroke: var(--ps-line); stroke-width: .7; }
+.northFill { fill: var(--ps-ink); }
+.northHalf { fill: var(--ps-paper); stroke: var(--ps-ink); stroke-width: .7; }
+.northTxt { font: 600 8.5px var(--font-mono); fill: var(--ps-ink); }
+.scaleOn { fill: var(--ps-ink); }
+.scaleOff { fill: var(--ps-paper); stroke: var(--ps-ink); stroke-width: .6; }
+.roadFill { fill: var(--ps-road); }
+.roadEdge { stroke: var(--ps-ink); stroke-width: 1; }
+.roadTxt { font: 500 9px var(--font-mono); fill: var(--ps-ink2); letter-spacing: var(--label-mono-ls); text-transform: uppercase; }
+.neighbour { font: 400 8.5px var(--font-mono); fill: var(--ps-faint); letter-spacing: var(--label-mono-ls); text-transform: uppercase; }
+.setback { stroke: none; }
+.env { fill: var(--ps-accent-soft); stroke: var(--ps-accent); stroke-width: 1.2; stroke-dasharray: 5 3; }
+.plotLine { fill: none; stroke: var(--ps-wall); stroke-width: 3; }
+.metreGrid { stroke: var(--ps-accent); stroke-width: .4; opacity: .3; }
+.clear line { stroke: var(--ps-accent); stroke-width: .8; }
+.clearTxt { font: 500 8.5px var(--font-mono); fill: var(--ps-accent); }
+
+/* the blueprint draws the same plan as light linework */
+.blueprint .wallOut { stroke-width: 1.6; }
+.blueprint .wallIn { stroke-width: 1; }
+.blueprint .cut { stroke-width: 4; }
+.blueprint .plotLine { stroke-width: 1.4; }
+.blueprint .room { fill: none; }
+
+/* ---------------- 02 sun ---------------- */
+.sunWrap { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.sunSvg { flex: none; overflow: visible; }
+.sunZone { fill: var(--ps-accent-soft); }
+.sunHorizon { fill: none; stroke: var(--ps-line); stroke-width: .9; }
+.sunRing { fill: none; stroke: var(--ps-line); stroke-width: .5; stroke-dasharray: 2 3; opacity: .7; }
+.sunTick { stroke: var(--ps-line); stroke-width: .7; }
+.sunFront { fill: none; stroke: var(--ps-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sunBack { fill: none; stroke: var(--ps-faint); stroke-width: 1.1; stroke-dasharray: 3 3; }
+.sunOther { fill: none; stroke: var(--ps-faint); stroke-width: .7; opacity: .55; }
+.sunHourTick { stroke: var(--ps-ink); stroke-width: 1; }
+.sunHour { font: 400 8px var(--font-mono); fill: var(--ps-faint); }
+.sunBlock { fill: var(--ps-paper); stroke: var(--ps-ink); stroke-width: 1; }
+.sunFacade { stroke: var(--ps-accent); stroke-width: 3; }
+.sunGlyph circle { fill: var(--ps-paper); stroke: var(--ps-accent); stroke-width: 1.4; }
+.sunGlyph line { stroke: var(--ps-accent); stroke-width: 1.2; stroke-linecap: round; }
+.sunText { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sunBig { font: 600 42px/1 var(--font-display); letter-spacing: -.045em; color: var(--ps-ink); }
+.sunBig small { font: 500 16px/1 var(--font-display); letter-spacing: 0; margin-left: 4px; color: var(--ps-faint); }
+.sunCap { font: 500 13px/1.35 var(--font-ui); color: var(--ps-ink2); text-wrap: pretty; }
+.sunRead { font: 400 12.5px/1.45 var(--font-ui); color: var(--ps-ink); text-wrap: pretty; padding-top: 4px; border-top: 1px dashed var(--ps-rule); margin-top: 2px; }
+.sunMeta { font: 400 11px/1.5 var(--font-mono); color: var(--ps-faint); }
+.months { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+.month, .monthOn { border: 1px solid var(--ps-rule); background: transparent; color: var(--ps-ink2); font: 500 11.5px/1 var(--font-ui); padding: 6px 9px; border-radius: 6px; cursor: pointer; }
+.month:hover { border-color: var(--ps-line); }
+.monthOn { background: var(--ps-ink); color: var(--ps-paper); border-color: var(--ps-ink); }
+.sunTable { border-collapse: collapse; width: 100%; font: 400 11.5px/1.3 var(--font-mono); color: var(--ps-ink2); }
+.sunTable th { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; font-size: 9.5px; color: var(--ps-faint); text-align: left; padding: 0 6px 4px 0; }
+.sunTable td { padding: 4px 6px 4px 0; border-top: 1px dashed var(--ps-rule); white-space: nowrap; }
+.sunTable tr.on td { color: var(--ps-accent); font-weight: 600; }
+
+/* ---------------- 03 areas ---------------- */
+.areas { width: 100%; border-collapse: collapse; }
+.areas th { text-align: left; font: 400 12.5px/1.35 var(--font-ui); color: var(--ps-ink2); padding: 5px 0; border-bottom: 1px dashed var(--ps-rule); }
+.areas th small { display: block; font: 400 9.5px/1.3 var(--font-mono); color: var(--ps-faint); }
+.areas td { text-align: right; font: 400 11.5px/1.35 var(--font-mono); color: var(--ps-ink); padding: 5px 0 5px 10px; white-space: nowrap; border-bottom: 1px dashed var(--ps-rule); font-variant-numeric: tabular-nums; }
+.areas td:last-child { color: var(--ps-faint); }
+.totals tr:first-child th, .totals tr:first-child td { border-top: 1px solid var(--ps-ink); }
+.totals th, .totals td { border-bottom-style: solid; }
+.strong th, .strong td { font-weight: 600; color: var(--ps-ink); }
+.strong td:last-child { color: var(--ps-ink); }
+.areaCap { font: 400 12px/1.5 var(--font-ui); color: var(--ps-ink2); text-wrap: pretty; }
+.subtotal th, .subtotal td { color: var(--ps-faint); border-bottom-style: solid; }
+.areaFacts { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 500 12.5px/1.4 var(--font-ui); color: var(--ps-ink2); }
+
+.section { width: 100%; max-width: 300px; height: auto; display: block; margin: 4px 0 2px; overflow: visible; }
+.secGround { stroke: var(--ps-ink); stroke-width: 1.2; }
+.secLimit { stroke: var(--ps-accent); stroke-width: .9; stroke-dasharray: 5 3; }
+.secFloor { fill: var(--ps-accent-soft); stroke: var(--ps-ink); stroke-width: .9; }
+.secWall { stroke: var(--ps-ink); stroke-width: 2; }
+.secRoad { font: 400 8px var(--font-mono); fill: var(--ps-faint); letter-spacing: var(--label-mono-ls); text-transform: uppercase; }
+
+/* ---------------- 04 materials ---------------- */
+.mats { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.mats li { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.swatch { flex: none; border-radius: 3px; }
+.swatchEdge { fill: none; stroke: var(--ps-line); stroke-width: 1; }
+.matText { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.matCode { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; font-size: 10px; color: var(--ps-faint); }
+.matText b { font: 600 14px/1.3 var(--font-ui); color: var(--ps-ink); }
+.matSpec { font: 400 10.5px/1.4 var(--font-mono); color: var(--ps-faint); overflow-wrap: anywhere; }
+
+/* ---------------- 05 cost ---------------- */
+.cost { display: flex; flex-direction: column; gap: 14px; }
+.costHead { display: flex; flex-direction: column; gap: 3px; }
+.costBig { font: 600 34px/1.05 var(--font-display); letter-spacing: -.035em; color: var(--ps-ink); }
+.costSub { font: 400 12px/1.4 var(--font-ui); color: var(--ps-faint); }
+.costBody { min-width: 0; }
+.bar { display: flex; height: 14px; border: 1px solid var(--ps-ink); border-radius: 2px; overflow: hidden; }
+.bar span { min-width: 3px; border-right: 1px solid var(--ps-ink); }
+.bar span:last-child { border-right: 0; }
+.cost [data-seg="0"] { background: var(--ps-ink); }
+.cost [data-seg="1"] { background: repeating-linear-gradient(45deg, var(--ps-ink) 0 1px, transparent 1px 5px); }
+.cost [data-seg="2"] { background: repeating-linear-gradient(90deg, var(--ps-accent) 0 1px, transparent 1px 4px), var(--ps-accent-soft); }
+.cost [data-seg="3"] { background: repeating-linear-gradient(-45deg, var(--ps-ink) 0 1px, transparent 1px 3px); }
+.legend { list-style: none; padding: 0; margin-top: 10px; display: grid; gap: 9px; }
+.legend li { display: grid; grid-template-columns: minmax(0, 1fr) auto 46px; gap: 3px 10px; align-items: baseline; }
+.legend span { font: 400 12.5px/1.35 var(--font-ui); color: var(--ps-ink2); }
+.legend b { font: 500 12px/1.35 var(--font-mono); color: var(--ps-ink); white-space: nowrap; }
+.legend em { font: normal 400 11px/1.35 var(--font-mono); color: var(--ps-faint); text-align: right; }
+/* each legend row is underlined with its bar segment's pattern (under the text, never a pip before the label) */
+.legend i { grid-column: 1 / -1; height: 6px; display: block; border-radius: 1px; border: 1px solid var(--ps-ink); margin-top: 1px; }
+.emi { padding: 10px 12px; border: 1px solid var(--ps-rule); border-radius: 8px; display: flex; flex-direction: column; gap: 3px; }
+.emi b { font: 600 17px/1.25 var(--font-display); letter-spacing: -.02em; color: var(--ps-ink); }
+.emi span { font: 400 11.5px/1.45 var(--font-ui); color: var(--ps-faint); }
+@container (min-width: 980px) {
+  .cost { flex-direction: row; align-items: flex-start; gap: 32px; }
+  .costHead { flex: 0 0 auto; min-width: 200px; }
+  .costBody { flex: 1; }
+  .emi { flex: 0 0 230px; }
+  .legend { grid-template-columns: 1fr 1fr; column-gap: 28px; }
+}
+
+/* ---------------- 05 compliance (blueprint) ---------------- */
+.comp { display: grid; margin: 0; }
+.comp > div { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--ps-rule); }
+.comp dt { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; font-size: 10px; color: var(--ps-faint); }
+.comp dd { margin: 0; font: 400 12.5px/1.45 var(--font-ui); color: var(--ps-ink); overflow-wrap: anywhere; }
+.comp dd b { font-weight: 600; color: var(--ps-accent); }
+.comp dd span { color: var(--ps-ink2); }
+.approval { font-family: var(--font-mono); font-size: 11.5px; }
+@container (min-width: 980px) {
+  .comp { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
+}
+
+/* ---------------- title block ---------------- */
+.tb { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.tbCell { min-width: 0; padding: 8px 14px; border-right: 1px solid var(--ps-rule); border-bottom: 1px solid var(--ps-rule); margin-right: -1px; display: flex; flex-direction: column; gap: 2px; }
+.tbCell span { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; font-size: 9.5px; color: var(--ps-faint); }
+.tbCell b { font: 500 12.5px/1.35 var(--font-ui); color: var(--ps-ink); overflow-wrap: anywhere; }
+.tbMono { font-family: var(--font-mono) !important; font-size: 12px !important; }
+.tbNote { grid-column: 1 / -1; padding: 7px 14px; font: 400 11px/1.4 var(--font-ui); color: var(--ps-faint); }
+
+/* Indic scripts: no letter-spacing, no monospace shaping (labels already switch via the tokens) */
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) :is(.ptitle, .k, .matCode, .tbCell span, .comp dt, .sunTable th, .roadTxt, .neighbour) {
+  letter-spacing: 0; text-transform: none; font-family: var(--font-ui); font-size: 11.5px;
+}
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) :is(.roomName) { font-size: 11.5px; }
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) :is(.note, .caption) { font-size: 12.5px; line-height: 1.6; }
+
+/* ---------------- key figures (Unit Room preview) ---------------- */
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px 16px; margin: 0; }
+.keys > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 8px; border-top: 1px solid var(--ps-rule); }
+.keys dt { font: var(--label-mono); letter-spacing: var(--label-mono-ls); text-transform: uppercase; font-size: 10px; color: var(--ps-faint); }
+.keys dd { margin: 0; font: 600 24px/1.1 var(--font-display); letter-spacing: -.03em; color: var(--ps-ink); }
+.keys dd small { font: 500 12px/1 var(--font-ui); letter-spacing: 0; margin-left: 4px; color: var(--ps-faint); }
+.keys .keyMono { font: 600 13.5px/1.3 var(--font-mono); letter-spacing: 0; color: var(--ps-accent); overflow-wrap: anywhere; }
+.keys .keySub { font: 400 12px/1.45 var(--font-ui); letter-spacing: 0; color: var(--ps-ink2); text-wrap: pretty; }
+:is(:lang(hi), :lang(te), :lang(ta), :lang(kn), :lang(ml), :lang(mr), :lang(bn), :lang(gu)) .keys dt { letter-spacing: 0; text-transform: none; font-family: var(--font-ui); font-size: 11.5px; }
+.board[data-compact] .panel[data-area="plan"] { grid-column: 1 / -1; grid-row: auto; }
+.board[data-compact] .panel[data-area="keys"] { grid-column: 1 / -1; }
+
+.more { align-self: stretch; }
+
+/* ---------------- full board dialog (Unit Room on desktop) ---------------- */
+.dialog { width: min(1240px, calc(100vw - 48px)); max-width: none; max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 1px solid var(--border-ui); border-radius: 16px; background: var(--bg); color: var(--text); box-shadow: 0 30px 80px -30px rgb(0 0 0 / .5); }
+.dialog::backdrop { background: rgb(22 23 26 / .48); backdrop-filter: blur(3px); }
+.dialogIn { padding: 16px 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+.dialogBar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dialogBar b { font: 600 17px/1.3 var(--font-display); letter-spacing: -.02em; }
+
+/* board: centre the plan drawing in its tall cell, the caption stays at the foot */
+@container (min-width: 980px) {
+  .board:not([data-compact]) .panel[data-area="plan"] .figure svg { margin-block: auto; }
+  .board:not([data-compact]) .panel[data-area="plan"] .figure .caption { margin-top: 0; }
+}

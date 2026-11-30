@@ -18,6 +18,8 @@
 .cardTitle { min-width: 0; }
 .cardTitle h2 { font: 600 21px/1.2 var(--font-display); letter-spacing: -.02em; }
 .cardTitle p { font: var(--ui-sm); color: var(--text-3); margin-top: 3px; }
+.plansheet { padding: 14px 8px 16px; border-top: 1px solid var(--border-ui); }
+.visual + .block { border-top: 0; }
 .visual { border-top: 1px solid var(--border-ui); border-bottom: 1px solid var(--border-ui); }
 .visual svg { width: 100%; height: auto; display: block; }
 .layoutTheme { --layout-bg: color-mix(in srgb, var(--sand-400) 50%, var(--sand-100)); --layout-road: color-mix(in srgb, var(--sand-500) 40%, var(--sand-400)); background: var(--layout-bg); }

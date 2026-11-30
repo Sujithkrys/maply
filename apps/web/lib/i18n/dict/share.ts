@@ -64,7 +64,7 @@ export const share: NsDict = {
     "vastu.W": "West-facing: plan the entrance in the auspicious padas W3–W4; evening light suits living areas.",
 
     "sec.layout": "layout", "sec.facing": "facing", "sec.map": "location", "sec.3d": "3D", "sec.cost": "cost",
-    "sec.facts": "facts", "sec.vastu": "Vastu", "sec.compliance": "approvals",
+    "sec.facts": "facts", "sec.vastu": "Vastu", "sec.compliance": "approvals", "sec.plansheet": "plan sheet",
 
     "wa.share": "Namaste {client}, here are the details of {units} I shortlisted for you: {link}\n\nProject RERA {rera}. Price is indicative.\n— {broker}",
     "fu.hello": "Namaste {client},",
@@ -74,6 +74,7 @@ export const share: NsDict = {
     "fu.map": "You checked the location. I can share the route and plan a site visit this weekend.",
     "fu.layout": "You looked at the layout. Shall I check whether this unit can be held for you for a few days?",
     "fu.3d": "You saw the 3D view. I can walk you through it on a video call.",
+    "fu.plansheet": "You opened the plan sheet. I can send the full dimensioned drawing and go over the room sizes with you.",
     "fu.facts": "If any detail is unclear, I can send the brochure page and approval copy.",
     "fu.none": "Did you get a chance to see the details I sent? Happy to answer any questions.",
     "fu.close": "Shall we speak today? — {broker}",
@@ -150,7 +151,7 @@ export const share: NsDict = {
     "vastu.W": "पश्चिम मुखी: प्रवेश शुभ पद W3–W4 में रखें; शाम की रोशनी बैठक के लिए अच्छी है।",
 
     "sec.layout": "लेआउट", "sec.facing": "दिशा", "sec.map": "लोकेशन", "sec.3d": "3D", "sec.cost": "कीमत",
-    "sec.facts": "जानकारी", "sec.vastu": "वास्तु", "sec.compliance": "स्वीकृतियाँ",
+    "sec.facts": "जानकारी", "sec.vastu": "वास्तु", "sec.compliance": "स्वीकृतियाँ", "sec.plansheet": "प्लान शीट",
 
     "wa.share": "नमस्ते {client}, आपके लिए चुनी गई {units} की जानकारी यहाँ है: {link}\n\nप्रोजेक्ट RERA {rera}। कीमत सांकेतिक है।\n— {broker}",
     "fu.hello": "नमस्ते {client},",
@@ -160,6 +161,7 @@ export const share: NsDict = {
     "fu.map": "आपने लोकेशन देखी। मैं रास्ता भेज सकता हूँ और इस वीकेंड साइट विज़िट तय कर सकता हूँ।",
     "fu.layout": "आपने लेआउट देखा। क्या मैं देखूँ कि यह यूनिट कुछ दिनों के लिए आपके लिए होल्ड हो सकती है?",
     "fu.3d": "आपने 3D व्यू देखा। मैं वीडियो कॉल पर आपको पूरा दिखा सकता हूँ।",
+    "fu.plansheet": "आपने प्लान शीट देखी। मैं माप सहित पूरी ड्रॉइंग भेजकर कमरों के साइज़ आपके साथ देख सकता हूँ।",
     "fu.facts": "कोई जानकारी साफ़ न हो तो मैं ब्रोशर का पेज और स्वीकृति की कॉपी भेज सकता हूँ।",
     "fu.none": "क्या आपने मेरी भेजी जानकारी देखी? कोई भी सवाल हो तो बताइए।",
     "fu.close": "क्या आज बात करें? — {broker}",
@@ -236,7 +238,7 @@ export const share: NsDict = {
     "vastu.W": "పడమర ముఖం: ప్రవేశాన్ని శుభ పదాలు W3–W4 లో పెట్టండి; సాయంత్రపు వెలుతురు హాల్‌కు బాగుంటుంది.",
 
     "sec.layout": "లేఅవుట్", "sec.facing": "ముఖం", "sec.map": "లొకేషన్", "sec.3d": "3D", "sec.cost": "ధర",
-    "sec.facts": "వివరాలు", "sec.vastu": "వాస్తు", "sec.compliance": "అనుమతులు",
+    "sec.facts": "వివరాలు", "sec.vastu": "వాస్తు", "sec.compliance": "అనుమతులు", "sec.plansheet": "ప్లాన్ షీట్",
 
     "wa.share": "నమస్కారం {client} గారు, మీ కోసం ఎంపిక చేసిన {units} వివరాలు ఇక్కడ ఉన్నాయి: {link}\n\nప్రాజెక్ట్ RERA {rera}. ధర సూచనాత్మకం.\n— {broker}",
     "fu.hello": "నమస్కారం {client} గారు,",
@@ -246,6 +248,7 @@ export const share: NsDict = {
     "fu.map": "మీరు లొకేషన్ చూశారు. మార్గం పంపి, ఈ వారాంతం సైట్ విజిట్ ఏర్పాటు చేయగలను.",
     "fu.layout": "మీరు లేఅవుట్ చూశారు. ఈ యూనిట్‌ను కొన్ని రోజులు మీ కోసం హోల్డ్ చేయగలమో చూడమంటారా?",
     "fu.3d": "మీరు 3D వ్యూ చూశారు. వీడియో కాల్‌లో పూర్తిగా చూపిస్తాను.",
+    "fu.plansheet": "మీరు ప్లాన్ షీట్ చూశారు. కొలతలతో పూర్తి డ్రాయింగ్ పంపి, గదుల సైజులు మీతో కలిసి చూడగలను.",
     "fu.facts": "ఏ వివరమైనా అస్పష్టంగా ఉంటే బ్రోచర్ పేజీ, అనుమతి కాపీ పంపగలను.",
     "fu.none": "నేను పంపిన వివరాలు చూశారా? ఏ ప్రశ్న ఉన్నా అడగండి.",
     "fu.close": "ఈ రోజు మాట్లాడదామా? — {broker}",

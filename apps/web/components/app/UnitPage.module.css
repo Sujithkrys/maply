@@ -49,3 +49,8 @@
 .dev { padding: 8px 18px; font: var(--caption); color: var(--text-4); border-bottom: 1px solid var(--border-ui); }
 .inlineLink { color: var(--text-3); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border); }
 .inlineLink:hover { color: var(--text); }
+/* Plan sheet card above the work area (components/plansheet) */
+.plansheet { margin-bottom: 24px; min-width: 0; }
+.plansheetSkel { height: 2300px; border-radius: 12px; }
+@media (min-width: 700px) { .plansheetSkel { height: 1900px; } }
+@media (min-width: 1100px) { .plansheetSkel { height: 1300px; } }

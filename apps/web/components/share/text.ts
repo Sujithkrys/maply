@@ -30,7 +30,7 @@ export function shareText(link: Pick<ShareLink, "token" | "unitIds" | "clientNam
 }
 
 /** Sections in the order the follow-up should mention them (strongest buying signal first). */
-const PRIORITY = ["cost", "map", "facing", "vastu", "layout", "3d", "facts"];
+const PRIORITY = ["cost", "map", "facing", "vastu", "plansheet", "layout", "3d", "facts"];
 
 /** Mock "Claude-style" follow-up: a template in the client's language from the sections viewed. */
 export function followUpDraft(link: ShareLink, broker: string) {

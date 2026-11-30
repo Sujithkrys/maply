@@ -5,11 +5,11 @@ import { common } from "@/lib/i18n/dict/common";
 import { distanceKm, MOCK_BROKER, projectById, unitById, type Project, type Unit } from "@/lib/mock";
 import { useApp } from "@/lib/store";
 import { LayoutSvg } from "@/components/LayoutSvg";
-import { FloorPlanSvg } from "@/components/FloorPlanSvg";
 import { ComplianceStrip } from "@/components/compliance/ComplianceStrip";
 import { st, unitLabel, unitsLabel, waUrl } from "./text";
 import { WaIcon } from "./WaIcon";
 import { UnitViewer } from "@/components/viewer/UnitViewer";
+import { PlanSheet } from "@/components/plansheet/PlanSheet";
 import type { TourBroker } from "@/components/viewer/TourViewer";
 import r from "./room.module.css";
 
@@ -67,9 +67,13 @@ export function UnitRoom({ token }: { token: string }) {
     const ts = viewTs.current;
     const seen = seenRef.current;
     const flush = () => updateView(token, ts, { seconds: Math.round((Date.now() - ts) / 1000), sections: [...seen] });
+    // seen = half of the section on screen, or (sections taller than the screen, e.g. the plan sheet) half the screen filled by it
     const io = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting) { const s = (e.target as HTMLElement).dataset.sec; if (s) seen.add(s); }
-    }, { threshold: 0.5 });
+      for (const e of entries) {
+        if (!e.isIntersecting || (e.intersectionRatio < 0.5 && e.intersectionRect.height < window.innerHeight * 0.5)) continue;
+        const s = (e.target as HTMLElement).dataset.sec; if (s) seen.add(s);
+      }
+    }, { threshold: [0, 0.15, 0.3, 0.5] });
     rootRef.current?.querySelectorAll("[data-sec]").forEach((el) => io.observe(el));
     const onHide = () => { if (document.visibilityState === "hidden") flush(); };
     document.addEventListener("visibilitychange", onHide);
@@ -122,7 +126,7 @@ export function UnitRoom({ token }: { token: string }) {
       <main className={r.list}>
         {units.map((u, i) => {
           const p = projectById(u.projectId);
-          return p ? <UnitCard key={u.id} unit={u} project={p} L={L} showDev={branding.showDeveloperName} agent={{ reraAgentNo: broker.reraAgentNo, name: broker.name }} broker={tourBroker} openTour={tourFirst && i === 0} /> : null;
+          return p ? <UnitCard key={u.id} unit={u} project={p} L={L} showDev={branding.showDeveloperName} agent={{ reraAgentNo: broker.reraAgentNo, name: broker.name }} broker={tourBroker} openTour={tourFirst && i === 0} clientName={link.clientName} /> : null;
         })}
         <p className={r.dpdp}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12zM12 14.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 1 0 0 5z" /></svg>
@@ -142,7 +146,7 @@ export function UnitRoom({ token }: { token: string }) {
   );
 }
 
-function UnitCard({ unit, project, L, showDev, agent, broker, openTour }: { unit: Unit; project: Project; L: Locale; showDev: boolean; agent: { reraAgentNo?: string; name: string }; broker: TourBroker; openTour: boolean }) {
+function UnitCard({ unit, project, L, showDev, agent, broker, openTour, clientName }: { unit: Unit; project: Project; L: Locale; showDev: boolean; agent: { reraAgentNo?: string; name: string }; broker: TourBroker; openTour: boolean; clientName: string }) {
   const t = (k: string, v?: Record<string, string | number>) => st(L, k, v);
   const tc = (k: string) => translate(common, L, k);
   const n = (x: number) => formatNumber(x, L);
@@ -177,17 +181,7 @@ function UnitCard({ unit, project, L, showDev, agent, broker, openTour }: { unit
 
       <UnitViewer unit={unit} L={L} broker={broker} autoOpen={openTour} />
 
-      <div className={r.visual} data-sec="layout">
-        {unit.kind === "plot"
-          ? <div className={r.layoutTheme}><LayoutSvg project={project} selectedId={unit.id} showLabels={false} /></div>
-          : (
-            <div className={r.plan}>
-              <span className={r.k}>{t("room.plan", { type: unit.flatType ?? "" })} · {t("room.tower", { tower: project.tower?.name ?? "", n: n(unit.floor ?? 0) })}</span>
-              <FloorPlanSvg type={unit.flatType ?? "3BHK"} facing={tc(`facing.${unit.facing[0]}`)} />
-            </div>
-          )}
-      </div>
-
+      {/* the decision numbers first, then the plan sheet (which replaces the flat's plain floor plan) */}
       <div className={r.price} data-sec="cost">
         <span className={r.k}>{t("room.price")}</span>
         <b>{formatINR(unit.price, L)}</b>
@@ -198,6 +192,16 @@ function UnitCard({ unit, project, L, showDev, agent, broker, openTour }: { unit
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       <p className={r.def}>{t(unit.kind === "plot" ? "comp.facing.plot" : "comp.facing.flat")}</p>
+
+      <div className={r.plansheet} data-sec="plansheet">
+        <PlanSheet unit={unit} project={project} locale={L} clientName={clientName} preparedBy={`${broker.name} · ${broker.agency}`} compact />
+      </div>
+
+      {unit.kind === "plot" && (
+        <div className={r.visual} data-sec="layout">
+          <div className={r.layoutTheme}><LayoutSvg project={project} selectedId={unit.id} showLabels={false} /></div>
+        </div>
+      )}
 
       <div className={r.block} data-sec="vastu">
         <span className={r.k}>{t("room.vastu")}</span>

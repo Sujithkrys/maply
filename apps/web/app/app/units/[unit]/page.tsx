@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { MOCK_BROKER, projectById, unitFromSlug, unitSlug, type Project, type Unit } from "@/lib/mock";
@@ -14,8 +15,19 @@ import { svgToPng } from "@/components/app/exportPng";
 import { BrandHeader } from "@/components/app/BrandHeader";
 import { ComplianceStrip, useCompliance } from "@/components/compliance/ComplianceStrip";
 import { ShareFlow } from "@/components/share/ShareFlow";
+import { useLocale } from "@/lib/i18n";
 import s from "@/components/app/app.module.css";
 import u from "@/components/app/UnitPage.module.css";
+
+/**
+ * Plan sheet card: loaded as its own chunk. Its materials panel reads the 3D finish packs
+ * (lib/scene/materials), which pull in three.js; this keeps three.js out of this route's first load.
+ */
+const PlanSheet = dynamic(() => import("@/components/plansheet/PlanSheet").then((m) => m.PlanSheet), {
+  ssr: false,
+  // close to the real sheet's height (stacked on phones, a board on desktop) so it does not shift the page when it loads
+  loading: () => <div className={`skeleton ${u.plansheetSkel}`} />,
+});
 
 export default function UnitPage() {
   const params = useParams<{ unit: string }>();
@@ -45,6 +57,7 @@ function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }
   const [sharing, setSharing] = useState(false);
   const comp = useCompliance(project);
   const branding = useApp((st) => st.branding);
+  const locale = useLocale();
 
   const facingTxt = t("fmt.facing", { f: f.facing(unit) });
   const title = unit.kind === "plot" ? `${f.unitName(unit)} · ${facingTxt}` : `${f.unitName(unit)} · ${unit.flatType}`;
@@ -91,6 +104,10 @@ function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }
       />
       {err && <p className={u.err} role="alert">{t("up.exportFail")}</p>}
       {!comp.ok && <ComplianceStrip project={project} unit={unit} compact />}
+
+      <div className={u.plansheet}>
+        <PlanSheet unit={unit} project={project} locale={locale} preparedBy={`${broker.name} · ${broker.agency}`} />
+      </div>
 
       <div className={u.work}>
         <div className={u.main}>

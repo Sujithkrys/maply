@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { fetchAccount } from "@/lib/backend/api";
 import { getSupabase } from "@/lib/supabase/client";
+import { visibleEmail } from "@/lib/supabase/env";
 import { flushPendingWrites, useApp } from "@/lib/store";
 import { toastError } from "@/lib/toast";
 
@@ -29,8 +30,8 @@ async function load(session: Session | null) {
       auth: "in",
       uid: session.user.id,
       user: {
-        name: typeof meta.name === "string" ? meta.name : (session.user.email ?? "").split("@")[0],
-        email: session.user.email ?? "",
+        name: typeof meta.name === "string" ? meta.name : visibleEmail(session.user.email).split("@")[0],
+        email: visibleEmail(session.user.email),
         agency: typeof meta.agency === "string" ? meta.agency : "",
       },
     });

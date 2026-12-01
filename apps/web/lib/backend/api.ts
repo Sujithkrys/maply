@@ -11,7 +11,7 @@ import type { SceneDoc } from "@/lib/scene/types";
 import type { PackId, ServiceId } from "@/lib/services";
 import { supa } from "@/lib/supabase/client";
 import type { Json, Tables } from "@/lib/supabase/database.types";
-import { BRAND_BUCKET, isBackend, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, UPLOADS_BUCKET } from "@/lib/supabase/env";
+import { BRAND_BUCKET, isBackend, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL, UPLOADS_BUCKET, visibleEmail } from "@/lib/supabase/env";
 import type { Branding, LedgerEntry, LinkView, Output, ShareLink, User } from "@/lib/store";
 
 export const asLocale = (x: string | null | undefined, fallback: Locale = "en"): Locale =>
@@ -50,8 +50,8 @@ export function toUser(p: ProfileRow | null, auth: AuthUser): User {
   const meta = (auth.user_metadata ?? {}) as Record<string, unknown>;
   const metaName = typeof meta.name === "string" ? meta.name : typeof meta.full_name === "string" ? meta.full_name : "";
   return {
-    name: p?.name || metaName || (auth.email ?? "").split("@")[0] || "",
-    email: auth.email ?? "",
+    name: p?.name || metaName || visibleEmail(auth.email).split("@")[0] || "",
+    email: visibleEmail(auth.email),
     agency: p?.agency ?? (typeof meta.agency === "string" ? meta.agency : ""),
     phone: p?.phone ?? undefined,
     reraAgentNo: p?.rera_agent_no ?? undefined,

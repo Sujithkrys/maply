@@ -14,6 +14,8 @@ import { Field, describedBy } from "./Field";
 import { ArrowRight, Check, Info, Spinner } from "./icons";
 import { isEmail, safeNext } from "./validate";
 import { useCaptcha } from "./Captcha";
+import { isPhoneLogin } from "@/lib/supabase/env";
+import { startPhoneLogin } from "@/lib/backend/phone";
 import s from "./auth.module.css";
 
 /**
@@ -135,6 +137,41 @@ function ResendConfirm({ email }: { email: string }) {
   );
 }
 
+function PhoneIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+      <path d="M10.5 18.5h3" />
+    </svg>
+  );
+}
+
+/**
+ * "Continue with phone" (phone.email SMS OTP), shown first when NEXT_PUBLIC_PHONE_EMAIL_CLIENT_ID
+ * is set. Leaves for phone.email's page; /auth/phone finishes the sign-in. The email form below
+ * stays as the fallback.
+ */
+function PhoneEntry({ next, name, agency }: { next: string; name?: string; agency?: string }) {
+  const tb = useT(backend);
+  const locale = useApp((st) => st.locale);
+  const [busy, setBusy] = useState(false);
+  if (!isPhoneLogin()) return null;
+  return (
+    <div className={s.formTop} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <button
+        type="button"
+        className="btn btn-primary btn-lg btn-block"
+        disabled={busy}
+        aria-busy={busy}
+        onClick={() => { setBusy(true); startPhoneLogin({ next, name, agency, locale }); }}
+      >
+        {busy ? <Spinner /> : <PhoneIcon />} {tb("phone.cta")}
+      </button>
+      <div className={s.divider} style={{ margin: "12px 0 0" }}>{tb("phone.or")}</div>
+    </div>
+  );
+}
+
 /* ======================================================================================== */
 /* /signin                                                                                  */
 /* ======================================================================================== */
@@ -170,7 +207,8 @@ export function EmailSignInFlow() {
   // arriving from the password-reset email: the recovery session is already active
   useEffect(() => { if (recovery && user) setMode("newPassword"); }, [recovery, user]);
   const linkFailed = linkParam && !user && authPhase === "out";
-  useEffect(() => { if (!leaving && (mode === "signin" || mode === "forgot")) emailRef.current?.focus(); }, [mode, leaving]);
+  // with phone sign-in first, don't pop the keyboard for the email fallback
+  useEffect(() => { if (!leaving && (mode === "forgot" || (mode === "signin" && !isPhoneLogin()))) emailRef.current?.focus(); }, [mode, leaving]);
 
   const emailErr = isEmail(email) ? undefined : t("err.email");
   const pwErr = mode === "newPassword" ? (password.length >= MIN_PW ? undefined : tb("err.password")) : (password ? undefined : tb("err.password"));
@@ -300,8 +338,9 @@ export function EmailSignInFlow() {
     <>
       <div className={s.brandRow}><Logo /></div>
       <h1 className={s.heading}>{t("signin.title")}</h1>
-      <p className={s.sub}>{tb("signin.sub")}</p>
+      <p className={s.sub}>{isPhoneLogin() ? tb("phone.hint") : tb("signin.sub")}</p>
 
+      <PhoneEntry next={next} />
       <form className={`${s.form} ${s.formTop}`} onSubmit={signIn} noValidate>
         {linkFailed && !formErr && <p className={s.formError} role="alert"><span><AlertIcon /><span>{tb("err.link")}</span></span></p>}
         {confirmed && !linkFailed && !formErr && <p className={s.notice} role="status"><Check size={14} /><span>{tb("confirmed")}</span></p>}
@@ -312,7 +351,7 @@ export function EmailSignInFlow() {
         </div>
         {captcha.slot}
         <FormError k={formErr}>{formErr === "err.unconfirmed" && <ResendConfirm email={email.trim().toLowerCase()} />}</FormError>
-        <button type="submit" className={`btn btn-primary btn-lg btn-block ${s.submit}`} disabled={busy || leaving} aria-busy={busy}>
+        <button type="submit" className={`btn ${isPhoneLogin() ? "btn-outline" : "btn-primary"} btn-lg btn-block ${s.submit}`} disabled={busy || leaving} aria-busy={busy}>
           {busy || leaving ? <><Spinner /> {tb("signin.busy")}</> : <>{tb("signin.submit")} <ArrowRight /></>}
         </button>
       </form>
@@ -422,9 +461,10 @@ export function EmailSignUpFlow() {
     <>
       <div className={s.brandRow}><Logo /></div>
       <h1 className={s.heading}>{t("signup.title")}</h1>
-      <p className={s.sub}>{tb("signup.sub")}</p>
+      <p className={s.sub}>{isPhoneLogin() ? tb("phone.hint") : tb("signup.sub")}</p>
       <span className={s.bonus}>{t("bonus")}</span>
 
+      <PhoneEntry next={WELCOME} name={name.trim().length >= 2 ? name.trim() : undefined} agency={agency.trim() || undefined} />
       <form className={`${s.form} ${s.formTop}`} onSubmit={create} noValidate>
         <Field id="signup-name" label={t("name")} error={err("name")}>
           <input ref={nameRef} id="signup-name" className={`input ${s.input}`} type="text" autoComplete="name" placeholder={t("name.ph")} value={name} maxLength={120}
@@ -440,7 +480,7 @@ export function EmailSignUpFlow() {
         <PasswordField id="signup-password" label={tb("password")} value={password} onChange={setPassword} error={err("password")} autoComplete="new-password" inputRef={pwRef} onBlur={touch("password")} placeholder={tb("password.ph")} />
         {captcha.slot}
         <FormError k={formErr}>{formErr === "err.exists" && <Link href="/signin" className={s.linkBtn} style={{ alignSelf: "flex-start" }}>{t("signup.signin")}</Link>}</FormError>
-        <button type="submit" className={`btn btn-primary btn-lg btn-block ${s.submit}`} disabled={busy || leaving} aria-busy={busy}>
+        <button type="submit" className={`btn ${isPhoneLogin() ? "btn-outline" : "btn-primary"} btn-lg btn-block ${s.submit}`} disabled={busy || leaving} aria-busy={busy}>
           {busy || leaving ? <><Spinner /> {tb("signup.busy")}</> : <>{tb("signup.submit")} <ArrowRight /></>}
         </button>
         <p className={s.legal} style={{ marginTop: 0 }}>{t("legal")}</p>

@@ -67,6 +67,24 @@ built-in mailer, which only reaches team addresses and sends a few emails an hou
 Until 1 and 2 are done, onboard pilot brokers by hand, or turn email confirmation off together with
 captcha.
 
+### Phone sign-in (phone.email, free SMS OTP)
+
+- `NEXT_PUBLIC_PHONE_EMAIL_CLIENT_ID` (public, in `apps/web/.env`) turns on "Continue with phone" on
+  /signin and /signup. Email + password stays as the fallback.
+- Flow: the browser goes to `www.phone.email/auth/log-in?client_id=…&redirect_url=<origin>/auth/phone`;
+  phone.email sends the SMS and redirects back with `?access_token=`. `/auth/phone` posts it to the
+  Edge Function `supabase/functions/phone-login` (deployed with verify_jwt off; it does its own
+  checks), which asks phone.email's `getuser` API who verified (bound to our client id), accepts
+  each token once (`public.phone_login_nonces`), finds or creates the account
+  `<digits>@phone.maply.invalid` (reserved TLD, never mailed) and returns a one-time token hash the
+  browser trades for a session with `verifyOtp`.
+- First phone sign-in: profile phone and branding WhatsApp are set to the verified number, the
+  broker is asked for a name, and gets the 30 welcome credits once per number.
+- phone.email dashboard: set **Domain URL** to the production origin (e.g. the Vercel domain) so
+  the redirect back to `/auth/phone` is accepted. The phone.email API key is not used anywhere.
+- `phone-login-selftest` is a retired test function that always answers 410; delete it in the
+  Supabase dashboard (Edge Functions) when convenient.
+
 ## Layout
 - `apps/web`: the Next.js website (landing, sign in, broker app, client link, 3D studio)
 - `design`: design tokens and style guide (Okara-inspired)

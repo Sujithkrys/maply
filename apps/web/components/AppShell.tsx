@@ -60,7 +60,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className={styles.sideFoot}>
           <div className={styles.user}>
             <span className={styles.avatar}>{user.name.slice(0, 1)}</span>
-            <div><b>{user.name}</b><small>{user.agency || user.email}</small></div>
+            <div><b>{user.name}</b><small>{user.agency || user.email || user.phone}</small></div>
           </div>
           <button className="btn btn-ghost btn-sm btn-block" onClick={() => { void signOut(); router.push("/"); }}>{t("nav.signout")}</button>
         </div>

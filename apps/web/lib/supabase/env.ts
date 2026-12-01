@@ -19,3 +19,20 @@ export function isBackend(): boolean {
 export const UPLOADS_BUCKET = "uploads";
 /** Public bucket for agency logos: random names, no listing, no uid in the URL. */
 export const BRAND_BUCKET = "brand";
+
+/**
+ * phone.email "Sign in with Phone" client id (public: it is part of every sign-in URL). When set
+ * in backend mode, /signin and /signup offer "Continue with phone"; the Supabase Edge Function
+ * phone-login verifies the result with phone.email before creating a session.
+ */
+export const PHONE_EMAIL_CLIENT_ID = (process.env.NEXT_PUBLIC_PHONE_EMAIL_CLIENT_ID ?? "").trim();
+
+export function isPhoneLogin(): boolean {
+  return BACKEND && /^[0-9]{6,32}$/.test(PHONE_EMAIL_CLIENT_ID);
+}
+
+/** Phone accounts are keyed by "<digits>@phone.maply.invalid" (never mailed); hide that address in the UI. */
+export const PHONE_ACCOUNT_DOMAIN = "phone.maply.invalid";
+export function visibleEmail(email: string | null | undefined): string {
+  return email && !email.toLowerCase().endsWith(`@${PHONE_ACCOUNT_DOMAIN}`) ? email : "";
+}

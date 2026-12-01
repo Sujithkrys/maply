@@ -155,6 +155,7 @@ function PhoneEntry({ next, name, agency, from }: { next: string; name?: string;
   const tb = useT(backend);
   const locale = useApp((st) => st.locale);
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   // Back from phone.email can restore this page from the back/forward cache with busy=true
   useEffect(() => {
     const onShow = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
@@ -169,10 +170,16 @@ function PhoneEntry({ next, name, agency, from }: { next: string; name?: string;
         className="btn btn-primary btn-lg btn-block"
         disabled={busy}
         aria-busy={busy}
-        onClick={() => { setBusy(true); startPhoneLogin({ next, name, agency, locale, from }); }}
+        onClick={() => {
+          setBlocked(false);
+          setBusy(true);
+          const opened = startPhoneLogin({ next, name, agency, locale, from }, () => setBusy(false));
+          if (!opened) { setBusy(false); setBlocked(true); }
+        }}
       >
         {busy ? <Spinner /> : <PhoneIcon />} {tb("phone.cta")}
       </button>
+      {blocked && <p className={s.formError} role="alert"><span>{tb("phone.popup")}</span></p>}
       {from === "signin" && <p className={s.help} style={{ margin: 0, textAlign: "center" }}>{tb("phone.emailNote")}</p>}
       <div className={s.divider} style={{ margin: "12px 0 0" }}>{tb("phone.or")}</div>
     </div>

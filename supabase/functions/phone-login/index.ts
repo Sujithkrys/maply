@@ -1,8 +1,9 @@
 // phone-login: exchanges a phone.email "Sign in with Phone" access token for a Supabase session.
 //
 // Flow
-//   1. The browser sends the broker to https://www.phone.email/auth/log-in?client_id=…&redirect_url=…
-//      phone.email sends the OTP SMS and, once verified, redirects back with ?access_token=….
+//   1. The browser opens phone.email's popup (auth.phone.email/log-in?client_id=…&auth_type=8&origin=…).
+//      phone.email sends the OTP SMS and, once verified, posts user_json_url
+//      (https://user.phone.email/user_<access_token>.json) back; the page goes to /auth/phone?access_token=….
 //   2. The browser POSTs { access_token, name?, agency?, locale? } here.
 //   3. We ask phone.email itself who that token belongs to (getuser, bound to OUR client id), so a
 //      browser can never claim a number it did not verify.
@@ -80,7 +81,11 @@ Deno.serve(async (req) => {
     console.error("getuser failed:", e instanceof Error ? e.message : e);
     return json(502, { error: "verify_unavailable" });
   }
-  if (!pe || Number(pe.status) !== 200) return json(401, { error: "not_verified" });
+  if (!pe || Number(pe.status) !== 200) {
+    // diagnostics only: the status and field names, never the values (no phone numbers in logs)
+    console.warn("getuser refused:", pe ? `status=${String(pe.status)} keys=${Object.keys(pe).join(",")}` : "no JSON body");
+    return json(401, { error: "not_verified" });
+  }
   const cc = String(pe.country_code ?? "").replace(/\D/g, "");
   const no = String(pe.phone_no ?? "").replace(/\D/g, "");
   if (cc.length < 1 || cc.length > 4 || no.length < 6 || no.length > 14) return json(401, { error: "not_verified" });

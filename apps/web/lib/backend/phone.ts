@@ -17,6 +17,8 @@ export const PHONE_CALLBACK = "/auth/phone";
 
 export interface PhoneStash {
   next: string;
+  /** page to send the broker back to if phone sign-in fails */
+  from?: "signin" | "signup";
   name?: string;
   agency?: string;
   locale?: string;
@@ -68,8 +70,8 @@ export async function finishPhoneLogin(accessToken: string, stash: PhoneStash | 
   } catch {
     return { ok: false, error: "unavailable" };
   }
-  const body = (await res.json().catch(() => null)) as { token_hash?: string; is_new?: boolean; needs_name?: boolean } | null;
-  if (res.status === 409) return { ok: false, error: "used" };
+  const body = (await res.json().catch(() => null)) as { token_hash?: string; is_new?: boolean; needs_name?: boolean; error?: string } | null;
+  if (res.status === 409) return { ok: false, error: body?.error === "token_used" ? "used" : "failed" };
   if (res.status >= 500) return { ok: false, error: "unavailable" };
   if (!res.ok || !body?.token_hash) return { ok: false, error: "failed" };
 

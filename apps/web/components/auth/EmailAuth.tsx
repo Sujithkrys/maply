@@ -151,10 +151,16 @@ function PhoneIcon() {
  * is set. Leaves for phone.email's page; /auth/phone finishes the sign-in. The email form below
  * stays as the fallback.
  */
-function PhoneEntry({ next, name, agency }: { next: string; name?: string; agency?: string }) {
+function PhoneEntry({ next, name, agency, from }: { next: string; name?: string; agency?: string; from: "signin" | "signup" }) {
   const tb = useT(backend);
   const locale = useApp((st) => st.locale);
   const [busy, setBusy] = useState(false);
+  // Back from phone.email can restore this page from the back/forward cache with busy=true
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) setBusy(false); };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
   if (!isPhoneLogin()) return null;
   return (
     <div className={s.formTop} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -163,10 +169,11 @@ function PhoneEntry({ next, name, agency }: { next: string; name?: string; agenc
         className="btn btn-primary btn-lg btn-block"
         disabled={busy}
         aria-busy={busy}
-        onClick={() => { setBusy(true); startPhoneLogin({ next, name, agency, locale }); }}
+        onClick={() => { setBusy(true); startPhoneLogin({ next, name, agency, locale, from }); }}
       >
         {busy ? <Spinner /> : <PhoneIcon />} {tb("phone.cta")}
       </button>
+      {from === "signin" && <p className={s.help} style={{ margin: 0, textAlign: "center" }}>{tb("phone.emailNote")}</p>}
       <div className={s.divider} style={{ margin: "12px 0 0" }}>{tb("phone.or")}</div>
     </div>
   );
@@ -340,7 +347,7 @@ export function EmailSignInFlow() {
       <h1 className={s.heading}>{t("signin.title")}</h1>
       <p className={s.sub}>{isPhoneLogin() ? tb("phone.hint") : tb("signin.sub")}</p>
 
-      <PhoneEntry next={next} />
+      <PhoneEntry next={next} from="signin" />
       <form className={`${s.form} ${s.formTop}`} onSubmit={signIn} noValidate>
         {linkFailed && !formErr && <p className={s.formError} role="alert"><span><AlertIcon /><span>{tb("err.link")}</span></span></p>}
         {confirmed && !linkFailed && !formErr && <p className={s.notice} role="status"><Check size={14} /><span>{tb("confirmed")}</span></p>}
@@ -464,7 +471,7 @@ export function EmailSignUpFlow() {
       <p className={s.sub}>{isPhoneLogin() ? tb("phone.hint") : tb("signup.sub")}</p>
       <span className={s.bonus}>{t("bonus")}</span>
 
-      <PhoneEntry next={WELCOME} name={name.trim().length >= 2 ? name.trim() : undefined} agency={agency.trim() || undefined} />
+      <PhoneEntry next={WELCOME} from="signup" name={name.trim().length >= 2 ? name.trim() : undefined} agency={agency.trim() || undefined} />
       <form className={`${s.form} ${s.formTop}`} onSubmit={create} noValidate>
         <Field id="signup-name" label={t("name")} error={err("name")}>
           <input ref={nameRef} id="signup-name" className={`input ${s.input}`} type="text" autoComplete="name" placeholder={t("name.ph")} value={name} maxLength={120}

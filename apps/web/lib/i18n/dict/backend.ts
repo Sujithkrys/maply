@@ -7,6 +7,8 @@ import type { NsDict } from "@/lib/i18n";
  */
 export const backend: NsDict = {
   en: {
+    "phone.emailNote": "Signed up with email? Sign in with email below; phone creates a separate account.",
+    "phone.saveFailed": "Couldn't save your name. Check your connection and try again.",
     "phone.cta": "Continue with phone",
     "phone.hint": "We text you a one-time code. No password needed.",
     "phone.or": "or use email",
@@ -100,6 +102,8 @@ export const backend: NsDict = {
     "import.device": "Only import if this is your own work. After you import or skip, nobody else who signs in on this browser is offered it.",
   },
   hi: {
+    "phone.emailNote": "ईमेल से साइन अप किया था? नीचे ईमेल से साइन इन करें; फ़ोन से एक अलग खाता बनता है।",
+    "phone.saveFailed": "आपका नाम सेव नहीं हुआ। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
     "phone.cta": "फ़ोन से जारी रखें",
     "phone.hint": "हम आपको एक बार का कोड SMS करेंगे। पासवर्ड की ज़रूरत नहीं।",
     "phone.or": "या ईमेल से",
@@ -193,6 +197,8 @@ export const backend: NsDict = {
     "import.device": "सिर्फ़ तभी इम्पोर्ट करें जब यह आपका अपना काम हो। आपके इम्पोर्ट करने या छोड़ने के बाद इस ब्राउज़र पर साइन इन करने वाले किसी और को यह नहीं दिखेगा।",
   },
   te: {
+    "phone.emailNote": "ఈమెయిల్‌తో సైన్ అప్ చేశారా? కింద ఈమెయిల్‌తో సైన్ ఇన్ చేయండి; ఫోన్‌తో వేరే ఖాతా ఏర్పడుతుంది.",
+    "phone.saveFailed": "మీ పేరు సేవ్ కాలేదు. మీ కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి.",
     "phone.cta": "ఫోన్‌తో కొనసాగండి",
     "phone.hint": "మేము మీకు ఒకసారి వాడే కోడ్‌ను SMS చేస్తాము. పాస్‌వర్డ్ అవసరం లేదు.",
     "phone.or": "లేదా ఈమెయిల్‌తో",

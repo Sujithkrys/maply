@@ -10,6 +10,8 @@
 //   5. The broker's account is keyed by the verified number: "<digits>@phone.maply.invalid". The
 //      .invalid TLD is reserved (RFC 2606), so no mail can ever be delivered to it and nobody can
 //      register that domain to take over accounts through a password-reset email.
+//      Each account it creates carries app_metadata.phone_login = the number; any other account at
+//      that address is refused (409 account_conflict).
 //   6. We mint a one-time magic-link token hash (no email is sent) and return it; the browser calls
 //      auth.verifyOtp({ token_hash, type: "magiclink" }) to get its session.
 //
@@ -106,6 +108,9 @@ Deno.serve(async (req) => {
     email_confirm: true,
     // read by private.handle_new_user (profile + default branding)
     user_metadata: { name, agency, locale, phone: e164, auth_method: "phone" },
+    // set only here, with the service role (users cannot write app_metadata): marks the account
+    // as owned by this verified number
+    app_metadata: { phone_login: e164 },
   });
   if (created.error) {
     const exists = created.error.code === "email_exists" || created.error.status === 422;
@@ -124,13 +129,19 @@ Deno.serve(async (req) => {
     return json(500, { error: "server" });
   }
   const uid = link.data.user.id;
+  // Only ever sign in to an account this function created for this number. If something else
+  // (e.g. an email sign-up, should confirmation ever be switched off) made an account at this
+  // address, refuse rather than hand it over.
+  if ((link.data.user.app_metadata as Record<string, unknown> | undefined)?.phone_login !== e164) {
+    console.error("phone-login: account at", email, "was not created by phone-login; refusing");
+    return json(409, { error: "account_conflict" });
+  }
 
   await admin.from("phone_login_nonces").update({ user_id: uid }).eq("token_hash", tokenHash);
-  if (isNew) {
-    // the verified number is the broker's contact number until they change it in Settings
-    await admin.from("profiles").update({ phone: e164 }).eq("id", uid);
-    await admin.from("branding").update({ whatsapp: e164 }).eq("owner", uid).is("whatsapp", null);
-  }
+  // the verified number is the broker's contact number until they set one in Settings
+  const p1 = await admin.from("profiles").update({ phone: e164 }).eq("id", uid).is("phone", null);
+  const p2 = await admin.from("branding").update({ whatsapp: e164 }).eq("owner", uid).is("whatsapp", null);
+  if (p1.error || p2.error) console.error("contact defaults:", p1.error?.message, p2.error?.message);
   const prof = await admin.from("profiles").select("name").eq("id", uid).maybeSingle();
 
   return json(200, {

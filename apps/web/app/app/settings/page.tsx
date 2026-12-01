@@ -69,6 +69,7 @@ export default function SettingsPage() {
           <section className={k.card}>
             <h2 className={k.h}>{t("set.contact")}</h2>
             <div className={k.grid2}>
+              <Field label={t("set.phone")} hint={t("set.phone.hint")}><input className="input" type="tel" inputMode="tel" dir="ltr" value={user.phone ?? ""} onChange={(e) => updateUser({ phone: e.target.value })} placeholder="+91 98480 12345" /></Field>
               <Field label={t("set.wa")} hint={t("set.wa.hint")}><input className="input" type="tel" inputMode="tel" value={branding.whatsapp ?? ""} onChange={(e) => setBranding({ whatsapp: e.target.value })} placeholder="+91 98480 12345" /></Field>
               <Field label={t("set.lang")} hint={t("set.lang.hint")}>
                 <span className={s.selectWrap} style={{ width: "100%" }}>

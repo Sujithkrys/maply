@@ -42,7 +42,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     // only signed-in brokers: a signed-out visitor of /app goes to /signin (AppShell), which has
     // its own language selector, instead of the two-screen first-run onboarding. Backend: wait
     // for the profile, whose onboarded flag counts too (new device).
-    if (sessionReady && inApp && signedIn && !onboarded) router.replace(`/onboarding?next=${encodeURIComponent(path ?? "/app")}`);
+    if (sessionReady && inApp && signedIn && !onboarded) router.replace(`/onboarding?next=${encodeURIComponent((path ?? "/app") + window.location.search)}`);
   }, [sessionReady, inApp, signedIn, onboarded, path, router]);
 
   return (

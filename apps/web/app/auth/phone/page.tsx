@@ -24,6 +24,20 @@ import { isPhoneLogin } from "@/lib/supabase/env";
 type Phase = "verifying" | "name" | "error";
 type ErrKey = "phone.failed" | "phone.used" | "phone.unavailable";
 
+/** "/app?welcome=1&x=2" -> "/app?x=2" (returning brokers don't get the new-account banner). */
+function withoutWelcome(path: string): string {
+  const u = new URL(path, "http://x.invalid");
+  u.searchParams.delete("welcome");
+  return u.pathname + u.search + u.hash;
+}
+
+/** Set the name in the local cache now, or as soon as the account has loaded (max 20 s). */
+function applyWhenLoaded(patch: { name: string; agency: string }) {
+  if (useApp.getState().user) { useApp.getState().updateUser(patch); return; }
+  const stop = useApp.subscribe((st) => { if (st.user) { stop(); clearTimeout(timer); st.updateUser(patch); } });
+  const timer = setTimeout(stop, 20_000);
+}
+
 function PhoneCallback() {
   const t = useT(auth);
   const tb = useT(backend);
@@ -31,6 +45,9 @@ function PhoneCallback() {
   const [phase, setPhase] = useState<Phase>("verifying");
   const [err, setErr] = useState<ErrKey>("phone.failed");
   const [next, setNext] = useState("/app");
+  const [target, setTarget] = useState("/app");
+  const [from, setFrom] = useState<"signin" | "signup">("signin");
+  const [saveErr, setSaveErr] = useState(false);
   const [name, setName] = useState("");
   const [agency, setAgency] = useState("");
   const [showErr, setShowErr] = useState(false);
@@ -48,13 +65,23 @@ function PhoneCallback() {
     const stash: PhoneStash | null = takePhoneStash();
     const dest = safeNext(stash?.next ?? null, "/app");
     setNext(dest);
-    if (!isPhoneLogin() || !token) { setErr("phone.failed"); setPhase("error"); return; }
+    if (stash?.from === "signup") setFrom("signup");
+    const fail = (k: ErrKey) => { setErr(k); setPhase("error"); };
+
+    if (!isPhoneLogin() || !token) {
+      // reloaded or opened without a token: someone already signed in just continues
+      void supa().auth.getSession().then(({ data }) => (data.session ? router.replace(dest) : fail("phone.failed")));
+      return;
+    }
 
     void finishPhoneLogin(token, stash).then((r) => {
-      if (!r.ok) { setErr(r.error === "used" ? "phone.used" : r.error === "unavailable" ? "phone.unavailable" : "phone.failed"); setPhase("error"); return; }
+      if (!r.ok) { fail(r.error === "used" ? "phone.used" : r.error === "unavailable" ? "phone.unavailable" : "phone.failed"); return; }
+      // the welcome banner (30 credits) is for new accounts only, and keeps a deep link if there was one
+      const to = r.isNew ? (dest === "/app" || dest.startsWith("/app?") ? "/app?welcome=1" : dest) : withoutWelcome(dest);
+      setTarget(to);
       if (r.needsName) { setPhase("name"); return; }
       if (useApp.getState().auth !== "in") useApp.setState({ auth: "loading" });
-      router.replace(r.isNew ? "/app?welcome=1" : dest);
+      router.replace(to);
     });
   }, [router]);
 
@@ -67,14 +94,16 @@ function PhoneCallback() {
     setShowErr(true);
     if (nameErr) { nameRef.current?.focus(); return; }
     setBusy(true);
+    setSaveErr(false);
     const sb = supa();
-    const { data } = await sb.auth.getUser();
     const patch = { name: name.trim().slice(0, 120), agency: agency.trim().slice(0, 120) };
-    if (data.user) await sb.from("profiles").update(patch).eq("id", data.user.id);
-    // keep the local cache in step if the account has already loaded
-    if (useApp.getState().user) useApp.getState().updateUser(patch);
+    const { data } = await sb.auth.getUser();
+    const res = data.user ? await sb.from("profiles").update(patch).eq("id", data.user.id).select("id") : null;
+    if (!res || res.error || !res.data?.length) { setBusy(false); setSaveErr(true); return; }
+    // the account may still be loading (with the old blank name): apply the name once it is in
+    applyWhenLoaded(patch);
     if (useApp.getState().auth !== "in") useApp.setState({ auth: "loading" });
-    router.replace("/app?welcome=1");
+    router.replace(target);
   };
 
   if (phase === "verifying") {
@@ -92,7 +121,7 @@ function PhoneCallback() {
         <div className={s.brandRow}><Logo /></div>
         <h1 className={s.heading}>{tb(err)}</h1>
         <div className={`${s.form} ${s.formTop}`}>
-          <Link href={`/signin${next !== "/app" ? `?next=${encodeURIComponent(next)}` : ""}`} className="btn btn-primary btn-lg btn-block">
+          <Link href={from === "signup" ? "/signup" : `/signin${next !== "/app" ? `?next=${encodeURIComponent(next)}` : ""}`} className="btn btn-primary btn-lg btn-block">
             {tb("phone.retry")} <ArrowRight />
           </Link>
         </div>
@@ -114,6 +143,7 @@ function PhoneCallback() {
         <Field id="phone-agency" label={t("agency")} optional={t("optional")}>
           <input id="phone-agency" className={`input ${s.input}`} type="text" autoComplete="organization" placeholder={t("agency.ph")} value={agency} maxLength={120} onChange={(e) => setAgency(e.target.value)} />
         </Field>
+        {saveErr && <p className={s.formError} role="alert"><span>{tb("phone.saveFailed")}</span></p>}
         <button type="submit" className={`btn btn-primary btn-lg btn-block ${s.submit}`} disabled={busy} aria-busy={busy}>
           {busy ? <><Spinner /> {tb("phone.name.save")}</> : <>{tb("phone.name.save")} <ArrowRight /></>}
         </button>

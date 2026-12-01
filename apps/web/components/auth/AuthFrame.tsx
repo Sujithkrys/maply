@@ -3,6 +3,8 @@ import { useEffect } from "react";
 import { useHydrated } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { auth } from "@/lib/i18n/dict/auth";
+import { backend } from "@/lib/i18n/dict/backend";
+import { isBackend } from "@/lib/supabase/env";
 import { LanguageSwitcher, ThemeToggle } from "@/components/Controls";
 import { MarketingPanel } from "./MarketingPanel";
 import { Info } from "./icons";
@@ -29,6 +31,7 @@ function FormSkeleton() {
 export function AuthFrame({ titleKey, children }: { titleKey: "doc.signin" | "doc.signup"; children: React.ReactNode }) {
   const hydrated = useHydrated();
   const t = useT(auth);
+  const tb = useT(backend);
 
   useEffect(() => {
     if (hydrated) document.title = `${t(titleKey)} · maply`;
@@ -49,7 +52,7 @@ export function AuthFrame({ titleKey, children }: { titleKey: "doc.signin" | "do
         {hydrated ? <MarketingPanel /> : <aside className={s.panel} aria-hidden="true" />}
       </main>
 
-      {hydrated && <p className={s.foot}><Info /><span>{t("mock.footer")}</span></p>}
+      {hydrated && <p className={s.foot}><Info /><span>{isBackend() ? tb("footer") : t("mock.footer")}</span></p>}
     </div>
   );
 }

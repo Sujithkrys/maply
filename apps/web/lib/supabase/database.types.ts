@@ -336,6 +336,7 @@ export type Database = {
       }
     }
     Functions: {
+      can_test_grant: { Args: never; Returns: boolean }
       get_share: { Args: { p_token: string }; Returns: Json }
       grant_signup_credits: { Args: never; Returns: Json }
       my_credit_balance: { Args: never; Returns: number }

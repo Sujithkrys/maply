@@ -1,5 +1,10 @@
 "use client";
-import { LOCALES, type Locale } from "@/lib/i18n";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { LOCALES, useT, type Locale } from "@/lib/i18n";
+import { backend } from "@/lib/i18n/dict/backend";
+import { isBackend } from "@/lib/supabase/env";
+import { LogoUpload } from "@/components/backend/LogoUpload";
 import { daysUntil } from "@/lib/compliance";
 import { useApp } from "@/lib/store";
 import { Icon } from "@/components/app/icons";
@@ -19,9 +24,15 @@ export default function SettingsPage() {
   const branding = useApp((x) => x.branding);
   const setBranding = useApp((x) => x.setBranding);
   const updateUser = useApp((x) => x.updateUser);
+  const tb = useT(backend);
+  const signOut = useApp((x) => x.signOut);
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
 
   if (!ready || !user) return <div className={s.skeletonPage}><div className="skeleton" style={{ width: 240, height: 28 }} /></div>;
   const days = daysUntil(branding.reraExpiry);
+  // client links use this for their Call / WhatsApp buttons
+  const hasContact = !!(branding.whatsapp?.replace(/\D/g, "") || user.phone?.replace(/\D/g, ""));
 
   return (
     <div className={s.page}>
@@ -36,6 +47,14 @@ export default function SettingsPage() {
               <Field label={t("set.logo")} hint={t("set.logo.hint")}><input className="input" value={branding.logoText ?? ""} maxLength={4} onChange={(e) => setBranding({ logoText: e.target.value.toUpperCase() })} /></Field>
               <Field label={t("set.photo")} hint={t("set.photo.hint")}><input className="input" value={branding.photo ?? ""} maxLength={3} placeholder={user.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2)} onChange={(e) => setBranding({ photo: e.target.value.toUpperCase() })} /></Field>
             </div>
+            {isBackend() && (
+              // not a <label>: it holds buttons and a hidden file input
+              <div className={k.field}>
+                <span className={k.label}>{tb("logo.alt")}</span>
+                <LogoUpload />
+                <small className={k.hint}>{tb("logo.hint")}</small>
+              </div>
+            )}
             <Field label={t("set.color")}>
               <div className={k.swatches} role="radiogroup" aria-label={t("set.color")}>
                 {BRAND_PRESETS.map((c) => (
@@ -60,6 +79,7 @@ export default function SettingsPage() {
                 </span>
               </Field>
             </div>
+            {!hasContact && <p className={k.warn}><Icon name="info" size={14} />{tb("set.contactNeeded")}</p>}
           </section>
 
           <section className={k.card}>
@@ -76,6 +96,18 @@ export default function SettingsPage() {
               <span><b>{t("set.dev")}</b><small>{t("set.dev.hint")}</small></span>
             </label>
           </section>
+          {isBackend() && (
+            <section className={k.card}>
+              <h2 className={k.h}>{tb("signout.title")}</h2>
+              <div className={k.field}>
+                <button type="button" className="btn btn-outline" style={{ alignSelf: "flex-start" }} disabled={leaving} aria-busy={leaving}
+                  onClick={async () => { setLeaving(true); await signOut({ everywhere: true }); router.replace("/signin"); }}>
+                  {leaving ? tb("signout.all.busy") : tb("signout.all")}
+                </button>
+                <small className={k.hint}>{tb("signout.all.hint")}</small>
+              </div>
+            </section>
+          )}
           <p className={s.note}><Icon name="check" size={13} />{t("set.saved")}</p>
         </div>
 

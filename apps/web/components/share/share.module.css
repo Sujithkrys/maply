@@ -14,6 +14,7 @@
 .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .label { font: 600 13.5px/1.3 var(--font-ui); display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .label small { font: var(--caption); color: var(--text-4); font-weight: 400; }
+.waErr { font: var(--caption); color: var(--danger); }
 .units { display: flex; flex-direction: column; gap: 6px; max-height: 236px; overflow-y: auto; padding: 1px; }
 .unit { display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 11px; border: 1px solid var(--border-ui); border-radius: 10px; background: var(--surface); cursor: pointer; min-height: 48px; transition: border-color var(--dur) ease, background var(--dur) ease; }
 .unit:disabled { opacity: .45; cursor: not-allowed; }

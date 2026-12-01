@@ -2,10 +2,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { useApp, useHydrated } from "@/lib/store";
+import { useApp, useSessionReady } from "@/lib/store";
+import { isBackend } from "@/lib/supabase/env";
+import { ImportOffer } from "@/components/backend/ImportOffer";
 import { useT } from "@/lib/i18n";
 import { common } from "@/lib/i18n/dict/common";
 import { app as appDict } from "@/lib/i18n/dict/app";
+import { backend } from "@/lib/i18n/dict/backend";
 import { LogoMark } from "@/components/Logo";
 import { CreditBadge, LanguageSwitcher, ThemeToggle } from "@/components/Controls";
 import styles from "./AppShell.module.css";
@@ -20,22 +23,23 @@ const NAV = [
   { href: "/app/credits", key: "nav.credits", icon: "M12 3l8 9-8 9-8-9z" },
 ];
 
-/** Shell for every /app route: auth guard (mock), sidebar, top bar. */
+/** Shell for every /app route: auth guard (mock store or Supabase session), sidebar, top bar. */
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const hydrated = useHydrated();
+  const ready = useSessionReady();
   const user = useApp((s) => s.user);
   const signOut = useApp((s) => s.signOut);
   const router = useRouter();
   const path = usePathname();
   const tCommon = useT(common);
   const tApp = useT(appDict);
+  const tBackend = useT(backend);
   const t = (k: string) => (k === "nav.links" ? tApp(k) : tCommon(k));
 
   useEffect(() => {
-    if (hydrated && !user) router.replace(`/signin?next=${encodeURIComponent(path)}`);
-  }, [hydrated, user, router, path]);
+    if (ready && !user) router.replace(`/signin?next=${encodeURIComponent(path)}`);
+  }, [ready, user, router, path]);
 
-  if (!hydrated || !user) {
+  if (!ready || !user) {
     return <div className={styles.loading}><div className="skeleton" style={{ width: 180, height: 14 }} /></div>;
   }
 
@@ -58,20 +62,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className={styles.avatar}>{user.name.slice(0, 1)}</span>
             <div><b>{user.name}</b><small>{user.agency || user.email}</small></div>
           </div>
-          <button className="btn btn-ghost btn-sm btn-block" onClick={() => { signOut(); router.push("/"); }}>{t("nav.signout")}</button>
+          <button className="btn btn-ghost btn-sm btn-block" onClick={() => { void signOut(); router.push("/"); }}>{t("nav.signout")}</button>
         </div>
       </aside>
       <div className={styles.main}>
         <header className={`${styles.top} no-print`}>
           <span className={styles.mobileBrand}><LogoMark size={20} /></span>
-          <span className={`mono-label ${styles.mock}`}>{t("label.mock")}</span>
+          <span className={`mono-label ${styles.mock}`}>{isBackend() ? tBackend("label.sample") : t("label.mock")}</span>
           <div className={styles.topRight}>
             <LanguageSwitcher compact />
             <ThemeToggle />
             <CreditBadge onClick={() => router.push("/app/credits")} />
           </div>
         </header>
-        <main className={styles.content}>{children}</main>
+        <main className={styles.content}>{isBackend() && <ImportOffer />}{children}</main>
         <nav className={`${styles.tabbar} no-print`}>
           {NAV.slice(0, 5).map((n) => (
             <Link key={n.href} href={n.href} className={active(n.href) ? styles.on : undefined}>

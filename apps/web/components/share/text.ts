@@ -18,6 +18,9 @@ export function linkUrl(token: string) {
   return `${origin}/s/${token}`;
 }
 
+/** true when the broker left a number clients can actually call / WhatsApp (not just "+91") */
+export const hasPhone = (phone?: string | null) => (phone ?? "").replace(/\D/g, "").length >= 6;
+
 export function waUrl(text: string, phone?: string) {
   const digits = (phone ?? "").replace(/\D/g, "");
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;

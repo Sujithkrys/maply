@@ -427,3 +427,18 @@
   letter-spacing: 0;
   text-transform: none;
 }
+
+/* ---------- email + password (backend mode) ---------- */
+.pwWrap { position: relative; }
+.pwWrap .input { padding-inline-end: 46px; }
+.pwToggle { position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-3); cursor: pointer; }
+.pwToggle:hover { background: var(--fill-2); color: var(--text); }
+.pwToggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.forgotRow { display: flex; justify-content: flex-end; margin-top: -6px; font: var(--ui-sm); }
+.formError { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border-ui)); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); font: var(--ui-sm); color: var(--text-2); }
+.formError > span { display: flex; gap: 8px; align-items: flex-start; }
+.formError svg { flex: none; margin-top: 3px; color: var(--danger); }
+.notice { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--text-2); font: var(--ui-sm); }
+.notice svg { flex: none; margin-top: 3px; color: var(--accent); }
+:global(:root[data-theme="dark"]) .notice { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
+.mail { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--sand-100); border: 1px solid var(--border-ui); color: var(--text-2); margin-bottom: 18px; }

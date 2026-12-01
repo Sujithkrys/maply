@@ -14,7 +14,7 @@ import type { SceneDoc } from "@/lib/scene/types";
 import type { CamPreset, CanvasApi, Framing } from "@/components/studio/SceneCanvas";
 import { detectLowEnd } from "@/components/studio/render/light";
 import { bestMood, moodHours, type Mood } from "./hours";
-import { st, unitLabel, unitsLabel, waUrl } from "@/components/share/text";
+import { hasPhone, st, unitLabel, unitsLabel, waUrl } from "@/components/share/text";
 import { WaIcon } from "@/components/share/WaIcon";
 import { TourLayer, type Pin, type TourBus } from "./TourLayer";
 import { Icon, type IconName } from "@/components/landing/icons";
@@ -296,13 +296,13 @@ export function TourViewer({ unit, doc, L, broker, initial, onClose, dev, backdr
             </button>
           ))}
         </div>
-        <nav className={v.cta} aria-label={t("tour.ask", { name: first })}>
+        {hasPhone(broker.phone) && <nav className={v.cta} aria-label={t("tour.ask", { name: first })}>
           <a className={v.call} href={`tel:${broker.phone.replace(/[^\d+]/g, "")}`}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
             {t("room.call")}
           </a>
           <a className={v.wa} href={wa} target="_blank" rel="noopener noreferrer"><WaIcon />{t("room.wa")}</a>
-        </nav>
+        </nav>}
       </div>
 
       <Loader stage={stage} backdrop={backdrop} broker={broker} title={unitLabel(unit, L)} sub={project ? `${project.name} · ${project.locality}` : ""} t={t} />

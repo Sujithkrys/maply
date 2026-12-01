@@ -7,6 +7,8 @@ import { useApp } from "@/lib/store";
 import { useT, formatNumber } from "@/lib/i18n";
 import { common } from "@/lib/i18n/dict/common";
 import { studio } from "@/lib/i18n/dict/studio";
+import { backend } from "@/lib/i18n/dict/backend";
+import { useFreshScene } from "@/lib/backend/useFreshScene";
 import type { SceneDoc, SceneObject, Vec3 } from "@/lib/scene/types";
 import { applyTemplate, newId, sceneInfo, templateById, templatesFor, type TemplateId } from "@/lib/scene/templates";
 import { glbSpecOf, libById } from "@/lib/scene/library";
@@ -39,6 +41,9 @@ export function unitTitle(unit: Unit, t: (k: string) => string) {
 
 export function StudioEditor({ unit }: { unit: Unit }) {
   const saved = useApp((s) => s.scenes[unit.id]);
+  const fresh = useFreshScene(unit.id);
+  const tb = useT(backend);
+  if (!fresh) return <div className={styles.startWrap} role="status" aria-live="polite"><div className="skeleton" style={{ width: 200, height: 14 }} /><span className="sr-only">{tb("scene.loading")}</span></div>;
   if (!saved) return <StartCard unit={unit} />;
   return <Editor unit={unit} initial={saved} />;
 }
@@ -304,8 +309,8 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
   const cancelVideo = () => { vJob.current?.cancel(); vJob.current = null; setVProgress(null); };
   const closeVideo = () => { cancelVideo(); setVideoOpen(false); };
 
-  const applyAi = (ops: SceneOp[]) => {
-    if (!spend(1, "service:ai-edit")) { setAiMsg({ kind: "err", text: t("ai.short") }); return; }
+  const applyAi = async (ops: SceneOp[]) => {
+    if (!(await spend(1, "service:ai-edit"))) { setAiMsg({ kind: "err", text: t("ai.short") }); return; }
     const tgt = apiRef.current?.getTarget() ?? [0, 0];
     commit((d) => applyOps(d, ops, info, tgt));
     setAiMsg({ kind: "ok", text: t("ai.applied", { n: ops.length }) });
@@ -321,7 +326,7 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
     try { ok = localStorage.getItem(AI_OK_KEY) === "1"; } catch { /* ignore */ }
     if (!ok) { setAiConfirm(ops); setAiMsg(null); return; }
     setAiOpen(true);
-    applyAi(ops);
+    void applyAi(ops);
   };
   const confirmAi = () => {
     if (!aiConfirm) return;
@@ -329,7 +334,7 @@ function Editor({ unit, initial }: { unit: Unit; initial: SceneDoc }) {
     const ops = aiConfirm;
     setAiConfirm(null);
     setAiOpen(true);
-    applyAi(ops);
+    void applyAi(ops);
   };
 
   const toggleMic = () => {

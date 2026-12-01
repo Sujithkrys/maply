@@ -2,13 +2,15 @@
 import { Suspense } from "react";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { SignInFlow } from "@/components/auth/SignInFlow";
+import { EmailSignInFlow } from "@/components/auth/EmailAuth";
+import { isBackend } from "@/lib/supabase/env";
 
 export default function SignInPage() {
   return (
     <AuthFrame titleKey="doc.signin">
-      {/* SignInFlow reads ?next= with useSearchParams, which needs a Suspense boundary */}
+      {/* both flows read ?next= with useSearchParams, which needs a Suspense boundary */}
       <Suspense fallback={null}>
-        <SignInFlow />
+        {isBackend() ? <EmailSignInFlow /> : <SignInFlow />}
       </Suspense>
     </AuthFrame>
   );

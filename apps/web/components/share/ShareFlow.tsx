@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { LOCALES, type Locale } from "@/lib/i18n";
+import { LOCALES, useT, type Locale } from "@/lib/i18n";
+import { backend } from "@/lib/i18n/dict/backend";
 import { checkCompliance } from "@/lib/compliance";
 import { MOCK_BROKER, MY_UNIT_IDS, projectById, unitById, type Unit } from "@/lib/mock";
-import { useApp, type ShareLink } from "@/lib/store";
+import { flushPendingWrites, useApp, type ShareLink } from "@/lib/store";
 import { Icon } from "@/components/app/icons";
 import { useFmt } from "@/components/app/format";
 import { ReraMissingBanner } from "@/components/compliance/ComplianceStrip";
-import { linkUrl, shareText, waUrl } from "./text";
+import { hasPhone, linkUrl, shareText, waUrl } from "./text";
 import { WaIcon } from "./WaIcon";
 
 export { WaIcon };
@@ -29,16 +30,25 @@ export function ShareFlow({ unitIds, onClose }: { unitIds: string[]; onClose: ()
   const outputLocale = useApp((s) => s.branding.outputLocale);
   const user = useApp((s) => s.user);
   const createLink = useApp((s) => s.createLink);
+  const savedWa = useApp((s) => s.branding.whatsapp);
+  const setBranding = useApp((s) => s.setBranding);
+  // the client page's Call / WhatsApp buttons need a number: ask once, inline, if there is none
+  const [needsWa] = useState(() => !hasPhone(user?.phone) && !hasPhone(savedWa));
+  const [wa, setWa] = useState("");
+  const [waTouched, setWaTouched] = useState(false);
   const [sel, setSel] = useState<string[]>(unitIds.slice(0, MAX));
   const [name, setName] = useState("");
   const [lang, setLang] = useState<Locale>(CLIENT_LOCALES.includes(outputLocale) ? outputLocale : "en");
   const [made, setMade] = useState<ShareLink | null>(null);
   const [copied, setCopied] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const tb = useT(backend);
   const nameRef = useRef<HTMLInputElement>(null);
 
   const pool = useMemo(() => [...new Set([...unitIds, ...shortlist])].map(unitById).filter((u): u is Unit => !!u), [unitIds, shortlist]);
   const blocked = sel.some((id) => !checkCompliance(projectById(unitById(id)?.projectId ?? "")).ok);
-  const canCreate = sel.length > 0 && sel.length <= MAX && name.trim().length > 0 && !blocked;
+  const waOk = !needsWa || (/^[+0-9 ()-]{6,20}$/.test(wa.trim()) && wa.replace(/\D/g, "").length >= 10);
+  const canCreate = sel.length > 0 && sel.length <= MAX && name.trim().length > 0 && !blocked && waOk;
   const broker = user?.name ?? MOCK_BROKER.name;
 
   useEffect(() => {
@@ -49,7 +59,15 @@ export function ShareFlow({ unitIds, onClose }: { unitIds: string[]; onClose: ()
   }, [onClose]);
 
   const toggle = (id: string) => setSel((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= MAX ? cur : [...cur, id]));
-  const create = () => { if (canCreate) setMade(createLink({ unitIds: sel, clientName: name.trim(), clientLocale: lang })); };
+  const create = async () => {
+    if (!canCreate || creating) return;
+    setCreating(true);
+    if (needsWa) { setBranding({ whatsapp: wa.trim() }); await flushPendingWrites(); }
+    // backend: share_links insert; the database generates the token (error -> toast, stay on the form)
+    const link = await createLink({ unitIds: sel, clientName: name.trim(), clientLocale: lang });
+    setCreating(false);
+    if (link) setMade(link);
+  };
   const copy = async (url: string) => {
     try { await navigator.clipboard.writeText(url); } catch { /* clipboard blocked */ }
     setCopied(true);
@@ -114,8 +132,16 @@ export function ShareFlow({ unitIds, onClose }: { unitIds: string[]; onClose: ()
                 })}
               </div>
             </div>
+            {needsWa && (
+              <label className={sf.field}>
+                <span className={sf.label}>{tb("sf.wa.title")} <small>{tb("sf.wa.hint")}</small></span>
+                <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={wa} onChange={(e) => setWa(e.target.value)} onBlur={() => setWaTouched(true)}
+                  placeholder="+91 98480 12345" maxLength={20} dir="ltr" aria-invalid={waTouched && !waOk ? true : undefined} />
+                {waTouched && !waOk && <small className={sf.waErr} role="alert">{tb("sf.wa.err")}</small>}
+              </label>
+            )}
             {blocked && <ReraMissingBanner />}
-            <button className="btn btn-primary btn-lg btn-block" disabled={!canCreate} onClick={create}><Icon name="link" size={14} />{t("sf.create")}</button>
+            <button className="btn btn-primary btn-lg btn-block" disabled={!canCreate || creating} aria-busy={creating} onClick={create}><Icon name="link" size={14} />{creating ? tb("sf.creating") : t("sf.create")}</button>
             <p className={sf.note}><Icon name="shield" size={13} />{t("sf.dpdp")}</p>
           </div>
         )}

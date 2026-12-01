@@ -6,3 +6,4 @@
 .text small { display: block; font: 400 11.5px/1.4 var(--font-mono); color: var(--text-4); overflow-wrap: anywhere; }
 .photo { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--brand); color: var(--brand); font: 600 12.5px/1 var(--font-display); flex: none; }
 :global(:root[data-theme="dark"]) .photo { color: var(--text); }
+.logoImg { height: 36px; width: auto; max-width: 110px; object-fit: contain; border-radius: 9px; flex: none; }

@@ -1,0 +1,23 @@
+/* Backend-only UI: toasts, the one-time import offer, logo upload. Okara tokens, no serif/italic. */
+.toasts { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 200; display: grid; gap: 8px; width: min(440px, calc(100vw - 32px)); pointer-events: none; }
+.toast { pointer-events: auto; display: grid; grid-template-columns: 16px 1fr 24px; align-items: start; gap: 10px; padding: 12px 12px 12px 14px; border-radius: var(--r-lg); background: var(--surface); color: var(--text); border: 1px solid var(--border-ui); box-shadow: var(--sh-float); font: var(--ui-sm); animation: toastIn .18s ease-out; }
+.toast svg { margin-top: 2px; color: var(--success); }
+.err svg { color: var(--danger); }
+.toastX { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--text-3); cursor: pointer; }
+.toastX:hover { background: var(--fill-2); }
+.toastX svg { margin: 0; color: currentColor; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) { .toasts { bottom: calc(76px + env(safe-area-inset-bottom)); } }
+
+.offerWrap { width: 100%; max-width: 1360px; margin: 0 auto; padding: 20px 32px 0; }
+@media (max-width: 900px) { .offerWrap { padding: 16px 16px 0; } }
+.offer { display: grid; grid-template-columns: 1fr auto; gap: 14px 20px; align-items: center; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--sh-xs); }
+.offer b { display: block; font: var(--title); letter-spacing: var(--title-ls); }
+.offer p { margin: 4px 0 0; font: var(--ui-sm); color: var(--text-3); }
+.offer small { display: block; margin-top: 6px; font: var(--caption); color: var(--text-4); }
+.offerActions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 640px) { .offer { grid-template-columns: 1fr; } .offerActions { justify-content: flex-start; } }
+
+.logoRow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.logoImg { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; background: var(--fill-2); border: 1px solid var(--border-ui); }
+.fileInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

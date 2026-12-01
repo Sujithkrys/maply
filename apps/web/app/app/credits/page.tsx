@@ -2,6 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { CREDIT_PACKS, SERVICES, type PackId } from "@/lib/services";
 import { useApp } from "@/lib/store";
+import { useT } from "@/lib/i18n";
+import { backend } from "@/lib/i18n/dict/backend";
+import { isBackend } from "@/lib/supabase/env";
+import { canTestGrant } from "@/lib/backend/api";
 import { Cr, Icon, SERVICE_ICON, type IconName } from "@/components/app/icons";
 import { useFmt, type Fmt } from "@/components/app/format";
 import { Empty, PageHead } from "@/components/app/parts";
@@ -24,7 +28,13 @@ export default function CreditsPage() {
   const { t } = f;
   const credits = useApp((st) => st.credits);
   const ledger = useApp((st) => st.ledger);
+  const refreshCredits = useApp((st) => st.refreshCredits);
   const [checkout, setCheckout] = useState<PackId | null>(null);
+  // backend: the balance + ledger are server truth; re-read them on open (no-op in mock mode)
+  useEffect(() => { void refreshCredits(); }, [refreshCredits]);
+  // backend: only allowlisted test accounts get the mock checkout; real brokers see "not live yet"
+  const [canPay, setCanPay] = useState<boolean>(!isBackend());
+  useEffect(() => { if (isBackend()) void canTestGrant().then(setCanPay); }, []);
   const packsRef = useRef<HTMLElement>(null);
   const layoutCost = SERVICES.find((x) => x.id === "layout")!.credits;
   const sceneCost = SERVICES.find((x) => x.id === "studio3d")!.credits;
@@ -119,7 +129,31 @@ export default function CreditsPage() {
         </section>
       </div>
 
-      {checkout && <Checkout id={checkout} f={f} onClose={() => setCheckout(null)} />}
+      {checkout && (canPay ? <Checkout id={checkout} f={f} onClose={() => setCheckout(null)} /> : <PaymentsSoon f={f} onClose={() => setCheckout(null)} />)}
+    </div>
+  );
+}
+
+/** Backend mode, real brokers: no fake UPI/card step, just say payments are not live yet. */
+function PaymentsSoon({ f, onClose }: { f: Fmt; onClose: () => void }) {
+  const tb = useT(backend);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className={c.backdrop} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={c.modal} role="dialog" aria-modal="true" aria-labelledby="pay-soon-title">
+        <div className={c.modalHead}>
+          <h2 id="pay-soon-title">{tb("pay.title")}</h2>
+          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label={f.t("co.cancel")}><Icon name="close" size={16} /></button>
+        </div>
+        <p className={c.mock} role="status"><Icon name="info" size={13} />{tb("pay.unavailable")}</p>
+        <button ref={first} className="btn btn-primary btn-block" onClick={onClose}>{tb("pay.close")}</button>
+      </div>
     </div>
   );
 }
@@ -131,6 +165,8 @@ function Checkout({ id, f, onClose }: { id: PackId; f: Fmt; onClose: () => void 
   const credits = useApp((st) => st.credits);
   const [method, setMethod] = useState<"upi" | "card">("upi");
   const [phase, setPhase] = useState<"form" | "paying" | "done">("form");
+  const [refused, setRefused] = useState(false);
+  const tb = useT(backend);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const first = useRef<HTMLButtonElement>(null);
 
@@ -143,7 +179,13 @@ function Checkout({ id, f, onClose }: { id: PackId; f: Fmt; onClose: () => void 
 
   const pay = () => {
     setPhase("paying");
-    timer.current = setTimeout(() => { buyPack(id); setPhase("done"); }, 1300);
+    setRefused(false);
+    timer.current = setTimeout(async () => {
+      // backend: only allowlisted test accounts get a mock top-up; everyone else sees "not live yet"
+      const ok = await buyPack(id);
+      setPhase(ok ? "done" : "form");
+      setRefused(!ok);
+    }, 1300);
   };
 
   return (
@@ -178,6 +220,7 @@ function Checkout({ id, f, onClose }: { id: PackId; f: Fmt; onClose: () => void 
             <button className="btn btn-primary btn-lg btn-block" onClick={pay} disabled={phase === "paying"}>
               {phase === "paying" ? t("co.paying") : t("co.pay", { price: f.inr(pack.priceInr) })}
             </button>
+            {refused && <p className={c.mock} role="alert"><Icon name="info" size={13} />{tb("pay.unavailable")}</p>}
             <p className={c.mock}><Icon name="info" size={13} />{t("co.mock")}</p>
           </>
         )}

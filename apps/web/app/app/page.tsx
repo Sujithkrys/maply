@@ -24,6 +24,9 @@ export default function DashboardPage() {
   const outputs = useApp((st) => st.outputs);
   const shortlist = useApp((st) => st.shortlist);
   const links = useApp((st) => st.links);
+  const refreshLinks = useApp((st) => st.refreshLinks);
+  // backend: client views arrive from other devices; re-read them when the dashboard opens
+  useEffect(() => { void refreshLinks(); }, [refreshLinks]);
 
   const units = useMemo(() => (shortlist ?? MY_UNIT_IDS).map(unitById).filter((u): u is Unit => !!u), [shortlist]);
   const [pick, setPick] = useState<string>("");

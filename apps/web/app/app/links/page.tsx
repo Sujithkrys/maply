@@ -1,6 +1,8 @@
 "use client";
-import { useState } from "react";
-import { LOCALES } from "@/lib/i18n";
+import { useEffect, useState } from "react";
+import { LOCALES, useT } from "@/lib/i18n";
+import { backend } from "@/lib/i18n/dict/backend";
+import { isBackend } from "@/lib/supabase/env";
 import { MOCK_BROKER, unitById, type Unit } from "@/lib/mock";
 import { useApp, type ShareLink } from "@/lib/store";
 import { Icon } from "@/components/app/icons";
@@ -17,12 +19,27 @@ export default function LinksPage() {
   const f = useFmt();
   const { t } = f;
   const links = useApp((x) => x.links);
+  const refreshLinks = useApp((x) => x.refreshLinks);
+  const tb = useT(backend);
   const [open, setOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => { setRefreshing(true); await refreshLinks(); setRefreshing(false); };
+  // backend: views arrive from clients' devices, so re-read links + views on open and on focus
+  useEffect(() => {
+    if (!isBackend()) return;
+    void refreshLinks();
+    const onFocus = () => void refreshLinks();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refreshLinks]);
 
   return (
     <div className={s.page}>
       <PageHead eyebrow={t("lk.eyebrow")} title={t("lk.title")} lead={t("lk.sub")}
-        actions={<button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="plus" size={14} />{t("lk.new")}</button>} />
+        actions={<>
+          {isBackend() && <button className="btn btn-outline" onClick={refresh} disabled={refreshing} aria-busy={refreshing}><Icon name="clock" size={14} />{tb("lk.refresh")}</button>}
+          <button className="btn btn-primary" onClick={() => setOpen(true)}><Icon name="plus" size={14} />{t("lk.new")}</button>
+        </>} />
       {!ready ? <div className="skeleton" style={{ height: 120 }} /> : links.length === 0 ? (
         <Empty icon="link" title={t("lk.empty.title")} body={t("lk.empty.body")}
           action={<button className="btn btn-primary btn-sm" onClick={() => setOpen(true)}>{t("lk.new")}</button>} />
@@ -31,7 +48,7 @@ export default function LinksPage() {
           {links.map((x) => <LinkCard key={x.token} link={x} f={f} />)}
         </div>
       )}
-      <p className={s.note}><Icon name="shield" size={13} />{t("lk.dpdp")}</p>
+      <p className={s.note}><Icon name="shield" size={13} />{isBackend() ? tb("lk.dpdp") : t("lk.dpdp")}</p>
       {open && <ShareFlow unitIds={[]} onClose={() => setOpen(false)} />}
     </div>
   );

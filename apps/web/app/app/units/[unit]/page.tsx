@@ -15,7 +15,9 @@ import { svgToPng } from "@/components/app/exportPng";
 import { BrandHeader } from "@/components/app/BrandHeader";
 import { ComplianceStrip, useCompliance } from "@/components/compliance/ComplianceStrip";
 import { ShareFlow } from "@/components/share/ShareFlow";
-import { useLocale } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
+import { backend } from "@/lib/i18n/dict/backend";
+import { isBackend } from "@/lib/supabase/env";
 import s from "@/components/app/app.module.css";
 import u from "@/components/app/UnitPage.module.css";
 
@@ -47,6 +49,7 @@ export default function UnitPage() {
 
 function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }) {
   const { t, tc } = f;
+  const tb = useT(backend);
   const user = useApp((st) => st.user);
   const outputs = useApp((st) => st.outputs).filter((o) => o.unitId === unit.id);
   const broker = { ...MOCK_BROKER, ...(user ?? {}) };
@@ -133,7 +136,7 @@ function UnitView({ unit, project, f }: { unit: Unit; project: Project; f: Fmt }
             </div>
             <ComplianceStrip project={project} unit={unit} user={broker} />
           </article>
-          <p className={u.shareNote}>{t("up.shareNote")} <Link href="/app/settings" className={u.inlineLink}>{t("up.editBrand")}</Link></p>
+          <p className={u.shareNote}>{isBackend() ? tb("up.shareNote") : t("up.shareNote")} <Link href="/app/settings" className={u.inlineLink}>{t("up.editBrand")}</Link></p>
 
           <div className={u.links}>
             <Link href={`/app/units/${slug}/map`} className={u.linkTile}><Icon name="map" size={16} />{f.service("map")}</Link>

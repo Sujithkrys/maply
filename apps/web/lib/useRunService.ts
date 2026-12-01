@@ -5,7 +5,7 @@ import { serviceById, type ServiceId } from "@/lib/services";
 import type { Output } from "@/lib/store";
 
 /**
- * Mock "run a service": spends credits, streams a fake AI activity log, records an output.
+ * "Run a service": spends credits (backend: spend_credits RPC), streams a mock AI activity log, records an output.
  * In production this calls our API, which places a credit hold, calls Claude, and captures actual usage.
  */
 export type RunState = { status: "idle" | "running" | "done" | "error"; log: string[]; output?: Output; error?: string };
@@ -25,14 +25,17 @@ export function useRunService() {
   const [state, setState] = useState<RunState>({ status: "idle", log: [] });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const run = useCallback((serviceId: ServiceId, unitId: string): Promise<Output | null> => {
+  const run = useCallback(async (serviceId: ServiceId, unitId: string): Promise<Output | null> => {
     const svc = serviceById(serviceId);
-    if (!spend(svc.credits, `service:${serviceId}`)) {
-      setState({ status: "error", log: [], error: "credits" });
-      return Promise.resolve(null);
+    setState({ status: "running", log: [] });
+    // backend: spend_credits RPC (price checked server-side); refused -> nothing runs
+    if (!(await spend(svc.credits, `service:${serviceId}`))) {
+      // short balance shows the top-up prompt; a failed request already raised a toast
+      if (useApp.getState().credits < svc.credits) setState({ status: "error", log: [], error: "credits" });
+      else setState({ status: "idle", log: [] });
+      return null;
     }
     const steps = STEPS[serviceId];
-    setState({ status: "running", log: [] });
     return new Promise((resolve) => {
       let i = 0;
       const tick = () => {

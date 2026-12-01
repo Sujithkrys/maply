@@ -1,6 +1,7 @@
 "use client";
 import { MOCK_BROKER } from "@/lib/mock";
 import { useApp } from "@/lib/store";
+import { brandLogoUrl } from "@/lib/backend/api";
 import b from "./BrandHeader.module.css";
 
 const initials = (s: string) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
@@ -12,10 +13,12 @@ export function BrandHeader({ right }: { right?: React.ReactNode }) {
   const broker = { ...MOCK_BROKER, ...(user ?? {}) };
   const mark = branding.logoText?.trim() || initials(broker.agency || broker.name);
   const photo = branding.photo?.trim() || initials(broker.name);
+  const logoUrl = brandLogoUrl(branding.logoPath);
   return (
     <div className={b.head} style={{ ["--brand" as string]: branding.color || "var(--primary)" }}>
       <div className={b.left}>
-        <span className={b.logo}>{mark}</span>
+        {/* uploaded logo (backend, private storage signed URL) or the letter mark */}
+        {logoUrl ? <img className={b.logoImg} src={logoUrl} alt={broker.agency || broker.name} /> : <span className={b.logo}>{mark}</span>}
         <div className={b.text}>
           <b>{broker.agency || broker.name}</b>
           <small>{broker.name} · {branding.whatsapp || broker.phone}{broker.reraAgentNo ? ` · RERA ${broker.reraAgentNo}` : ""}</small>

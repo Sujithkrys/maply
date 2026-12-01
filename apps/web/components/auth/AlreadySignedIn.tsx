@@ -26,7 +26,7 @@ export function AlreadySignedIn({ user, onContinue }: { user: User; onContinue: 
       <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onContinue} autoFocus>
         {t("already.cta")} <ArrowRight />
       </button>
-      <button type="button" className="btn btn-ghost btn-block" onClick={signOut}>
+      <button type="button" className="btn btn-ghost btn-block" onClick={() => void signOut()}>
         {t("already.switch")}
       </button>
     </div>
